@@ -81,7 +81,7 @@ Check it with `factory-state config`. **An invalid config is never partially app
 **Hooks and security.**
 
 ```json
-"hooks": { "sessionResume": true, "commandGuard": true, "manifestValidation": true, "postEditFormat": false, "reportValidation": true },
+"hooks": { "sessionResume": true, "commandGuard": true, "manifestValidation": true, "postEditFormat": false, "reportValidation": true, "contractInjection": true },
 "security": {
   "protectedPaths": [".env", ".env.*", "**/*.pem", "**/*.key", "**/secrets/**", "**/credentials*"],
   "blockedCommands": ["^make\\s+release\\b"],
@@ -93,6 +93,7 @@ Check it with `factory-state config`. **An invalid config is never partially app
 - `blockedCommands` takes regexes, matched against each simple command.
 - `postEditFormat` runs `validation.commands.format` after each edit during a workflow. `{file}` stands for the edited path.
 - `reportValidation` (on by default) checks each worker's and reviewer's final report as the subagent stops. A report that `factory-state` would reject goes back to the subagent once, with the errors, so it can fix the JSON without a new attempt.
+- `contractInjection` (on by default) gives each worker and reviewer its contract as it starts, so it does not need a `factory-state guide` call first.
 
 See [security](security.md) and [hooks contract](../contracts/hooks.md).
 

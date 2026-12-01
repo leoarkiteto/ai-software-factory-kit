@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { SchemaRegistry } from "./schema.mjs";
 import { matchesAny } from "./glob.mjs";
 
-const PLUGIN_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+export const PLUGIN_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const SCHEMA_DIR = join(PLUGIN_ROOT, "core", "schemas");
 export const DEFAULTS_PATH = join(PLUGIN_ROOT, "core", "defaults.json");
 

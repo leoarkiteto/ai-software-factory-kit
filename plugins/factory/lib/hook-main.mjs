@@ -3,7 +3,9 @@
 // visible systemMessage, because a broken guard must not wedge every
 // session that has the plugin enabled.
 
-import { findFactoryRoot, guardCommand, guardFile, preToolDeny, sessionNotice, compactNotice, relPath, isManifest, isFactoryConfig, toolPath, formatCommandFor, runFormat } from "./hooks.mjs";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { findFactoryRoot, guardCommand, guardFile, preToolDeny, sessionNotice, compactNotice, relPath, isManifest, isFactoryConfig, toolPath, formatCommandFor, runFormat, extractReport, reportBlock, contractContext } from "./hooks.mjs";
 
 const SILENT = { exitCode: 0, stdout: "" };
 const json = (obj) => ({ exitCode: 0, stdout: `${JSON.stringify(obj)}\n` });
@@ -97,6 +99,16 @@ export async function handle(event, input = {}, env = process.env) {
         return SILENT;
       }
 
+      case "subagent-start": {
+        // Hand workers and reviewers their contract up front, so they need
+        // no `factory-state guide` call before starting the task.
+        if (!workflowActive || !toggles.contractInjection) return SILENT;
+        const kind = reportingKind(config, input.agent_type);
+        if (!kind) return SILENT;
+        const text = readFileSync(join(ctx.contracts.PLUGIN_ROOT, "core", "agents", `${kind}-contract.md`), "utf8");
+        return json({ hookSpecificOutput: { hookEventName: "SubagentStart", additionalContext: contractContext(kind, text) } });
+      }
+
       case "subagent-stop": {
         // One correction round only: a second stop goes through, and the
         // orchestrator handles a still-invalid report as before.
@@ -114,15 +126,24 @@ export async function handle(event, input = {}, env = process.env) {
 }
 
 /**
+ * "worker" or "reviewer" for an agent the config routes to such a role, else
+ * null. Researchers return notes and carry their whole contract in their
+ * prompt; unrouted and built-in agents are not the Factory's.
+ */
+function reportingKind(config, agentType) {
+  const role = Object.values(config.roles ?? {}).find((r) => r.enabled !== false && r.agent === agentType);
+  return role && (role.kind === "worker" || role.kind === "reviewer") ? role.kind : null;
+}
+
+/**
  * Problems the orchestrator's `factory-state report` / `review` would reject a
  * worker's or reviewer's final report for, or null. Researchers return notes,
  * not reports, and agents the config does not route are left alone.
  */
 function subagentReportProblems(ctx, input) {
   const { config, active, S, contracts } = ctx;
-  const role = Object.values(config.roles ?? {}).find((r) => r.enabled !== false && r.agent === input.agent_type);
-  if (!role || (role.kind !== "worker" && role.kind !== "reviewer")) return null;
-  const kind = role.kind;
+  const kind = reportingKind(config, input.agent_type);
+  if (!kind) return null;
   const { report, error } = extractReport(input.last_assistant_message);
   if (error) return { kind, list: [error] };
   const m = active.find((w) => w.id === report?.workflowId) ?? null;
