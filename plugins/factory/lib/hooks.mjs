@@ -13,13 +13,19 @@ import { existsSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { execSync } from "node:child_process";
 import { matchesAny } from "./glob.mjs";
+import { isLinkedWorktreeRoot } from "./worktree.mjs";
 
-/** Nearest ancestor of `start` that contains a `.factory/` directory, else null. */
+/**
+ * Nearest ancestor of `start` that contains a `.factory/` directory, else
+ * null. The search stops at the root of a linked worktree, which never uses
+ * the `.factory/` of the checkout it sits in.
+ */
 export function findFactoryRoot(start) {
   let dir = resolve(start);
   for (;;) {
     const candidate = join(dir, ".factory");
     if (existsSync(candidate) && statSync(candidate).isDirectory()) return dir;
+    if (isLinkedWorktreeRoot(dir)) return null;
     const parent = dirname(dir);
     if (parent === dir) return null;
     dir = parent;

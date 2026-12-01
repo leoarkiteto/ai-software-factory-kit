@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFile
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { execFileSync } from "node:child_process";
 import { validateManifest, StateError, TERMINAL } from "./state.mjs";
+import { isLinkedWorktreeRoot, mayFallBackTo } from "./worktree.mjs";
 
 export const FACTORY_DIR = ".factory";
 
@@ -13,11 +14,15 @@ export const FACTORY_DIR = ".factory";
  * where the Factory is installed (.factory/config.json), the git toplevel, or
  * cwd. The installed root comes before git, so a shell left in a nested git
  * repository (a monorepo app with its own .git) still finds the workflows at
- * the outer root (phase-12 probe, session 7).
+ * the outer root (phase-12 probe, session 7). The search for an installed
+ * root stops at the root of a linked worktree, so a worktree inside the
+ * main checkout keeps its workflows to itself; for the same reason
+ * $CLAUDE_PROJECT_DIR is ignored when it lies outside the worktree.
  */
 export function findRepoRoot(explicit, cwd = process.cwd()) {
   if (explicit) return resolve(explicit);
-  if (process.env.CLAUDE_PROJECT_DIR) return resolve(process.env.CLAUDE_PROJECT_DIR);
+  const projectDir = process.env.CLAUDE_PROJECT_DIR;
+  if (projectDir && mayFallBackTo(projectDir, cwd)) return resolve(projectDir);
   const installed = findInstalledRoot(cwd);
   if (installed) return installed;
   try {
@@ -27,11 +32,14 @@ export function findRepoRoot(explicit, cwd = process.cwd()) {
   }
 }
 
-/** Nearest directory at or above `start` that holds .factory/config.json, or null. */
+/**
+ * Nearest directory at or above `start` that holds .factory/config.json, or
+ * null. Does not look past the root of a linked worktree.
+ */
 export function findInstalledRoot(start) {
   for (let dir = resolve(start); ; dir = dirname(dir)) {
     if (existsSync(join(dir, FACTORY_DIR, "config.json"))) return dir;
-    if (dirname(dir) === dir) return null;
+    if (isLinkedWorktreeRoot(dir) || dirname(dir) === dir) return null;
   }
 }
 

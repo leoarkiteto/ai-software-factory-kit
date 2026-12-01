@@ -114,6 +114,38 @@ Um workflow pode terminar com issues em aberto, por exemplo achados de revisão 
 - **Para corrigir os follow-ups com a Factory**, faça commit (ou stash) da mudança concluída primeiro, para que o diff do novo workflow contenha só as correções. Depois inicie um novo workflow que os cite, por exemplo `/factory:start Corrigir as issues I1, I2 do workflow wf-…: …`. Ele é classificado como qualquer pedido, geralmente QUICK. Você ganha validação, os guards e, quando o risco pede, uma revisão.
 - **Para corrigi-los sem a Factory**, peça diretamente ao Claude, sem slash command. Isso serve para mudanças pequenas, mas nenhum workflow está ativo: nada é rastreado, os guards ficam inativos e não há revisão independente.
 
+## Rodando um workflow em um worktree próprio
+
+Enquanto roda, um workflow altera a sua árvore de trabalho. Para continuar trabalhando no seu checkout nesse meio-tempo, ou para rodar dois workflows lado a lado, inicie a sessão em um [git worktree](https://code.claude.com/docs/en/worktrees): uma segunda pasta com arquivos e branch próprios, que compartilha o histórico do repositório.
+
+Isso coloca a **sessão inteira** em um worktree. Não é o isolamento por worktree em cada tarefa, que o kit deixa desligado (ADR-0007): dentro do worktree, o workflow roda exatamente como de costume.
+
+**Quando vale a pena.** Só quando duas coisas precisam rodar ao mesmo tempo, como um workflow longo e o seu próprio trabalho, ou dois workflows. Um worktree começa sem dependências, então você as instala de novo para fazer o build ou subir o app lá, e a branch dele não pode ser usada no checkout principal até você remover o worktree. Para um workflow por vez, crie uma branch (`git checkout -b feat/…`) e rode o workflow no seu checkout normal.
+
+**Antes de começar.**
+- **Faça commit e push do `.factory/config.json`.** Por padrão, o Claude Code cria o worktree a partir da branch padrão do remoto (`worktree.baseRef: "fresh"`); com `"worktree": { "baseRef": "head" }` nas suas configurações, basta o commit local. Um worktree sem a config roda o workflow com os padrões, então os seus comandos de validação ficam de fora. A Factory nunca usa o `.factory/` do checkout principal em que o worktree está: cada worktree guarda os próprios workflows.
+- Adicione `.claude/worktrees/` ao `.gitignore`.
+- Arquivos ignorados pelo git (`.env`, `node_modules`, saída de build) não existem em um worktree novo. Liste os que devem ser copiados, como o `.env`, em um arquivo `.worktreeinclude` na raiz (sintaxe do `.gitignore`) e instale as dependências no worktree antes de o workflow validar.
+
+**Execute.**
+
+```bash
+claude --worktree order-filters        # cria .claude/worktrees/order-filters na branch worktree-order-filters
+```
+
+```text
+/factory:start <pedido de desenvolvimento>
+```
+
+**Pausar e retomar.** O estado do workflow (`.factory/workflows/`) é ignorado pelo git, então existe só na pasta do worktree. O seu checkout principal não o enxerga, e o aviso de início de sessão de lá não o lista.
+- Dê um nome ao worktree. Ao sair, o Claude Code remove um worktree sem nome quando ele não tem alterações não commitadas nem commits novos, e arquivos ignorados, como o estado do workflow, não contam como alteração.
+- Ao sair com um workflow pausado, escolha **manter** o worktree. Removê-lo apaga a branch e o estado do workflow.
+- Para voltar, execute `claude --worktree <nome> --resume <session-id>` a partir do checkout principal (o ID da sessão aparece ao sair). Para uma sessão nova, abra o Claude Code dentro da pasta do worktree (`cd .claude/worktrees/<nome> && claude`) e execute `/factory:resume`.
+
+**No final.** O workflow também não faz commit no worktree. Revise a mudança lá, faça o commit, renomeie a branch se quiser (`git branch -m worktree-order-filters feat/order-filters`), faça push e abra o pull request. Depois saia e remova o worktree, ou execute `git worktree remove .claude/worktrees/<nome>` a partir do checkout principal.
+
+Workflows em worktrees diferentes não enxergam as mudanças uns dos outros. Se dois deles mexerem nos mesmos arquivos, o conflito aparece quando você fizer o merge da segunda branch.
+
 ## Inspecionando o estado você mesmo
 
 Estes comandos são somente leitura, dentro do Claude Code ou a partir de um terminal via `<plugin>/bin/factory-state`:

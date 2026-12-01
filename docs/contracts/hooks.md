@@ -6,7 +6,7 @@ The plugin declares its hooks in `plugins/factory/hooks/hooks.json`. Each one ru
 
 Plugin hooks fire in **every** session that has the plugin enabled, so:
 
-1. **No `.factory/` directory: every hook exits 0 with no output.** The hook looks for `.factory/` from the payload's `cwd` upwards, then from `$CLAUDE_PROJECT_DIR`. In repositories without it, this probe is the only cost (about 40 ms per call).
+1. **No `.factory/` directory: every hook exits 0 with no output.** The hook looks for `.factory/` from the payload's `cwd` upwards, then from `$CLAUDE_PROJECT_DIR`. Inside a linked git worktree (for example a `claude --worktree` session in `.claude/worktrees/<name>/`) the search stops at the worktree's root and skips `$CLAUDE_PROJECT_DIR` when it lies outside the worktree (it still names the main checkout there). `factory-state` follows the same rule, so a worktree never uses the main checkout's workflows. In repositories without it, this probe is the only cost (about 40 ms per call).
 2. **`.factory/` exists but no workflow is active** (every workflow `completed`, `failed` or `cancelled`): the session notice and the guards stay silent. Only the validation of the Factory's own files runs (§4).
 3. **An active workflow exists:** the guards apply to every matching tool call in the session, including calls made by subagents. Hooks fire inside subagents, and a subagent's payload carries `agent_id` and `agent_type`. The contract (§5) and the report check (§6) act only then too.
 
