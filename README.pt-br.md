@@ -25,6 +25,7 @@ claude plugin install factory@ai-software-factory-kit
 /factory:init                       # opcional, mas recomendado: config, .gitignore, permissões
 /factory:start Adicionar um filtro de status à lista de pedidos
 /factory:resume                     # continuar um workflow pausado ou interrompido
+/factory:status                     # listar os workflows e o próximo passo (somente leitura)
 ```
 
 Requer Claude Code ≥ 2.1.319 e Node.js ≥ 18. Duas integrações opcionais: [`/grill-with-docs`](https://github.com/mattpocock/skills) para discovery e [GitHub Spec Kit](https://github.com/github/spec-kit) 1.x para especificações.
@@ -87,7 +88,7 @@ A documentação de design e referência está disponível apenas em inglês: [r
 ```
 .claude-plugin/marketplace.json   marketplace "ai-software-factory-kit"
 plugins/factory/                  o plugin
-  skills/{start,resume,init}/     pontos de entrada (/factory:start, /factory:resume, /factory:init)
+  skills/{start,resume,status,init}/  pontos de entrada (/factory:start, /factory:resume, /factory:status, /factory:init)
   agents/                         4 workers + 2 pesquisadores + 2 revisores
   hooks/                          hooks.json + factory-hook.mjs
   bin/                            factory-state, factory-install (no PATH do Bash)

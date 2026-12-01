@@ -3,7 +3,7 @@
 // visible systemMessage, because a broken guard must not wedge every
 // session that has the plugin enabled.
 
-import { findFactoryRoot, guardCommand, guardFile, preToolDeny, sessionNotice, relPath, isManifest, isFactoryConfig, toolPath, formatCommandFor, runFormat, extractReport, reportBlock } from "./hooks.mjs";
+import { findFactoryRoot, guardCommand, guardFile, preToolDeny, sessionNotice, compactNotice, relPath, isManifest, isFactoryConfig, toolPath, formatCommandFor, runFormat } from "./hooks.mjs";
 
 const SILENT = { exitCode: 0, stdout: "" };
 const json = (obj) => ({ exitCode: 0, stdout: `${JSON.stringify(obj)}\n` });
@@ -32,8 +32,13 @@ export async function handle(event, input = {}, env = process.env) {
 
     switch (event) {
       case "session-start": {
-        if (!toggles.sessionResume) return SILENT;
-        const text = sessionNotice(active, broken, (m) => S.nextAction(m, config), S.summary);
+        // Subagents (workers, reviewers) also get SessionStart after their own
+        // compaction; the orchestrator's notice is not theirs to act on.
+        if (!toggles.sessionResume || input.agent_id) return SILENT;
+        const next = (m) => S.nextAction(m, config);
+        const text = input.source === "compact"
+          ? compactNotice(active, broken, next, S.summary)
+          : sessionNotice(active, broken, next, S.summary);
         return text ? { exitCode: 0, stdout: `${text}\n` } : SILENT;
       }
 

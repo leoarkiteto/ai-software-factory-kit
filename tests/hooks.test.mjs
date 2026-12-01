@@ -209,6 +209,24 @@ test("with an active workflow: resume notice, denials and allowed calls", async 
   ]) assert.equal((await handle("pre-tool-use", { cwd: repo, ...input }, env)).stdout, "");
 });
 
+test("after compaction the orchestrator gets its place back; subagents get nothing", async () => {
+  const compacted = await handle("session-start", { cwd: repo, source: "compact" }, env);
+  assert.match(compacted.stdout, /conversation was compacted/);
+  assert.match(compacted.stdout, /next: \S+/);
+  assert.match(compacted.stdout, /playbook: factory-state guide workflows\/(quick|standard|full-spec)/);
+  assert.match(compacted.stdout, /carry on without waiting for \/factory:resume/);
+  assert.match(compacted.stdout, /If you were not running any of them, do not start one/);
+  assert.doesNotMatch(compacted.stdout, /Do not resume automatically/);
+
+  for (const source of ["startup", "resume", "clear"]) {
+    assert.match((await handle("session-start", { cwd: repo, source }, env)).stdout, /Do not resume automatically/, source);
+  }
+  for (const source of ["startup", "compact"]) {
+    const sub = await handle("session-start", { cwd: repo, source, agent_id: "a1", agent_type: "factory:backend-worker" }, env);
+    assert.equal(sub.stdout, "", `subagent ${source}`);
+  }
+});
+
 test("hook toggles switch individual hooks off", async () => {
   writeFileSync(join(repo, ".factory/config.json"), JSON.stringify({ schemaVersion: 1, hooks: { sessionResume: false, commandGuard: false, manifestValidation: false } }));
   try {

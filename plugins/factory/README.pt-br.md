@@ -14,6 +14,7 @@ claude plugin install factory@ai-software-factory-kit
 - `/factory:init`: configuração opcional por repositório (config, `.gitignore`, permissões, regras). Escreve apenas o que você aprovar, e `--remove` desfaz.
 - `/factory:start <pedido>`: classifica o pedido e executa o workflow correspondente (`--mode` para forçar um).
 - `/factory:resume [workflow-id] [resposta]`: continua um workflow pausado ou interrompido.
+- `/factory:status [workflow-id]`: lista os workflows e o próximo passo de cada um ativo. Somente leitura.
 
 Requer Node.js ≥ 18 (ferramentas determinísticas de estado, expostas como `factory-state` no `PATH` do Bash). A documentação completa, os contratos e as decisões de design ficam no repositório do kit, em `docs/` (os guias têm versão em português: `docs/guide/*.pt-br.md`).
 
