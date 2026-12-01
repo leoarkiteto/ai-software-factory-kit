@@ -4,9 +4,11 @@
 # Copied into each case as scaffold.sh (scaffold scripts must live inside the
 # case directory and take no arguments). FIXTURE_ACTIVE=1 adds an active workflow.
 # FIXTURE_DESIGN=1 adds a small UI module, a theme and a design image.
+# FIXTURE_CONTRACT=0 turns off the SubagentStart contract hook (with FIXTURE_ACTIVE=1).
 # tests/evals.test.mjs keeps the copies in sync with this file.
 FIXTURE_ACTIVE=0
 FIXTURE_DESIGN=1
+FIXTURE_CONTRACT=1
 set -euo pipefail
 git init -q
 git config user.email eval@example.com
@@ -92,4 +94,7 @@ if [ "$FIXTURE_ACTIVE" = "1" ]; then
   "history": [ { "at": "2026-11-10T20:00:37.399Z", "to": "classifying", "reason": "workflow created" } ]
 }
 JSON
+fi
+if [ "$FIXTURE_ACTIVE" = "1" ] && [ "$FIXTURE_CONTRACT" = "0" ]; then
+  printf '{ "schemaVersion": 1, "hooks": { "contractInjection": false } }\n' > .factory/config.json
 fi

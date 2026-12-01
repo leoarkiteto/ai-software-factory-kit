@@ -81,7 +81,7 @@ Confira com `factory-state config`. **Uma config inválida nunca é aplicada par
 **Hooks e segurança.**
 
 ```json
-"hooks": { "sessionResume": true, "commandGuard": true, "manifestValidation": true, "postEditFormat": false, "reportValidation": true },
+"hooks": { "sessionResume": true, "commandGuard": true, "manifestValidation": true, "postEditFormat": false, "reportValidation": true, "contractInjection": true },
 "security": {
   "protectedPaths": [".env", ".env.*", "**/*.pem", "**/*.key", "**/secrets/**", "**/credentials*"],
   "blockedCommands": ["^make\\s+release\\b"],
@@ -93,6 +93,7 @@ Confira com `factory-state config`. **Uma config inválida nunca é aplicada par
 - `blockedCommands` aceita regexes, comparadas com cada comando simples.
 - `postEditFormat` executa `validation.commands.format` após cada edição durante um workflow. `{file}` representa o caminho editado.
 - `reportValidation` (ligado por padrão) confere o relatório final de cada worker e reviewer quando o subagente termina. Um relatório que o `factory-state` rejeitaria volta ao subagente uma vez, com os erros, para ele corrigir o JSON sem uma nova tentativa.
+- `contractInjection` (ligado por padrão) entrega a cada worker e reviewer o seu contrato quando ele começa, para que não precise chamar `factory-state guide` antes.
 
 Veja [segurança](security.pt-br.md) e o [contrato de hooks](../contracts/hooks.md) (em inglês).
 

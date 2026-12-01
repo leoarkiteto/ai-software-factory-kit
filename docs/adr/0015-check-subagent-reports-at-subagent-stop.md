@@ -5,7 +5,7 @@ status: accepted
 
 Workers and reviewers end with a JSON report that the orchestrator hands to `factory-state report` or `factory-state review`. Until now a report the CLI rejected (an unknown key, a string where an object belongs, an undeclared file outside the scope, a wrong attempt number) failed the whole attempt. The orchestrator then had to brief a new subagent, which redid the task from a cold start. The phase probes show that most rejections are shape mistakes in the JSON, not bad work.
 
-Claude Code's `SubagentStop` hook receives the subagent's `last_assistant_message` and `agent_type`. It can return `decision: "block"` with a `reason`, which keeps the subagent running and gives it the reason as its next instruction. The plugin now uses this (docs/contracts/hooks.md §5):
+Claude Code's `SubagentStop` hook receives the subagent's `last_assistant_message` and `agent_type`. It can return `decision: "block"` with a `reason`, which keeps the subagent running and gives it the reason as its next instruction. The plugin now uses this (docs/contracts/hooks.md §6):
 
 - **Same rules as the CLI.** The hook runs `checkWorkerReport` / `checkReviewReport` and, when the report names an active workflow, the task binding and independence checks, through the same functions as `factory-state`. It never rejects anything the CLI would accept. The CLI remains the authority and still checks every report.
 - **One round.** With `stop_hook_active` set, the hook stays silent. A report that is still wrong reaches the orchestrator, which handles it as before. This removes the loop risk that kept stop hooks out of v0.1.

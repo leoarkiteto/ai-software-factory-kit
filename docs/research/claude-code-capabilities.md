@@ -164,6 +164,9 @@ Source: the upstream `CHANGELOG.md` for 2.1.319–2.1.333 and the hooks and plug
 | `plugin.json` `engines: { "claude-code": "<semver range>" }`: outside the range the plugin is not installed, updated or loaded. Needs 2.1.323+; 2.0.15–2.1.75 reject the key | docs; `claude plugin validate` passes |
 | The plugin `settings.json` `agent` key is deprecated (2.1.323) and `subagentStatusLine` was removed (2.1.323). The kit uses neither | changelog |
 | `"onFailure": "block"` exists for command, HTTP and MCP tool hooks. The kit keeps fail-open on purpose (ADR-0011) | changelog |
+| `SubagentStart` stdin has `agent_id`, `agent_type` and the common fields, but **not** the subagent's prompt | docs, runtime |
+| `SubagentStart` `hookSpecificOutput.additionalContext` from a plugin hook reaches the subagent as a system message ("SubagentStart hook additional context: …") before its first prompt; ~7.4 KB arrived whole | docs, runtime (2.1.333) |
+| `additionalContext`, `systemMessage` and plain stdout are capped at 10,000 characters each; over it, Claude Code saves the text to a file and passes the path plus a 2,000-character preview. No setting raises it | docs |
 | `PreSkillShellCommand` hook event (2.1.332) can refuse a skill's inline `` !`cmd` `` lines; the kit does not need it | changelog |
 
 ## 9. Implications carried into Phase 2
