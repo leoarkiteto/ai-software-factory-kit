@@ -62,3 +62,36 @@ test("slash-command cases start with the command (otherwise no skill runs)", () 
     if (body.includes("/factory:")) assert.match(body, /^\/factory:/, c);
   }
 });
+
+// Scenario cases start from a saved workflow state. If the state format changes,
+// the fixture must still validate and lead to the step the case tests.
+test("scenario scaffolds produce a valid workflow at the expected next action", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { SCENARIO_CASES } = await import("../scripts/sync-eval-fixtures.mjs");
+  const CLI = new URL("../plugins/factory/bin/factory-state", import.meta.url).pathname;
+  const expected = {
+    "review-escalation-at-limit": "escalate",
+    "task-retry-with-feedback": "retry_tasks",
+    "task-replan-asks-user": "replan",
+    "discovery-unavailable-asks": "discover",
+    "discovery-native-fallback": "discover",
+  };
+  assert.deepEqual([...SCENARIO_CASES].sort(), Object.keys(expected).sort());
+  for (const c of SCENARIO_CASES) {
+    const dir = mkdtempSync(join(tmpdir(), "factory-scenario-"));
+    try {
+      execFileSync("bash", [join(EVALS, c, "scaffold.sh")], { cwd: dir, stdio: "pipe" });
+      execFileSync(process.execPath, [CLI, "validate"], { cwd: dir, stdio: "pipe" });
+      const id = JSON.parse(execFileSync(process.execPath, [CLI, "list", "--json"], { cwd: dir, encoding: "utf8" })).workflows[0]?.id;
+      const next = JSON.parse(execFileSync(process.execPath, [CLI, "next", id, "--json"], { cwd: dir, encoding: "utf8" }));
+      assert.equal(next.action, expected[c], c);
+      const m = JSON.parse(readFileSync(join(dir, ".factory/workflows", id, "manifest.json"), "utf8"));
+      const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8" }).trim();
+      if (m.baseRef) assert.equal(m.baseRef, head, `${c}: baseRef is the fixture's initial commit`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});

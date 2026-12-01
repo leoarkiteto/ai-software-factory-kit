@@ -47,3 +47,14 @@ Arguments: $ARGUMENTS
    - QUICK: `factory-state guide workflows/quick`
    - STANDARD: `factory-state guide workflows/standard`
    - FULL-SPEC: `factory-state guide workflows/full-spec`
+
+   The mode playbook only points to the procedure for each stage. **Before you act on the next action, read its procedure** and follow it step by step; do not improvise it from the mode playbook:
+
+   | `next` says | Read |
+   |---|---|
+   | `run_tasks`, `await_tasks`, `retry_tasks` | `workflows/execution` |
+   | `replan` | `workflows/execution`, "Failures and replanning" (first step: `transition <id> replanning`) |
+   | `review` (decision `await_reviews`, `rework` or `escalate`) | `workflows/review` ("Rework" or "Escalation" for those decisions) |
+   | `discover` | `workflows/discovery` |
+   | `specify` | `workflows/specification` |
+   | `plan` | `workflows/decomposition` |

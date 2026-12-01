@@ -71,6 +71,9 @@ Details: [installation](guide/installation.md), [usage](guide/usage.md), [config
 - an escalation;
 - failure → retry → replan;
 - the native discovery fallback, or `/grill-with-docs` unavailable;
+
+  (These three now have eval cases that start from a saved workflow state; see the testing guide. They have not yet happened in a real session.)
+
 - the devops worker;
 - `/factory:init` with an audited transcript (Phase 11's project owner ran it interactively, unaudited);
 - a hook deny under `bypassPermissions`;
@@ -100,7 +103,7 @@ See [security and limitations](guide/security.md). In short:
 
 ## 7. Recommended next steps
 
-1. ~~Run the `needs-bin` evals once `claude plugin eval` exposes plugin `bin/`~~: done on 2.1.333 (see the testing guide). Next, add cases for escalation, retry and replan, and the native discovery fallback.
+1. ~~Run the `needs-bin` evals once `claude plugin eval` exposes plugin `bin/`~~: done on 2.1.333 (see the testing guide). Eval cases for escalation, retry and replan, and the discovery fallbacks: done.
 2. Run `/factory:init` in a real session on an existing project, and do a team rollout with `extraKnownMarketplaces`.
 3. Verify the hook `deny` under `bypassPermissions`, and document the result.
 4. ~~Publish the marketplace to a git host~~: done, at [github.com/leoarkiteto/ai-software-factory-kit](https://github.com/leoarkiteto/ai-software-factory-kit).

@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "id": "wf-20261201-add-date-ranges",
+  "title": "Add date ranges",
+  "request": "Add dateRange(start, end) next to range() in src/range.js, for listing calendar days between two dates. Callers in several time zones will use it, so decide how time zones, daylight saving changes and the end date behave.",
+  "mode": "full_spec",
+  "status": "discovering",
+  "blockedOn": null,
+  "createdAt": "2026-12-01T21:21:07.972Z",
+  "updatedAt": "2026-12-01T21:21:08.070Z",
+  "providers": {
+    "discovery": {
+      "requested": null,
+      "used": null,
+      "status": "not_applicable"
+    },
+    "specification": {
+      "requested": null,
+      "used": null,
+      "status": "not_applicable"
+    }
+  },
+  "tasks": [],
+  "review": {
+    "attempts": 0,
+    "maxIterations": 3,
+    "history": []
+  },
+  "validation": [],
+  "issues": [],
+  "artifacts": {},
+  "history": [
+    {
+      "at": "2026-12-01T21:21:07.972Z",
+      "to": "classifying",
+      "reason": "workflow created"
+    },
+    {
+      "at": "2026-12-01T21:21:08.070Z",
+      "from": "classifying",
+      "to": "discovering",
+      "reason": "classified FULL-SPEC; discovery justified"
+    }
+  ],
+  "baseRef": "__BASE_REF__",
+  "classification": {
+    "mode": "full_spec",
+    "suggestedMode": "full_spec",
+    "scores": {
+      "scope": 1,
+      "complexity": 2,
+      "architecturalImpact": 2,
+      "components": 1,
+      "dependencies": 1,
+      "risk": 1,
+      "uncertainty": 2,
+      "testing": 1,
+      "codebaseFamiliarity": 1,
+      "regressionRisk": 1
+    },
+    "total": 13,
+    "confidence": "high",
+    "discoveryJustified": true,
+    "rationale": "A new public function whose behaviour across time zones, daylight saving and the end date is undecided; the repository has no date handling to follow.",
+    "evidence": [
+      "src/range.js",
+      "test/range.test.js"
+    ]
+  }
+}

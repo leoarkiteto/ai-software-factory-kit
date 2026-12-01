@@ -4,6 +4,9 @@
 # case directory and take no arguments). FIXTURE_ACTIVE=1 adds an active workflow.
 # FIXTURE_DESIGN=1 adds a small UI module, a theme and a design image.
 # FIXTURE_CONTRACT=0 turns off the SubagentStart contract hook (with FIXTURE_ACTIVE=1).
+# A case with evals/fixtures/scenarios/<case>/ also gets those files: committed/ before the
+# initial commit, after/ after it (a workflow's .factory/ state, a worker's uncommitted
+# edits). __BASE_REF__ in them becomes the initial commit.
 # tests/evals.test.mjs keeps the copies in sync with this file.
 FIXTURE_ACTIVE="${FIXTURE_ACTIVE:-0}"
 FIXTURE_DESIGN="${FIXTURE_DESIGN:-0}"
@@ -66,7 +69,9 @@ NODE
 fi
 git add package.json src test .gitignore
 if [ "$FIXTURE_DESIGN" = "1" ]; then git add docs; fi
+# @scenario-committed
 git commit -q -m "initial"
+# @scenario-after
 if [ "$FIXTURE_ACTIVE" = "1" ]; then
   id=wf-20261110-add-csv-export-to-reports
   mkdir -p ".factory/workflows/$id"
