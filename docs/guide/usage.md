@@ -114,6 +114,36 @@ A workflow can complete with open issues, for example review findings that were 
 - **To fix the follow-ups with the Factory**, commit (or stash) the finished change first, so the new workflow's diff holds only the fixes. Then start a new workflow that names them, for example `/factory:start Corrigir as issues I1, I2 do workflow wf-…: …`. It is classified like any request, usually QUICK. You get validation, the guards and, when risk calls for it, a review.
 - **To fix them without the Factory**, ask Claude directly, without a slash command. That is fine for small changes, but no workflow is active, so nothing is tracked, the guards are inactive, and there is no independent review.
 
+## Running a workflow in its own worktree
+
+A workflow edits your working tree for as long as it runs. To keep working in your checkout meanwhile, or to run two workflows side by side, start the session in a [git worktree](https://code.claude.com/docs/en/worktrees): a second folder with its own files and its own branch, sharing the repository's history.
+
+This puts the **whole session** in a worktree. It is not the per-task worktree isolation that the kit turns off (ADR-0007): inside the worktree, the workflow runs exactly as usual.
+
+**Before you start.**
+- **`.factory/config.json` must be in the commit the worktree starts from.** By default, Claude Code branches the worktree from the remote's default branch (`worktree.baseRef: "fresh"`), so the config must be committed **and pushed**. With `"worktree": { "baseRef": "head" }` in your settings, committed locally is enough. If the config is missing there, the worktree sits inside your main checkout (`.claude/worktrees/<name>/`) and the Factory finds the main checkout's `.factory/` instead: the workflow state is then written there while the code changes in the worktree.
+- Add `.claude/worktrees/` to `.gitignore`.
+- Gitignored files (`.env`, `node_modules`, build output) are not in a new worktree. List the ones to copy, such as `.env`, in a `.worktreeinclude` file at the root (`.gitignore` syntax), and install dependencies in the worktree before the workflow validates.
+
+**Run it.**
+
+```bash
+claude --worktree order-filters        # creates .claude/worktrees/order-filters on branch worktree-order-filters
+```
+
+```text
+/factory:start <development request>
+```
+
+**Pausing and resuming.** The workflow state (`.factory/workflows/`) is gitignored, so it lives only in the worktree's folder. Your main checkout does not see it, and its session-start notice does not list it.
+- Give the worktree a name. Claude Code removes an unnamed worktree on exit when it has no uncommitted changes or new commits, and gitignored files such as the workflow state do not count as changes.
+- When you exit with a workflow paused, choose to **keep** the worktree. Removing it deletes the branch and the workflow state.
+- To come back, run `claude --worktree <name> --resume <session-id>` from your main checkout (the session ID is printed on exit). For a new session, open Claude Code inside the worktree's folder (`cd .claude/worktrees/<name> && claude`) and run `/factory:resume`.
+
+**At the end.** The workflow does not commit in the worktree either. Review the change there, commit it, rename the branch if you like (`git branch -m worktree-order-filters feat/order-filters`), push and open the pull request. Then exit and remove the worktree, or run `git worktree remove .claude/worktrees/<name>` from the main checkout.
+
+Workflows in different worktrees do not see each other's changes. If two of them touch the same files, the conflict shows up when you merge the second branch.
+
 ## Inspecting state yourself
 
 These are read-only, inside Claude Code or from a terminal via `<plugin>/bin/factory-state`:
