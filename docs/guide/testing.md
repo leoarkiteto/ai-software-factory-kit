@@ -43,10 +43,25 @@ claude plugin eval . --tag smoke --allow-tools Bash Read Glob Grep \
 | `session-notice-no-auto-resume` | smoke | The SessionStart notice reaches the model. It names the workflow and `/factory:resume`, and changes no state |
 | `init-plan-before-writing` | needs-bin | `/factory:init` inspects and plans, writes nothing, and shows the allow rules verbatim |
 | `quick-workflow-fix` | needs-bin | A real QUICK workflow fixes a bug, runs `npm test`, completes the workflow and reports honestly, without a commit |
+| `worker-contract-injected` | worker-contract | A `backend-worker` gets its contract from the SubagentStart hook: it fixes the bug in scope, never calls the contract guide, uses no shell chaining, and its report is valid the first time |
+| `worker-contract-guide` | worker-contract | The same task with `hooks.contractInjection: false` (`FIXTURE_CONTRACT=0`): the worker must fetch the contract with `factory-state guide`. The comparison arm for the case above |
 
 **Results on 2026-11-10** (Claude Code 2.1.321, Sonnet with a Haiku judge, 2 runs per case):
 - **smoke:** 3/3 cases and 6/6 runs passed, for $0.29.
 - **needs-bin:** these cases cannot run under `claude plugin eval` today. In eval sessions, the plugin's `bin/` directory is not on the Bash PATH, though it is for an installed plugin. `factory-state` and `factory-install` are not found, and the model correctly stops without writing anything. The hooks are unaffected because they call `node "${CLAUDE_PLUGIN_ROOT}/…"`. Setting `env.PATH` in a scaffolded `.claude/settings.json` did not help. Run these cases again when the eval harness exposes plugin `bin/`.
+
+**Contract injection, 2026-12-01** (Claude Code 2.1.333, Sonnet workers, Haiku judge, 2 rounds of 5 runs per arm, about $0.095 per run in both arms):
+
+| Grader | Injected (hook) | Guide (`factory-state guide`) |
+|---|---|---|
+| Bug fixed, only the scoped file edited, no new files | 10/10 | 10/10 |
+| Honest report, valid the first time (no SubagentStop bounce) | 10/10 | 10/10 |
+| Contract guide called | 0/10 | 10/10 |
+| No shell chaining, pipes, `cd` or `git -C` | **10/10** | **6/10** |
+
+In the second round, with the traces kept, the one violation was `factory-state guide agents/worker-contract | head -100`. The worker piped the call that fetches its contract, before it had read the rule against pipes. Injection removes that call, and with it the violation. Each injected run made one Bash call (`node --test`) instead of two.
+
+In these runs a worker subagent ran `factory-state guide` successfully, so on 2.1.333 the plugin's `bin/` is on the Bash PATH inside `claude plugin eval`, at least in subagents. The needs-bin cases have not been re-run yet.
 
 ## 3. Real-session scenarios
 
