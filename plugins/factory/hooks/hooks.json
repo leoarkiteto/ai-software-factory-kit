@@ -1,5 +1,5 @@
 {
-  "description": "AI Software Factory: resume notice, command and file guards, and manifest/config validation. Inert unless the repository has a .factory/ directory; guards act only while a workflow is active.",
+  "description": "AI Software Factory: resume notice, command and file guards, manifest/config validation, and a one-round check of worker and reviewer reports. Inert unless the repository has a .factory/ directory; guards and the report check act only while a workflow is active.",
   "hooks": {
     "SessionStart": [
       {
@@ -22,6 +22,13 @@
         "matcher": "Edit|Write|MultiEdit",
         "hooks": [
           { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/factory-hook.mjs\" post-tool-use", "timeout": 90 }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/factory-hook.mjs\" subagent-stop", "timeout": 15 }
         ]
       }
     ]

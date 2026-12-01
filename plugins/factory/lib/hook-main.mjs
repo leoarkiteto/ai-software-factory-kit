@@ -3,7 +3,7 @@
 // visible systemMessage, because a broken guard must not wedge every
 // session that has the plugin enabled.
 
-import { findFactoryRoot, guardCommand, guardFile, preToolDeny, sessionNotice, relPath, isManifest, isFactoryConfig, toolPath, formatCommandFor, runFormat } from "./hooks.mjs";
+import { findFactoryRoot, guardCommand, guardFile, preToolDeny, sessionNotice, relPath, isManifest, isFactoryConfig, toolPath, formatCommandFor, runFormat, extractReport, reportBlock } from "./hooks.mjs";
 
 const SILENT = { exitCode: 0, stdout: "" };
 const json = (obj) => ({ exitCode: 0, stdout: `${JSON.stringify(obj)}\n` });
@@ -13,13 +13,13 @@ async function context(input, env) {
   const root = findFactoryRoot(start) ?? (env.CLAUDE_PROJECT_DIR ? findFactoryRoot(env.CLAUDE_PROJECT_DIR) : null);
   if (!root) return null;
   // Loaded lazily so sessions without .factory/ pay only for the directory probe.
-  const [{ loadConfig }, store, S] = await Promise.all([
+  const [contracts, store, S] = await Promise.all([
     import("./contracts.mjs"), import("./store.mjs"), import("./state.mjs"),
   ]);
-  const { config, errors: configErrors } = loadConfig(root);
+  const { config, errors: configErrors } = contracts.loadConfig(root);
   const { workflows, broken } = store.loadAll(root);
   const active = workflows.filter((m) => !S.TERMINAL.has(m.status)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  return { root, config, configErrors, active, broken, S };
+  return { root, config, configErrors, active, broken, S, contracts };
 }
 
 export async function handle(event, input = {}, env = process.env) {
@@ -92,12 +92,47 @@ export async function handle(event, input = {}, env = process.env) {
         return SILENT;
       }
 
+      case "subagent-stop": {
+        // One correction round only: a second stop goes through, and the
+        // orchestrator handles a still-invalid report as before.
+        if (!workflowActive || !toggles.reportValidation || input.stop_hook_active) return SILENT;
+        const problems = subagentReportProblems(ctx, input);
+        return problems ? json(reportBlock(problems.kind, problems.list)) : SILENT;
+      }
+
       default:
         return SILENT;
     }
   } catch (e) {
     return json({ systemMessage: `AI Software Factory hook (${event}) failed and was skipped: ${e.message}` });
   }
+}
+
+/**
+ * Problems the orchestrator's `factory-state report` / `review` would reject a
+ * worker's or reviewer's final report for, or null. Researchers return notes,
+ * not reports, and agents the config does not route are left alone.
+ */
+function subagentReportProblems(ctx, input) {
+  const { config, active, S, contracts } = ctx;
+  const role = Object.values(config.roles ?? {}).find((r) => r.enabled !== false && r.agent === input.agent_type);
+  if (!role || (role.kind !== "worker" && role.kind !== "reviewer")) return null;
+  const kind = role.kind;
+  const { report, error } = extractReport(input.last_assistant_message);
+  if (error) return { kind, list: [error] };
+  const m = active.find((w) => w.id === report?.workflowId) ?? null;
+  let errors;
+  if (kind === "worker") {
+    const task = m?.tasks.find((t) => t.id === report?.taskId) ?? null;
+    errors = contracts.checkWorkerReport(report, task);
+    if (!errors.length && task && report.attempt !== task.attempts) {
+      errors.push({ path: "$.attempt", message: `report attempt ${report.attempt} does not match the task's attempt ${task.attempts} (copy it from the brief)` });
+    }
+  } else {
+    errors = contracts.checkReviewReport(report);
+    if (!errors.length && m && m.status !== "planning") errors.push(...S.reviewIndependenceErrors(m, report));
+  }
+  return errors.length ? { kind, list: errors.map((e) => `${e.path} ${e.message}`) } : null;
 }
 
 export async function readStdin(stream = process.stdin) {

@@ -270,6 +270,10 @@
         },
         "postEditFormat": {
           "type": "boolean"
+        },
+        "reportValidation": {
+          "description": "SubagentStop check of worker and reviewer reports: an invalid report goes back to the subagent once, with the errors.",
+          "type": "boolean"
         }
       }
     },
