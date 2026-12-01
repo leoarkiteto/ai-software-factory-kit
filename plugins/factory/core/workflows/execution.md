@@ -62,6 +62,7 @@ When a worker returns:
 
 1. **Extract the report.** Take the last fenced `json` block of its reply. Write it, **unchanged**, to `.factory/workflows/<id>/inbox/<T>-report.json`. You may fix JSON syntax, but never the claims.
 2. **Submit it.** `factory-state report <id> <T> --file .factory/workflows/<id>/inbox/<T>-report.json`
+   - With `hooks.reportValidation` on, a hook has already sent the worker back once to fix a report the CLI would reject, so a rejection here means the worker could not fix it.
    - If it is rejected (schema, attempt mismatch, or an undeclared file outside scope), treat the attempt as failed: `factory-state task <id> <T> --status failed --result "invalid report: <reason>"`, and include the rejection in the next attempt's brief.
 3. **Cross-check against git.** Run `git status --porcelain`. Every changed or new path inside the task's scope should appear in its report's `filesChanged`. A changed file that no running task's scope covers is an **undeclared change**. Record it with `factory-state issue <id> --severity high --source "orchestrator: git cross-check" --description "…" --task <T>`. Do not silently revert it; tell the user.
 4. **Record the outcome:**

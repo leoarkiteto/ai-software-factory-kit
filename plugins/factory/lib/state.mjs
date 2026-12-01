@@ -309,6 +309,25 @@ export function taskImplementers(task) {
 }
 
 /**
+ * Independence of a schema-valid review report, checked against who actually
+ * ran the reviewed tasks rather than only the report's own claim.
+ */
+export function reviewIndependenceErrors(m, report) {
+  if (!report.independence?.independent) return [];
+  const ids = report.subject?.taskIds ?? [];
+  const ran = new Set(m.tasks.filter((t) => ids.includes(t.id)).flatMap(taskImplementers));
+  const errors = [];
+  if (ran.has(report.reviewer)) {
+    errors.push({ path: "$.independence", message: `reviewer ${report.reviewer} ran a reviewed task; review is not independent` });
+  }
+  const missing = [...ran].filter((a) => !report.independence.implementedBy.includes(a));
+  if (missing.length) {
+    errors.push({ path: "$.independence.implementedBy", message: `missing implementers recorded in the manifest: ${missing.join(", ")}` });
+  }
+  return errors;
+}
+
+/**
  * Update one task. patch: { status, result, report, agent, model, blockedReason }
  * Starting a task (-> running) increments attempts and requires its deps completed.
  * A failed task with exhausted attempts blocks its transitive dependants.

@@ -42,7 +42,7 @@ Enquanto um workflow está ativo, os hooks do plugin negam o seguinte, na sessã
 - arquivos que correspondem a `security.protectedPaths` (`.env`, chaves, `secrets/`, …);
 - edições diretas nos manifests de workflow.
 
-Cada nova sessão também recebe um aviso curto listando os workflows que podem ser retomados. Após uma edição, os hooks validam `.factory/config.json` e os manifests. Em repositórios sem `.factory/`, os hooks não fazem nada. Cada hook pode ser desligado em `hooks`, no `.factory/config.json`.
+Cada nova sessão também recebe um aviso curto listando os workflows que podem ser retomados. Após uma edição, os hooks validam `.factory/config.json` e os manifests. Quando um worker ou reviewer termina, um hook confere o relatório JSON dele e, se o `factory-state` fosse rejeitá-lo, devolve-o uma vez para correção. Em repositórios sem `.factory/`, os hooks não fazem nada. Cada hook pode ser desligado em `hooks`, no `.factory/config.json`.
 
 Os guards são uma rede de proteção de melhor esforço, não um sandbox. Coloque limites rígidos em `permissions.deny`. Veja `docs/contracts/hooks.md` e o ADR-0011.
 

@@ -4,10 +4,11 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { guardCommand, guardFile, segments, isProtected, findFactoryRoot, formatCommandFor } from "../plugins/factory/lib/hooks.mjs";
+import { guardCommand, guardFile, segments, isProtected, findFactoryRoot, formatCommandFor, extractReport } from "../plugins/factory/lib/hooks.mjs";
 import { handle } from "../plugins/factory/lib/hook-main.mjs";
 import { loadDefaults } from "../plugins/factory/lib/contracts.mjs";
-import { createWorkflow } from "../plugins/factory/lib/state.mjs";
+import { createWorkflow, setClassification, setTasks, transition, updateTask } from "../plugins/factory/lib/state.mjs";
+import { classify, DIMENSIONS } from "../plugins/factory/lib/classify.mjs";
 import { saveManifest } from "../plugins/factory/lib/store.mjs";
 
 const PLUGIN = new URL("../plugins/factory/", import.meta.url).pathname;
@@ -276,12 +277,83 @@ test("post-edit format runs only when enabled and reports failures as context", 
   rmSync(cfgPath);
 });
 
+// --- subagent report check ---------------------------------------------------
+
+test("extractReport takes the last fenced json block", () => {
+  assert.deepEqual(extractReport("done\n```json\n{\"a\":1}\n```\nmore\n```json\n{\"a\":2}\n```"), { report: { a: 2 } });
+  assert.match(extractReport("no block here").error, /no fenced json block/);
+  assert.match(extractReport("```json\n{ nope }\n```").error, /not valid JSON/);
+  assert.match(extractReport(undefined).error, /no fenced json block/);
+});
+
+test("subagent-stop sends an invalid worker or reviewer report back once", async () => {
+  const root = mkdtempSync(join(tmpdir(), "factory-hooks-report-"));
+  try {
+    const scores = Object.fromEntries(DIMENSIONS.map((d) => [d, ["scope", "components", "risk", "testing", "complexity"].includes(d) ? 1 : 0]));
+    let m = createWorkflow({ title: "Report check", request: "r", config, existingIds: [] });
+    m = setClassification(m, classify({ scores, confidence: "high", rationale: "r" }, config));
+    m = transition(m, "planning", { reason: "plan" }, config);
+    m = setTasks(m, [{ id: "T1", title: "t", role: "backend-worker", dependsOn: [], status: "pending", scope: { files: ["src/**"] }, acceptanceCriteria: ["works"] }]);
+    m = transition(m, "executing", { reason: "go" }, config);
+    m = updateTask(m, "T1", { status: "running", agent: "factory:backend-worker", model: "sonnet" }, config);
+    saveManifest(root, m);
+
+    const report = {
+      schemaVersion: 1, workflowId: m.id, taskId: "T1", attempt: 1, agent: "factory:backend-worker", status: "completed",
+      summary: "done", filesChanged: [{ path: "src/a.ts", change: "modified" }],
+      acceptanceCriteria: [{ criterion: "works", status: "met", evidence: "src/a.ts:1" }],
+      tests: [], scopeDeviations: [], limitations: [], remainingIssues: [], recommendations: [],
+    };
+    const stop = (agent_type, body, extra = {}) => handle("subagent-stop", {
+      cwd: root, hook_event_name: "SubagentStop", stop_hook_active: false, agent_id: "a1", agent_type,
+      last_assistant_message: `Finished.\n\n\`\`\`json\n${typeof body === "string" ? body : JSON.stringify(body, null, 2)}\n\`\`\``, ...extra,
+    }, env);
+
+    assert.equal((await stop("factory:backend-worker", report)).stdout, "", "a valid report passes");
+
+    for (const [bad, pattern] of [
+      [{ ...report, scopeDeviations: ["src/x.ts"] }, /scopeDeviations/],
+      [{ ...report, filesChanged: [{ path: "docs/x.md", change: "added" }] }, /outside task scope/],
+      [{ ...report, attempt: 2 }, /attempt 2 does not match/],
+      ["{ not json", /not valid JSON/],
+    ]) {
+      const out = JSON.parse((await stop("factory:backend-worker", bad)).stdout);
+      assert.equal(out.decision, "block");
+      assert.match(out.reason, /Factory report check/);
+      assert.match(out.reason, pattern);
+      assert.match(out.reason, /Do not redo the work/);
+      assert.match(out.reason, /factory-state guide agents\/worker-contract/);
+    }
+
+    const noBlock = await handle("subagent-stop", { cwd: root, agent_type: "factory:qa-worker", last_assistant_message: "I am done." }, env);
+    assert.match(JSON.parse(noBlock.stdout).reason, /no fenced json block/);
+
+    const review = JSON.parse(readFileSync(new URL("./fixtures/contracts/valid/review-report.needs-changes.json", import.meta.url), "utf8"));
+    assert.equal((await stop("factory:code-reviewer", review)).stdout, "", "a valid review passes");
+    const badReview = JSON.parse((await stop("factory:code-reviewer", { ...review, outcome: "APPROVED" })).stdout);
+    assert.match(badReview.reason, /APPROVED cannot have required findings/);
+    assert.match(badReview.reason, /agents\/reviewer-contract/);
+    const missingImplementer = { ...review, workflowId: m.id, independence: { independent: true, implementedBy: [] }, subject: { ...review.subject, taskIds: ["T1"] } };
+    assert.match(JSON.parse((await stop("factory:code-reviewer", missingImplementer)).stdout).reason, /missing implementers recorded in the manifest: factory:backend-worker/);
+    assert.equal((await stop("factory:unknown-agent", "{ not json")).stdout, "", "agents the config does not route are ignored");
+
+    assert.equal((await stop("factory:backend-worker", "{ not json", { stop_hook_active: true })).stdout, "", "only one correction round");
+    assert.equal((await stop("factory:research-worker", "{ not json")).stdout, "", "research notes are not reports");
+    assert.equal((await stop("Explore", "{ not json")).stdout, "", "other agents are ignored");
+
+    writeFileSync(join(root, ".factory/config.json"), JSON.stringify({ schemaVersion: 1, hooks: { reportValidation: false } }));
+    assert.equal((await stop("factory:backend-worker", "{ not json")).stdout, "", "toggle off");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 // --- the installed entry point ----------------------------------------------
 
 test("hooks.json commands run from an installed copy and stay silent on bad input", () => {
   const hooks = JSON.parse(readFileSync(join(PLUGIN, "hooks", "hooks.json"), "utf8"));
   const commands = Object.values(hooks.hooks).flat().flatMap((g) => g.hooks.map((h) => h.command));
-  assert.equal(commands.length, 3);
+  assert.equal(commands.length, 4);
   const entry = join(installed, "factory", "hooks", "factory-hook.mjs");
   const run = (args, input) => spawnSync("node", [entry, ...args], { input, encoding: "utf8", env: { ...process.env, CLAUDE_PROJECT_DIR: "" } });
   for (const cmd of commands) {

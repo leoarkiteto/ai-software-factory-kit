@@ -151,6 +151,21 @@ Sources: `code.claude.com/docs/en/{plugins-reference, plugin-marketplaces, plugi
 | `claude plugin eval`: cases are `evals/<case>/prompt.md` + `graders/*.md` (+ optional `case.yaml` with `schema_version: "1.1"`); scaffold scripts must be inside the case dir and take no arguments; only the last `--case` flag counts (use `--tag`) | runtime (Phase 8) |
 | Subagent worktree: `.claude/worktrees/agent-<id>`, branch `worktree-agent-<id>`, reported as `worktreePath`/`worktreeBranch`; main-checkout uncommitted files absent; worker changes left uncommitted in the worktree | runtime (Phase 5) |
 
+## 8b. Re-check against Claude Code 2.1.333 (2026-12-01)
+
+Source: the upstream `CHANGELOG.md` for 2.1.319–2.1.333 and the hooks and plugins-reference pages, read on 2026-12-01.
+
+| Fact | Evidence |
+|---|---|
+| `SubagentStop` stdin has `stop_hook_active`, `agent_id`, `agent_type`, `agent_transcript_path`, `last_assistant_message` (text of the subagent's final response), plus `background_tasks` and `session_crons` | docs |
+| `SubagentStop` matches on agent type; plugin agents are `plugin:agent` (e.g. `factory:qa-worker`) | docs, runtime |
+| `SubagentStop` `decision: "block"` + `reason` keeps the subagent running and delivers the reason as its next instruction; the next stop carries `stop_hook_active: true` | docs, runtime (2.1.333, headless, plugin from `--plugin-dir`) |
+| Stop hooks are capped at 8 consecutive continuations (`CLAUDE_CODE_STOP_HOOK_BLOCK_CAP`) | docs (Stop section) |
+| `plugin.json` `engines: { "claude-code": "<semver range>" }`: outside the range the plugin is not installed, updated or loaded. Needs 2.1.323+; 2.0.15–2.1.75 reject the key | docs; `claude plugin validate` passes |
+| The plugin `settings.json` `agent` key is deprecated (2.1.323) and `subagentStatusLine` was removed (2.1.323). The kit uses neither | changelog |
+| `"onFailure": "block"` exists for command, HTTP and MCP tool hooks. The kit keeps fail-open on purpose (ADR-0011) | changelog |
+| `PreSkillShellCommand` hook event (2.1.332) can refuse a skill's inline `` !`cmd` `` lines; the kit does not need it | changelog |
+
 ## 9. Implications carried into Phase 2
 
 1. Kit = plugin; per-repo files (config, rules, CLAUDE.md snippet) need an explicit, approval-gated `init` step (ADR-0001).

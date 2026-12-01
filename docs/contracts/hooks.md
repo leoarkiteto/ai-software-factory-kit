@@ -8,7 +8,7 @@ Plugin hooks fire in **every** session that has the plugin enabled, so:
 
 1. **No `.factory/` directory: every hook exits 0 with no output.** The hook looks for `.factory/` from the payload's `cwd` upwards, then from `$CLAUDE_PROJECT_DIR`. In repositories without it, this probe is the only cost (about 40 ms per call).
 2. **`.factory/` exists but no workflow is active** (every workflow `completed`, `failed` or `cancelled`): the session notice and the guards stay silent. Only the validation of the Factory's own files runs (§4).
-3. **An active workflow exists:** the guards apply to every matching tool call in the session, including calls made by subagents. Hooks fire inside subagents, and a subagent's payload carries `agent_id` and `agent_type`.
+3. **An active workflow exists:** the guards apply to every matching tool call in the session, including calls made by subagents. Hooks fire inside subagents, and a subagent's payload carries `agent_id` and `agent_type`. The report check (§5) acts only then too.
 
 Every handler **fails open**. An internal error turns into a `systemMessage` visible to the user, and the tool call goes ahead. A broken guard must not block every session that has the plugin enabled. See ADR-0011.
 
@@ -68,15 +68,29 @@ The command is split into simple commands on `&&`, `||`, `;`, `|`, `&`, newlines
   - A `{file}` placeholder in the command is replaced by the shell-quoted repo-relative path, for example `"npx prettier --write {file}"`. Without the placeholder the command runs as written.
   - A failure is returned as `additionalContext`, which does not block anything. Success is silent.
 
-## 5. Not hooked, and why
+## 5. SubagentStop: the report check
+
+- **Matcher:** none. The hook finds the agent's role by looking up `agent_type` (for example `factory:backend-worker`) in `config.roles`, so a repository that routes a role to its own agent is covered too. Roles of kind `researcher`, unrouted agents and built-in agents are left alone.
+- **Toggle:** `hooks.reportValidation` (on by default). Only while a workflow is active.
+- **Behaviour:** the hook takes the last fenced `json` block of `last_assistant_message`, the one the orchestrator extracts, and runs the checks the orchestrator's command would run:
+  - worker: `checkWorkerReport` against the schema, and, when the report's `workflowId` and `taskId` name an active workflow's task, its scope and its attempt number (`factory-state report`);
+  - reviewer: `checkReviewReport`, and, for a change review of an active workflow, independence against the implementers recorded in the manifest (`factory-state review`).
+
+  A report with problems gets `{"decision": "block", "reason": …}`. Claude Code then keeps the subagent running and delivers the reason as its next instruction: the errors, a request not to redo the work or change files, and the guide that has the report format. The subagent fixes its JSON in its own context, which is much cheaper than failing the attempt and briefing a new worker.
+- **One round only.** When the payload has `stop_hook_active: true`, the subagent has already been sent back once, and the hook stays silent. A report that is still invalid reaches the orchestrator, which handles it as before (execution.md step 3, review.md step 6). So the hook cannot loop.
+- **Never stricter than the CLI.** The hook rejects only what `factory-state report` / `review` would reject. The CLI stays the authority: it still checks every report it receives.
+
+Runtime check (2026-12-01, Claude Code 2.1.333, headless): a `factory:qa-worker` that ended without a JSON block was sent back with the reason, and its second stop went through.
+
+## 6. Not hooked, and why
 
 | Event | Reason |
 |---|---|
-| `Stop`, `SubagentStop` | Workflow completion is enforced by `factory-state` transition guards, and worker and review reports by `factory-state report` / `review`. A stop hook that blocks could loop (Claude Code caps consecutive continuations). Nothing needs it in v0.1 |
+| `Stop` | Workflow completion is enforced by `factory-state` transition guards. The orchestrator often stops to wait for the user, so a blocking stop hook would fight the workflow |
 | `UserPromptSubmit` | Nothing to add: slash commands already route to the skills |
 | `PermissionRequest` | The Factory does not grant permissions (ADR-0010) |
 
-## 6. Limits
+## 7. Limits
 
 - **Not a sandbox.** The guard reads command text with a heuristic tokenizer. It cannot see what a script, a Makefile target, an npm script or an interpreter (`python -c`, `node -e`) does. It is a safety net against mistakes in workflow sessions, not a defence against a determined adversary. The security boundary is Claude Code's permission system: put hard limits in `permissions.deny` (`/factory:init` proposes deny entries; see installation.md).
 - **Only during workflows.** Outside an active workflow the guards do nothing by design.

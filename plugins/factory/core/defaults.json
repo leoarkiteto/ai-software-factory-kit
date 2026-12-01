@@ -39,7 +39,7 @@
     "final": ["lint", "typecheck", "test", "build"],
     "timeoutSeconds": 600
   },
-  "hooks": { "sessionResume": true, "commandGuard": true, "manifestValidation": true, "postEditFormat": false },
+  "hooks": { "sessionResume": true, "commandGuard": true, "manifestValidation": true, "postEditFormat": false, "reportValidation": true },
   "security": {
     "protectedPaths": [".env", ".env.*", "**/*.pem", "**/*.key", "**/secrets/**", "**/credentials*"],
     "blockedCommands": [],
