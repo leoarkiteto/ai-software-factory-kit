@@ -100,7 +100,7 @@ See [security and limitations](guide/security.md). In short:
 
 ## 7. Recommended next steps
 
-1. Run the `needs-bin` evals once `claude plugin eval` exposes plugin `bin/` (or run them through an installed plugin in CI). Then add cases for escalation, retry and replan, and the native discovery fallback.
+1. ~~Run the `needs-bin` evals once `claude plugin eval` exposes plugin `bin/`~~: done on 2.1.333 (see the testing guide). Next, add cases for escalation, retry and replan, and the native discovery fallback.
 2. Run `/factory:init` in a real session on an existing project, and do a team rollout with `extraKnownMarketplaces`.
 3. Verify the hook `deny` under `bypassPermissions`, and document the result.
 4. ~~Publish the marketplace to a git host~~: done, at [github.com/leoarkiteto/ai-software-factory-kit](https://github.com/leoarkiteto/ai-software-factory-kit).

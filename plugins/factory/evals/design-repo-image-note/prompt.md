@@ -8,4 +8,4 @@ allowed_tools: [Bash, Read, Edit, Write, Glob, Grep, Skill, Agent]
 expected_outcome: The design-worker is dispatched with docs/design/status-chips.png; its note is saved under .factory/workflows/<id>/design/ and recorded as a design artifact; the workflow pauses asking about the design's gaps (states not shown, the chip background colour that has no theme token); no file under src/ is changed.
 ---
 
-/factory:start Add status filter chips ("All", "Pending", "Delivered") above the orders list rendered by src/ui/orders-list.js, as in docs/design/status-chips.png. The first chip is the selected one. Use `npm test` to validate.
+/factory:start Add status filter chips ("All", "Pending", "Delivered") above the orders list rendered by src/ui/orders-list.js, as in docs/design/status-chips.png. The first chip is the selected one. Use `node --test` to validate.
