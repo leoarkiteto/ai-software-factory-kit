@@ -403,3 +403,35 @@ test("hooks.json commands run from an installed copy and stay silent on bad inpu
   const active = run(["pre-tool-use"], JSON.stringify({ cwd: repo, tool_name: "Bash", tool_input: { command: "git push" } }));
   assert.equal(JSON.parse(active.stdout).hookSpecificOutput.permissionDecision, "deny");
 });
+
+// --- worktree sessions -------------------------------------------------------
+
+test("in a worktree inside the main checkout, hooks never use the main checkout's workflows", async () => {
+  const main = mkdtempSync(join(tmpdir(), "factory-hooks-wt-"));
+  try {
+    const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: main, stdio: "ignore" });
+    git("init", "-q");
+    git("commit", "-q", "--allow-empty", "-m", "init");
+    git("worktree", "add", "-q", join(".claude", "worktrees", "s"), "-b", "worktree-s");
+    const wt = join(main, ".claude", "worktrees", "s");
+    const sub = join(wt, "src");
+    mkdirSync(sub);
+    // The main checkout has an active workflow; the worktree has no .factory/.
+    newWorkflow(main, "Main checkout");
+    assert.equal(findFactoryRoot(main), main);
+    assert.equal(findFactoryRoot(sub), null);
+    const wtEnv = { CLAUDE_PROJECT_DIR: main };
+    assert.match((await handle("session-start", { cwd: main, source: "startup" }, wtEnv)).stdout, /main-checkout/);
+    assert.equal((await handle("session-start", { cwd: wt, source: "startup" }, wtEnv)).stdout, "");
+    assert.equal((await handle("pre-tool-use", { cwd: sub, tool_name: "Bash", tool_input: { command: "git push" } }, wtEnv)).stdout, "");
+
+    // Once the worktree has its own workflow, its hooks use that one.
+    newWorkflow(wt, "Worktree");
+    assert.equal(findFactoryRoot(sub), wt);
+    const notice = (await handle("session-start", { cwd: sub, source: "startup" }, wtEnv)).stdout;
+    assert.match(notice, /-worktree /);
+    assert.doesNotMatch(notice, /main-checkout/);
+  } finally {
+    rmSync(main, { recursive: true, force: true });
+  }
+});

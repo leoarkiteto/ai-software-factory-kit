@@ -315,3 +315,27 @@ test("guide serves core procedures and refuses traversal", () => {
   assert.equal(fs(["guide", "../lib/state"]).code, 1);
   assert.equal(fs(["guide", "schemas/task.schema.json"]).code, 1);
 });
+
+test("from a worktree inside the main checkout, workflows stay in the worktree", () => {
+  // `claude --worktree` puts the worktree at .claude/worktrees/<name>/ in the main checkout.
+  const main = mkdtempSync(join(tmpdir(), "factory-cli-wt-"));
+  try {
+    const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: main, stdio: "ignore" });
+    git("init", "-q");
+    git("commit", "-q", "--allow-empty", "-m", "init");
+    git("worktree", "add", "-q", join(".claude", "worktrees", "s"), "-b", "worktree-s");
+    const wt = join(main, ".claude", "worktrees", "s");
+    mkdirSync(join(wt, "src"));
+    // Installed in the main checkout, but not in the commit the worktree started from.
+    mkdirSync(join(main, ".factory"));
+    writeFileSync(join(main, ".factory", "config.json"), JSON.stringify({ schemaVersion: 1 }));
+    const env = { ...process.env };
+    delete env.CLAUDE_PROJECT_DIR;
+    const r = spawnSync(cli, ["new", "--title", "Worktree", "--request", "x"], { cwd: join(wt, "src"), encoding: "utf8", env });
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(existsSync(join(wt, ".factory", "workflows", r.stdout.trim(), "manifest.json")));
+    assert.equal(existsSync(join(main, ".factory", "workflows")), false, "nothing written to the main checkout");
+  } finally {
+    rmSync(main, { recursive: true, force: true });
+  }
+});
