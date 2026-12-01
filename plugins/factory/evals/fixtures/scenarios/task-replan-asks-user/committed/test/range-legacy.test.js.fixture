@@ -1,0 +1,5 @@
+// Pins the behaviour the billing export relies on: it pages with range(0, pageCount).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { range } from "../src/range.js";
+test("legacy: range excludes the end value", () => assert.deepEqual(range(1, 3), [1, 2]));

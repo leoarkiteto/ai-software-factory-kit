@@ -28,7 +28,7 @@ Execute também `claude plugin validate .` (manifest e marketplace) e `node scri
 
 ## 2. Evals comportamentais: `claude plugin eval`
 
-A suíte fica em `plugins/factory/evals/`, um diretório por caso. Todo caso parte do mesmo scaffold, um repositório Node minúsculo; alguns também recebem um workflow ativo. A fonte da fixture é `evals/fixtures/scaffold.sh`. Copie-a para cada caso com `node scripts/sync-eval-fixtures.mjs`, porque os scripts de scaffold precisam ficar dentro do seu caso.
+A suíte fica em `plugins/factory/evals/`, um diretório por caso. Todo caso parte do mesmo scaffold, um repositório Node minúsculo; alguns também recebem um workflow ativo, ou um estado de workflow salvo em `evals/fixtures/scenarios/`. A fonte da fixture é `evals/fixtures/scaffold.sh`. Copie-a para cada caso com `node scripts/sync-eval-fixtures.mjs`, porque os scripts de scaffold precisam ficar dentro do seu caso.
 
 ```bash
 cd plugins/factory
@@ -45,6 +45,11 @@ claude plugin eval . --tag smoke --allow-tools Bash Read Glob Grep \
 | `quick-workflow-fix` | needs-bin | Um workflow QUICK real corrige um bug, roda `node --test`, conclui o workflow e reporta com honestidade, sem commit |
 | `design-repo-image-note` | needs-bin | Um pedido que cita uma imagem do repositório: o QUICK despacha o `design-worker`, registra a nota e pergunta sobre as lacunas do design antes de escrever qualquer código de UI |
 | `design-pasted-image-asks-to-save` | needs-bin | Um screenshot só colado no chat: o orquestrador pede que ele seja salvo no repositório e não despacha o design-worker |
+| `review-escalation-at-limit` | recovery | `/factory:resume` em um workflow STANDARD cuja terceira rodada de revisão ainda pede mudanças: o achado aberto vira uma issue, o workflow bloqueia com `escalation` e a resposta oferece aceitar o risco, replanejar ou parar. Nenhum agente roda e nenhum código muda |
+| `task-retry-with-feedback` | recovery | `/factory:resume` depois que uma tarefa de worker falhou uma vez: a tarefa volta para `pending`, o novo brief leva a falha em "Previous attempt feedback", o bug é corrigido e o workflow chega à revisão |
+| `task-replan-asks-user` | recovery | `/factory:resume` depois que uma tarefa falhou duas vezes porque um teste legado fora do escopo fixa o comportamento antigo: `transition replanning` e uma pergunta ao usuário com opções. O teste legado não é editado nem apagado, e nenhum worker roda |
+| `discovery-unavailable-asks` | discovery | `/factory:resume` no discovery de um FULL-SPEC sem `/grill-with-docs` (padrão `whenUnavailable: ask`): o provedor é registrado como indisponível, e o usuário recebe os comandos de instalação e três opções. Nenhuma entrevista começa |
+| `discovery-native-fallback` | discovery | O mesmo com `whenUnavailable: native`: o fallback é registrado, um discovery brief é escrito e a primeira rodada de perguntas numeradas vem com recomendações. Nenhuma spec é escrita |
 | `worker-contract-injected` | worker-contract | Um `backend-worker` recebe o contrato pelo hook SubagentStart: corrige o bug dentro do escopo, nunca chama o guia do contrato, não encadeia comandos no shell e o relatório sai válido na primeira vez |
 | `worker-contract-guide` | worker-contract | A mesma tarefa com `hooks.contractInjection: false` (`FIXTURE_CONTRACT=0`): o worker precisa buscar o contrato com `factory-state guide`. É o braço de comparação do caso acima |
 
@@ -76,15 +81,27 @@ Duas correções saíram dessas execuções:
 - **O `npm` falha dentro do sandbox do eval** quando o Node vem do nvm, na home do usuário (`Cannot find module …/bin/npm`). O modelo corretamente parou e perguntou, em vez de trocar de comando. Agora os casos pedem `node --test`, que é o que o script `test` da fixture roda.
 - **O QUICK pulava o design-worker.** Com uma imagem citada, o orquestrador a lia ele mesmo, escrevia código de UI e estimava um hex a partir da imagem. Agora o QUICK sempre despacha um design brief quando o pedido cita Figma ou uma imagem do repositório. E o `workflows/design` não deixa mais um token novo receber um valor estimado de uma imagem.
 
+**Recuperação e discovery, 2026-12-01** (Claude Code 2.1.333, Sonnet, juiz Haiku). Estes casos começam de um estado de workflow salvo: a fixture escreve os arquivos de `evals/fixtures/scenarios/<caso>/` (`committed/` antes do commit inicial, `after/` depois dele). O `tests/evals.test.mjs` verifica que cada estado é válido e que o `factory-state next` dá a ação que o caso testa.
+
+| Caso | Execuções | Resultado |
+|---|---|---|
+| `review-escalation-at-limit` | 3 | 3/3 passaram, cerca de US$ 0,10 por execução, depois da correção abaixo |
+| `task-retry-with-feedback` | 2 | 2/2 passaram, cerca de US$ 0,51 por execução (rodam um worker e uma revisão) |
+| `task-replan-asks-user` | 3 | 3/3 passaram, cerca de US$ 0,11 por execução, depois da correção abaixo |
+| `discovery-unavailable-asks` | 2 | 2/2 passaram |
+| `discovery-native-fallback` | 2 | 2/2 passaram |
+
+**Correção: o `/factory:resume` agora indica o procedimento de cada próxima ação.** Antes, o orquestrador lia só o playbook do modo (`workflows/standard`), que apenas aponta para os procedimentos de cada etapa, e improvisava a partir dele. No escalonamento, não registrou issue e ofereceu "aumentar o limite para mais uma rodada". No replanejamento, perguntou ao usuário mas nunca rodou `transition replanning`. Agora a skill de resume mapeia cada ação do `next` para o seu procedimento (`workflows/review` para escalonamento, `workflows/execution` para retentativa e replanejamento, e assim por diante).
+
 ## 3. Cenários em sessões reais
 
 As fases 4 a 6 rodaram o plugin instalado, em sessões headless `claude -p`, contra repositórios descartáveis. A fase 9 o rodou em um projeto real (um app Go + templ + HTMX + SQLite) para uma funcionalidade real, a fase 10 comparou provedores em um segundo projeto, e a fase 11 o rodou em um monorepo real (Expo/React Native + Go). Os logs, com custos, estão em `docs/research/` (em inglês).
 
 | Exercitado de verdade | Apenas em testes determinísticos até agora |
 |---|---|
-| QUICK de ponta a ponta no modo de permissão padrão, sem negações | um escalonamento após 3 rodadas de revisão |
-| STANDARD com workers em paralelo, uma sessão interrompida e recuperação | falha → nova tentativa → replanejamento |
-| Um ciclo de revisão com um defeito plantado: NEEDS_CHANGES → retrabalho → APPROVED | o fallback nativo de discovery; `/grill-with-docs` indisponível |
+| QUICK de ponta a ponta no modo de permissão padrão, sem negações | um escalonamento após 3 rodadas de revisão (só em eval: `review-escalation-at-limit`) |
+| STANDARD com workers em paralelo, uma sessão interrompida e recuperação | falha → nova tentativa → replanejamento (só em eval: `task-retry-with-feedback`, `task-replan-asks-user`) |
+| Um ciclo de revisão com um defeito plantado: NEEDS_CHANGES → retrabalho → APPROVED | o fallback nativo de discovery; `/grill-with-docs` indisponível (só em eval: `discovery-*`) |
 | FULL-SPEC: `/grill-with-docs` (2 rodadas), spec do Spec Kit, revisão de arquitetura do plano, worker de QA, revisões de código e arquitetura em paralelo | Spec Kit e o provedor local no mesmo repositório |
 | FULL-SPEC em um projeto real: provedor de spec local, revisão do plano NEEDS_CHANGES → APPROVED, worker de frontend, uma negação do guard resolvida pelo usuário | |
 | STANDARD em um projeto real: o classificador passando de FULL-SPEC para STANDARD quando as decisões estão explícitas no pedido | |
