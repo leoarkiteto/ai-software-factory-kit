@@ -1,6 +1,6 @@
 # AI Software Factory Kit: final implementation report
 
-**Current release: 0.4.0-beta (2026-11-18), which adds the read-only `design-worker` for Figma and screenshot references (ADR-0014), after 0.3.0-beta added the read-only `research-worker` (ADR-0013). The Figma path ran in seven real sessions on Figma's remote MCP server, on a TypeScript/React monorepo, and the kit defects they found are fixed (`docs/research/phase-12-figma-design.md`). Figma's plugin, connector and desktop servers are untested. See §8 for what beta means and the 1.0 criteria.** Sections 1–7 describe the v0.1.0 build, with the Phase 9 results added.
+**Current release: 0.5.0-beta (2026-12-01), which moves report checks and contract delivery into Claude Code hooks: SubagentStop sends a worker or reviewer back once when its report is invalid (ADR-0015), and SubagentStart puts its contract in context (ADR-0016). It also adds a notice after compaction, `/factory:status`, and eval cases for escalation, retry, replan and the discovery fallbacks; requires Claude Code 2.1.323 or later. 0.4.0-beta (2026-11-18) added the read-only `design-worker` for Figma and screenshot references (ADR-0014), after 0.3.0-beta added the read-only `research-worker` (ADR-0013). The Figma path ran in seven real sessions on Figma's remote MCP server, on a TypeScript/React monorepo, and the kit defects they found are fixed (`docs/research/phase-12-figma-design.md`). Figma's plugin, connector and desktop servers are untested. See §8 for what beta means and the 1.0 criteria.** Sections 1–7 describe the v0.1.0 build, with the Phase 9 results added.
 
 Date: 2026-11-10. Built against Claude Code 2.1.319–2.1.321. Inputs: `docs/implementation-prompt.md` and `docs/architecture.md`.
 
@@ -135,6 +135,8 @@ Each item needs evidence in `docs/research/`: a session log with costs, and tran
 - [ ] **Failure paths exercised on purpose:**
   - an escalation after `review.maxIterations` rounds, using a planted defect, as in Phase 5;
   - a task failure followed by retry, then replan.
+
+  *0.5.0-beta added eval cases for both (`review-escalation-at-limit`, `task-retry-with-feedback`, `task-replan-asks-user`). They pass, but they start from a saved state and are not real sessions, so this item stays open.*
 - [ ] **The 0.1.2–0.1.4 instruction fixes confirmed in transcripts.** *Partly confirmed in Phase 10: no `git -C`, no subagent denials, follow-up issues recorded. Not confirmed: the orchestrator still wrapped validation commands in pipes, which led to the stricter rule in 0.2.1-beta. Phase 11: validation commands ran plain in both workflows and follow-up issues were recorded, but workers and reviewers still used `cd … &&`, pipes, `sed -i` and `git -C` in about ten calls (9 denials, none worked around).*
   - reviewers run `git` without `-C`;
   - the read-only snapshot is a plain `git status --porcelain`;
