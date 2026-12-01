@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { findFactoryRoot, guardCommand, guardFile, preToolDeny, sessionNotice, compactNotice, relPath, isManifest, isFactoryConfig, toolPath, formatCommandFor, runFormat, extractReport, reportBlock, contractContext } from "./hooks.mjs";
-import { insideLinkedWorktree } from "./worktree.mjs";
+import { mayFallBackTo } from "./worktree.mjs";
 
 const SILENT = { exitCode: 0, stdout: "" };
 const json = (obj) => ({ exitCode: 0, stdout: `${JSON.stringify(obj)}\n` });
@@ -15,8 +15,9 @@ async function context(input, env) {
   const start = input.cwd || env.CLAUDE_PROJECT_DIR || process.cwd();
   // In a worktree session $CLAUDE_PROJECT_DIR is still the main checkout:
   // falling back to it would use that checkout's workflows.
+  const projectDir = env.CLAUDE_PROJECT_DIR;
   const root = findFactoryRoot(start)
-    ?? (env.CLAUDE_PROJECT_DIR && !insideLinkedWorktree(start) ? findFactoryRoot(env.CLAUDE_PROJECT_DIR) : null);
+    ?? (projectDir && mayFallBackTo(projectDir, start) ? findFactoryRoot(projectDir) : null);
   if (!root) return null;
   // Loaded lazily so sessions without .factory/ pay only for the directory probe.
   const [contracts, store, S] = await Promise.all([

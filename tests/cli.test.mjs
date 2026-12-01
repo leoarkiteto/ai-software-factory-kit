@@ -335,6 +335,12 @@ test("from a worktree inside the main checkout, workflows stay in the worktree",
     assert.equal(r.status, 0, r.stderr);
     assert.ok(existsSync(join(wt, ".factory", "workflows", r.stdout.trim(), "manifest.json")));
     assert.equal(existsSync(join(main, ".factory", "workflows")), false, "nothing written to the main checkout");
+
+    // $CLAUDE_PROJECT_DIR still names the main checkout in a worktree session: it is ignored.
+    const r2 = spawnSync(cli, ["new", "--title", "Worktree two", "--request", "x"], { cwd: join(wt, "src"), encoding: "utf8", env: { ...env, CLAUDE_PROJECT_DIR: main } });
+    assert.equal(r2.status, 0, r2.stderr);
+    assert.ok(existsSync(join(wt, ".factory", "workflows", r2.stdout.trim(), "manifest.json")));
+    assert.equal(existsSync(join(main, ".factory", "workflows")), false, "nothing written to the main checkout");
   } finally {
     rmSync(main, { recursive: true, force: true });
   }

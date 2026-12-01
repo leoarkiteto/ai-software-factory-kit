@@ -435,3 +435,28 @@ test("in a worktree inside the main checkout, hooks never use the main checkout'
     rmSync(main, { recursive: true, force: true });
   }
 });
+
+test("a submodule whose path contains worktrees/ is not taken for a linked worktree", async () => {
+  const { isLinkedWorktreeRoot, mayFallBackTo } = await import("../plugins/factory/lib/worktree.mjs");
+  const top = mkdtempSync(join(tmpdir(), "factory-hooks-sub-"));
+  try {
+    // A submodule's .git file points into .git/modules/, whose git dir has no commondir.
+    const gitdir = join(top, ".git", "modules", "tools", "worktrees", "lint");
+    mkdirSync(gitdir, { recursive: true });
+    const sub = join(top, "tools", "worktrees", "lint");
+    mkdirSync(sub, { recursive: true });
+    writeFileSync(join(sub, ".git"), "gitdir: ../../../.git/modules/tools/worktrees/lint\n");
+    assert.equal(isLinkedWorktreeRoot(sub), false);
+    mkdirSync(join(top, ".factory"));
+    assert.equal(findFactoryRoot(sub), top);
+    assert.equal(mayFallBackTo(top, sub), true);
+    // With commondir, the same layout is a linked worktree.
+    writeFileSync(join(gitdir, "commondir"), "../..\n");
+    assert.equal(isLinkedWorktreeRoot(sub), true);
+    assert.equal(findFactoryRoot(sub), null);
+    assert.equal(mayFallBackTo(top, sub), false);
+    assert.equal(mayFallBackTo(sub, join(sub, "src")), true);
+  } finally {
+    rmSync(top, { recursive: true, force: true });
+  }
+});
