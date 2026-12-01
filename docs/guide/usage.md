@@ -120,6 +120,8 @@ A workflow edits your working tree for as long as it runs. To keep working in yo
 
 This puts the **whole session** in a worktree. It is not the per-task worktree isolation that the kit turns off (ADR-0007): inside the worktree, the workflow runs exactly as usual.
 
+**When it is worth it.** Only when two things must run at once, such as a long workflow and your own work, or two workflows. A worktree starts without dependencies, so you install them again to build or serve the app there, and its branch cannot be checked out in your main checkout until you remove the worktree. For one workflow at a time, create a branch (`git checkout -b feat/…`) and run the workflow in your normal checkout.
+
 **Before you start.**
 - **`.factory/config.json` must be in the commit the worktree starts from.** By default, Claude Code branches the worktree from the remote's default branch (`worktree.baseRef: "fresh"`), so the config must be committed **and pushed**. With `"worktree": { "baseRef": "head" }` in your settings, committed locally is enough. If the config is missing there, the worktree sits inside your main checkout (`.claude/worktrees/<name>/`) and the Factory finds the main checkout's `.factory/` instead: the workflow state is then written there while the code changes in the worktree.
 - Add `.claude/worktrees/` to `.gitignore`.

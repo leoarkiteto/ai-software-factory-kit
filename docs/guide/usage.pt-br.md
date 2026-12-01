@@ -120,6 +120,8 @@ Enquanto roda, um workflow altera a sua árvore de trabalho. Para continuar trab
 
 Isso coloca a **sessão inteira** em um worktree. Não é o isolamento por worktree em cada tarefa, que o kit deixa desligado (ADR-0007): dentro do worktree, o workflow roda exatamente como de costume.
 
+**Quando vale a pena.** Só quando duas coisas precisam rodar ao mesmo tempo, como um workflow longo e o seu próprio trabalho, ou dois workflows. Um worktree começa sem dependências, então você as instala de novo para fazer o build ou subir o app lá, e a branch dele não pode ser usada no checkout principal até você remover o worktree. Para um workflow por vez, crie uma branch (`git checkout -b feat/…`) e rode o workflow no seu checkout normal.
+
 **Antes de começar.**
 - **O `.factory/config.json` precisa estar no commit de onde o worktree parte.** Por padrão, o Claude Code cria o worktree a partir da branch padrão do remoto (`worktree.baseRef: "fresh"`), então a config precisa estar commitada **e enviada com push**. Com `"worktree": { "baseRef": "head" }` nas suas configurações, basta o commit local. Se a config faltar lá, o worktree fica dentro do seu checkout principal (`.claude/worktrees/<nome>/`) e a Factory encontra o `.factory/` do checkout principal: o estado do workflow passa a ser gravado lá enquanto o código muda no worktree.
 - Adicione `.claude/worktrees/` ao `.gitignore`.
