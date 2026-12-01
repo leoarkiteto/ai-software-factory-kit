@@ -371,6 +371,35 @@ export function sessionNotice(active, broken, nextActionOf, summaryOf) {
   return lines.join("\n");
 }
 
+// ------------------------------------------------------- subagent reports
+
+const FENCED_JSON = /```json[^\n]*\n([\s\S]*?)```/g;
+
+/**
+ * The report a worker or reviewer ends its final message with: the last
+ * fenced `json` block, the same one the orchestrator extracts.
+ * Returns { report } or { error }.
+ */
+export function extractReport(text) {
+  const blocks = [...String(text ?? "").matchAll(FENCED_JSON)];
+  if (!blocks.length) return { error: "the final message has no fenced json block" };
+  try {
+    return { report: JSON.parse(blocks.at(-1)[1]) };
+  } catch (e) {
+    return { error: `the last fenced json block is not valid JSON (${e.message})` };
+  }
+}
+
+/** SubagentStop output that sends the subagent back to fix its report once. */
+export function reportBlock(kind, problems) {
+  const list = problems.slice(0, 10).map((p) => `- ${p}`).join("\n");
+  const more = problems.length > 10 ? `\n- … and ${problems.length - 10} more` : "";
+  return {
+    decision: "block",
+    reason: `Factory report check: the orchestrator would reject your ${kind} report.\n${list}${more}\nDo not redo the work or change any file. Reply again with your final message, ending with exactly one corrected fenced json block that keeps your claims and follows the report format in \`factory-state guide agents/${kind}-contract\`.`,
+  };
+}
+
 /** Shell-quote a path for the {file} placeholder. */
 const shq = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
 

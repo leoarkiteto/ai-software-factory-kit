@@ -25,7 +25,7 @@ Runs an independent review round while the workflow is `reviewing`. It also cove
 
 6. **Submit each report.** Write the last fenced `json` block, unchanged, to `.factory/workflows/<id>/inbox/review-<kind>.json`. Then run `factory-state review <id> --file .factory/workflows/<id>/inbox/review-<kind>.json`.
    - The command validates the report and prints the **decision**.
-   - It rejects a report that does not match the schema (for example a missing or unknown key), whose outcome contradicts its findings, or that claims independence while the reviewer is also an implementer. Send that reviewer the errors as printed and ask for a corrected report. Do not edit the report yourself, not even to drop a stray key, and do not correct its judgement. If the corrected report is rejected again, escalate to the user.
+   - It rejects a report that does not match the schema (for example a missing or unknown key), whose outcome contradicts its findings, or that claims independence while the reviewer is also an implementer. With `hooks.reportValidation` on, a hook has already sent the reviewer back once with the same errors. Send that reviewer the errors as printed and ask for a corrected report. Do not edit the report yourself, not even to drop a stray key, and do not correct its judgement. If the corrected report is rejected again, escalate to the user.
 
 7. **Act on the decision.** Use the decision printed after the last required review:
 
