@@ -8,7 +8,7 @@ Plugin hooks fire in **every** session that has the plugin enabled, so:
 
 1. **No `.factory/` directory: every hook exits 0 with no output.** The hook looks for `.factory/` from the payload's `cwd` upwards, then from `$CLAUDE_PROJECT_DIR`. In repositories without it, this probe is the only cost (about 40 ms per call).
 2. **`.factory/` exists but no workflow is active** (every workflow `completed`, `failed` or `cancelled`): the session notice and the guards stay silent. Only the validation of the Factory's own files runs (§4).
-3. **An active workflow exists:** the guards apply to every matching tool call in the session, including calls made by subagents. Hooks fire inside subagents, and a subagent's payload carries `agent_id` and `agent_type`. The report check (§5) acts only then too.
+3. **An active workflow exists:** the guards apply to every matching tool call in the session, including calls made by subagents. Hooks fire inside subagents, and a subagent's payload carries `agent_id` and `agent_type`. The contract (§5) and the report check (§6) act only then too.
 
 Every handler **fails open**. An internal error turns into a `systemMessage` visible to the user, and the tool call goes ahead. A broken guard must not block every session that has the plugin enabled. See ADR-0011.
 
@@ -66,7 +66,17 @@ The command is split into simple commands on `&&`, `||`, `;`, `|`, `&`, newlines
   - A `{file}` placeholder in the command is replaced by the shell-quoted repo-relative path, for example `"npx prettier --write {file}"`. Without the placeholder the command runs as written.
   - A failure is returned as `additionalContext`, which does not block anything. Success is silent.
 
-## 5. SubagentStop: the report check
+## 5. SubagentStart: the contract up front
+
+- **Matcher:** none. As in §6, the role comes from `agent_type` in `config.roles`. Only roles of kind `worker` and `reviewer` get a contract. Researchers carry their whole contract in their prompt.
+- **Toggle:** `hooks.contractInjection` (on by default). Only while a workflow is active.
+- **Behaviour:** the hook returns `hookSpecificOutput.additionalContext` with `core/agents/worker-contract.md` or `reviewer-contract.md`, the same text `factory-state guide` prints. Claude Code adds it to the subagent's context as a system message before its first prompt, so the subagent starts with its rules instead of spending its first tool call on `factory-state guide`, and cannot skip them.
+- **Fallback:** the agent prompts say to run `factory-state guide agents/<kind>-contract` only when the contract is not already in context. With the hook off, failing, or outside a workflow, the agents behave as before.
+- **Size:** Claude Code moves an `additionalContext` over 10,000 characters to a file and passes only a preview. A test keeps each contract at least 500 characters under that limit.
+
+Runtime check (2026-12-01, Claude Code 2.1.333, headless, Haiku): a `factory:qa-worker` given a real brief received the contract, made no `factory-state guide` call, stayed in scope, and its report was accepted by `factory-state report`. With `contractInjection: false`, the same worker ran `factory-state guide agents/worker-contract` first.
+
+## 6. SubagentStop: the report check
 
 - **Matcher:** none. The hook finds the agent's role by looking up `agent_type` (for example `factory:backend-worker`) in `config.roles`, so a repository that routes a role to its own agent is covered too. Roles of kind `researcher`, unrouted agents and built-in agents are left alone.
 - **Toggle:** `hooks.reportValidation` (on by default). Only while a workflow is active.
@@ -80,7 +90,7 @@ The command is split into simple commands on `&&`, `||`, `;`, `|`, `&`, newlines
 
 Runtime check (2026-12-01, Claude Code 2.1.333, headless): a `factory:qa-worker` that ended without a JSON block was sent back with the reason, and its second stop went through.
 
-## 6. Not hooked, and why
+## 7. Not hooked, and why
 
 | Event | Reason |
 |---|---|
@@ -88,7 +98,7 @@ Runtime check (2026-12-01, Claude Code 2.1.333, headless): a `factory:qa-worker`
 | `UserPromptSubmit` | Nothing to add: slash commands already route to the skills |
 | `PermissionRequest` | The Factory does not grant permissions (ADR-0010) |
 
-## 7. Limits
+## 8. Limits
 
 - **Not a sandbox.** The guard reads command text with a heuristic tokenizer. It cannot see what a script, a Makefile target, an npm script or an interpreter (`python -c`, `node -e`) does. It is a safety net against mistakes in workflow sessions, not a defence against a determined adversary. The security boundary is Claude Code's permission system: put hard limits in `permissions.deny` (`/factory:init` proposes deny entries; see installation.md).
 - **Only during workflows.** Outside an active workflow the guards do nothing by design.

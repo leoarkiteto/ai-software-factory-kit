@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { guardCommand, guardFile, segments, isProtected, findFactoryRoot, formatCommandFor, extractReport } from "../plugins/factory/lib/hooks.mjs";
+import { guardCommand, guardFile, segments, isProtected, findFactoryRoot, formatCommandFor, extractReport, CONTEXT_LIMIT } from "../plugins/factory/lib/hooks.mjs";
 import { handle } from "../plugins/factory/lib/hook-main.mjs";
 import { loadDefaults } from "../plugins/factory/lib/contracts.mjs";
 import { createWorkflow, setClassification, setTasks, transition, updateTask } from "../plugins/factory/lib/state.mjs";
@@ -268,6 +268,40 @@ test("extractReport takes the last fenced json block", () => {
   assert.match(extractReport(undefined).error, /no fenced json block/);
 });
 
+test("contracts fit in one SubagentStart context without being moved to a file", () => {
+  for (const kind of ["worker", "reviewer"]) {
+    const text = readFileSync(join(PLUGIN, "core", "agents", `${kind}-contract.md`), "utf8");
+    assert.ok(text.length < CONTEXT_LIMIT - 500, `${kind}-contract.md is ${text.length} characters; the hook limit is ${CONTEXT_LIMIT}`);
+  }
+});
+
+test("subagent-start gives workers and reviewers their contract during a workflow", async () => {
+  const root = mkdtempSync(join(tmpdir(), "factory-hooks-start-"));
+  try {
+    const start = (agent_type) => handle("subagent-start", { cwd: root, hook_event_name: "SubagentStart", agent_id: "a1", agent_type }, env);
+    mkdirSync(join(root, ".factory"), { recursive: true });
+    assert.equal((await start("factory:backend-worker")).stdout, "", "no active workflow");
+    newWorkflow(root, "Contract injection");
+
+    const worker = JSON.parse((await start("factory:backend-worker")).stdout).hookSpecificOutput;
+    assert.equal(worker.hookEventName, "SubagentStart");
+    assert.match(worker.additionalContext, /^AI Software Factory: your worker contract follows/);
+    assert.match(worker.additionalContext, /# Worker Contract[\s\S]*## Report/);
+    assert.ok(worker.additionalContext.length < CONTEXT_LIMIT);
+
+    const reviewer = JSON.parse((await start("factory:architecture-reviewer")).stdout).hookSpecificOutput;
+    assert.match(reviewer.additionalContext, /# Reviewer Contract/);
+
+    for (const agent of ["factory:research-worker", "factory:design-worker", "Explore", "factory:unknown"]) {
+      assert.equal((await start(agent)).stdout, "", agent);
+    }
+    writeFileSync(join(root, ".factory/config.json"), JSON.stringify({ schemaVersion: 1, hooks: { contractInjection: false } }));
+    assert.equal((await start("factory:backend-worker")).stdout, "", "toggle off");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("subagent-stop sends an invalid worker or reviewer report back once", async () => {
   const root = mkdtempSync(join(tmpdir(), "factory-hooks-report-"));
   try {
@@ -335,7 +369,7 @@ test("subagent-stop sends an invalid worker or reviewer report back once", async
 test("hooks.json commands run from an installed copy and stay silent on bad input", () => {
   const hooks = JSON.parse(readFileSync(join(PLUGIN, "hooks", "hooks.json"), "utf8"));
   const commands = Object.values(hooks.hooks).flat().flatMap((g) => g.hooks.map((h) => h.command));
-  assert.equal(commands.length, 4);
+  assert.equal(commands.length, 5);
   const entry = join(installed, "factory", "hooks", "factory-hook.mjs");
   const run = (args, input) => spawnSync("node", [entry, ...args], { input, encoding: "utf8", env: { ...process.env, CLAUDE_PROJECT_DIR: "" } });
   for (const cmd of commands) {

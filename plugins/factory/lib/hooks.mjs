@@ -390,6 +390,14 @@ export function extractReport(text) {
   }
 }
 
+/** Claude Code moves additionalContext over this size to a file (hooks reference). */
+export const CONTEXT_LIMIT = 10000;
+
+/** SubagentStart context: the worker or reviewer contract, as the guide prints it. */
+export function contractContext(kind, text) {
+  return `AI Software Factory: your ${kind} contract follows. It is the text \`factory-state guide agents/${kind}-contract\` prints, so you do not need to run that command.\n\n${text.trim()}`;
+}
+
 /** SubagentStop output that sends the subagent back to fix its report once. */
 export function reportBlock(kind, problems) {
   const list = problems.slice(0, 10).map((p) => `- ${p}`).join("\n");

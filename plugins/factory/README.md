@@ -41,7 +41,7 @@ While a workflow is active, the plugin's hooks deny the following in the main se
 - files that match `security.protectedPaths` (`.env`, keys, `secrets/`, …);
 - direct edits of workflow manifests.
 
-Each new session also gets a short notice listing workflows that can be resumed. After an edit, the hooks validate `.factory/config.json` and the manifests. When a worker or reviewer finishes, a hook checks its JSON report and, if `factory-state` would reject it, sends it back once to be fixed. In repositories without `.factory/`, the hooks do nothing. Every hook can be switched off under `hooks` in `.factory/config.json`.
+Each new session also gets a short notice listing workflows that can be resumed. After an edit, the hooks validate `.factory/config.json` and the manifests. When a worker or reviewer starts, a hook hands it its contract; when it finishes, a hook checks its JSON report and, if `factory-state` would reject it, sends it back once to be fixed. In repositories without `.factory/`, the hooks do nothing. Every hook can be switched off under `hooks` in `.factory/config.json`.
 
 The guards are a best-effort safety net, not a sandbox. Put hard limits in `permissions.deny`. See `docs/contracts/hooks.md` and ADR-0011.
 
