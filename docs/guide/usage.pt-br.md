@@ -67,6 +67,8 @@ A espera é registrada como `blockedOn` no manifest.
 - A retomada funciona em uma nova sessão, porque o estado fica em arquivos, não na conversa.
 - Tarefas interrompidas (`running` quando uma sessão terminou) são conferidas contra `git status` / `git diff` antes de serem tentadas de novo.
 - No início da sessão, um hook lista os workflows inacabados. O Claude os menciona, mas não os retoma por conta própria.
+- Quando o Claude Code compacta a conversa no meio de um workflow, o hook lembra o orquestrador de onde ele estava (próximo passo e playbook), para que ele continue sem um `/factory:resume`.
+- `/factory:status [ID]` mostra todos os workflows e o próximo passo dos ativos, sem alterar nada.
 - **Para abandonar um workflow,** por exemplo para reformular o pedido, peça ao Claude para cancelá-lo, ou execute `factory-state transition <id> cancelled --reason "…" --user-approved`. Workflows cancelados são finais e deixam de aparecer como ativos. O código já alterado permanece na árvore de trabalho.
 
 ## FULL-SPEC: discovery e especificação

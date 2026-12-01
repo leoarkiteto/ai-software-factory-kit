@@ -358,6 +358,29 @@ export function preToolDeny(reason) {
   };
 }
 
+/** Playbook guide name for a workflow mode (`full_spec` -> `full-spec`). */
+const playbookOf = (mode) => `workflows/${String(mode).replace("_", "-")}`;
+
+/**
+ * After compaction the orchestrator may be in the middle of a workflow, so it
+ * gets its place back instead of the "do not resume" notice.
+ */
+export function compactNotice(active, broken, nextActionOf, summaryOf) {
+  if (!active.length) return sessionNotice(active, broken, nextActionOf, summaryOf);
+  const lines = ["AI Software Factory: the conversation was compacted while these workflows are active:"];
+  for (const m of active.slice(0, 5)) {
+    const n = nextActionOf(m);
+    lines.push(`- ${summaryOf(m)} | next: ${n.action}${n.detail ? ` — ${n.detail}` : ""} | playbook: factory-state guide ${playbookOf(m.mode)}`);
+  }
+  if (active.length > 5) lines.push(`- … and ${active.length - 5} more (factory-state list)`);
+  for (const b of broken) lines.push(`- ${b.id}: manifest invalid (${b.message}); run factory-state validate ${b.id}`);
+  lines.push(
+    "If you were orchestrating one of them in this conversation, carry on without waiting for /factory:resume: rebuild context from files (factory-state show <id> --json), reload factory-state guide operating-rules and the playbook above, then follow factory-state next <id>. Never assume a running task finished: check its report or ask its worker.",
+    "If you were not running any of them, do not start one: mention them, and resume only when the user runs /factory:resume [ID].",
+  );
+  return lines.join("\n");
+}
+
 export function sessionNotice(active, broken, nextActionOf, summaryOf) {
   if (!active.length && !broken.length) return null;
   const lines = ["AI Software Factory: workflow state found in .factory/."];

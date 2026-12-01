@@ -61,7 +61,7 @@ for (const dir of skillDirs) {
 }
 
 test("entry skills are user-invoked only, so the Factory never hijacks ordinary requests", () => {
-  for (const dir of ["start", "resume"]) {
+  for (const dir of ["start", "resume", "status"]) {
     assert.equal(frontmatter(join(PLUGIN, "skills", dir, "SKILL.md")).fields["disable-model-invocation"], "true", dir);
   }
 });

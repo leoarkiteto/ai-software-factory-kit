@@ -18,6 +18,8 @@ Every handler **fails open**. An internal error turns into a `systemMessage` vis
 - **Toggle:** `hooks.sessionResume`.
 - **Behaviour:** when active or broken workflows exist, the hook prints one line per workflow (summary and next action, at most 5), plus one line per invalid manifest. On exit 0, Claude Code adds this plain stdout to the context.
 - **Policy:** the notice tells Claude **not** to resume automatically. Resuming is the user's decision (`/factory:resume [ID]`).
+- **After compaction** (`source: "compact"`): the orchestrator may be in the middle of a workflow it was running, and the "do not resume" notice would make it stop and wait for a command the user does not know to type. The hook prints instead, per active workflow, the summary, the next action with its detail, and the playbook guide for its mode. It tells Claude to carry on if it was orchestrating that workflow, to rebuild context from files, and never to assume a running task finished. If it was not running any, it still must not start one. Runtime check: 2026-12-01, Claude Code 2.1.333, `/compact` in a headless session.
+- **Subagents:** since Claude Code 2.1.323, SessionStart after a subagent's own compaction carries `agent_id`. The notice is for the orchestrator, so the hook stays silent when `agent_id` is present.
 
 ## 3. PreToolUse: the guards
 
