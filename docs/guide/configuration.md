@@ -37,6 +37,19 @@ Check it with `factory-state config`. **An invalid config is never partially app
 "roles": { "qa-worker": { "model": "light" }, "devops-worker": { "enabled": false } }
 ```
 
+**Effort.** The effort level each subagent gets depends on its role kind and on the workflow mode. A role can override its kind for any mode, or set `effort: null` to use its agent file's level. Levels are `low`, `medium`, `high`, `xhigh` and `max`.
+
+```json
+"effort": {
+  "worker":     { "quick": "low",    "standard": "medium", "full_spec": "high" },
+  "researcher": { "quick": "low",    "standard": "medium", "full_spec": "medium" },
+  "reviewer":   { "quick": "medium", "standard": "high",   "full_spec": "high" }
+},
+"roles": { "qa-worker": { "effort": { "standard": "high" } } }
+```
+
+The orchestrator itself runs at your session's effort (`/effort`). The `CLAUDE_CODE_EFFORT_LEVEL` environment variable overrides every level above.
+
 **Classification.**
 
 ```json

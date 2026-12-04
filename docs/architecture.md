@@ -837,6 +837,7 @@ How the logical components above map onto Claude Code mechanisms, as verified in
 | Worker and reviewer contract | `SubagentStart` hook puts the contract in the subagent's context; `factory-state guide` is the fallback | ADR-0016 |
 | Report shape check | `SubagentStop` hook sends a worker or reviewer back once when `factory-state` would reject its report | ADR-0015 |
 | Model routing | Config tiers → alias passed per Agent call | ADR-0004 |
+| Effort routing | Config level per role kind and workflow mode → effort passed per Agent call; agent frontmatter is the fallback | ADR-0017 |
 | Discovery provider | User-invoked `/grill-with-docs`; native fallback skill | ADR-0005 |
 | Specification provider | Local templates or Spec Kit (specify/clarify/plan only) | ADR-0006 |
 | Parallel execution | Disjoint file scopes in the shared checkout; worktrees opt-in | ADR-0007 |

@@ -110,6 +110,10 @@
         },
         "model": {
           "$ref": "#/$defs/requestedModel"
+        },
+        "effort": {
+          "description": "Effort level actually requested on the Agent call, or null if the agent default was used.",
+          "enum": ["low", "medium", "high", "xhigh", "max", null]
         }
       }
     },

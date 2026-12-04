@@ -21,9 +21,9 @@ Do **not** research what the repository already shows (follow its existing usage
 
 ## Procedure
 
-1. **Check the role.** `factory-state route research-worker`. If it is disabled or unknown, tell the user that the plan relies on unverified knowledge of `<dependency>`, record that under the plan's Risks, and continue.
+1. **Check the role.** `factory-state route research-worker <id>`. If it is disabled or unknown, tell the user that the plan relies on unverified knowledge of `<dependency>`, record that under the plan's Risks, and continue.
 2. **Write the brief(s).** Fill `factory-state guide templates/research-brief`. Number them `R1`, `R2`, …, one per dependency or topic. Questions are concrete and answerable from docs ("Which API caches a server-side fetch result in Next.js 15, and how is it invalidated by tag?"), at most about five per brief. Never put repository code, internal names or secrets in the brief: the researcher's queries leave the machine.
-3. **Dispatch.** Launch the briefs as parallel Agent tool calls in one message: `subagent_type` and `model` from `route` (omit `model` when `route` says so), `prompt` the filled brief. The researcher only reads, so briefs never conflict.
+3. **Dispatch.** Launch the briefs as parallel Agent tool calls in one message: `subagent_type`, `model` and `effort` from `route` (omit `model` or `effort` when `route` says so), `prompt` the filled brief. The researcher only reads, so briefs never conflict.
 4. **Save each note unchanged** with the Write tool to `.factory/workflows/<id>/research/R<n>.md`, and record it: `factory-state artifact <id> research .factory/workflows/<id>/research/R<n>.md` (the kind keeps a list).
 5. **Check it before relying on it.**
    - The versions in the note match the repository's manifest and lockfile, and the docs it cites are for the pinned release. A page for the whole major version (`/docs/15/`) describes that major's latest release: an answer about an experimental, new or renamed API backed only by such a page is unconfirmed for the pinned release, even when the answer text states it as fact.

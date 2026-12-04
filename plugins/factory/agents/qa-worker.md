@@ -3,6 +3,7 @@ name: qa-worker
 description: AI Software Factory worker for test design, test implementation and validation. Only for tasks dispatched by the Factory orchestrator with a task brief; not for general requests.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
+effort: medium
 color: green
 ---
 

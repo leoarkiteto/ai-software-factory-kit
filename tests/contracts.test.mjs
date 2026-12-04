@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { SchemaRegistry, SchemaError, formatErrors } from "../plugins/factory/lib/schema.mjs";
 import {
-  schemas, schemaId, SCHEMA_DIR, loadDefaults, resolveConfig, resolveModel,
+  schemas, schemaId, SCHEMA_DIR, loadDefaults, resolveConfig, resolveModel, resolveEffort,
   checkReviewReport, checkWorkerReport, deepMerge,
 } from "../plugins/factory/lib/contracts.mjs";
 
@@ -89,6 +89,29 @@ test("model routing resolves tiers, aliases and agent defaults", () => {
   const { config: c2 } = resolveConfig({ schemaVersion: 1, roles: { "qa-worker": { model: null } } });
   assert.equal(resolveModel(c2, "qa-worker"), null, "null means agent frontmatter default");
   assert.equal(resolveModel(c2, "unknown-role"), null);
+});
+
+test("effort routing resolves per kind and mode, with role overrides", () => {
+  const defaults = loadDefaults();
+  assert.equal(resolveEffort(defaults, "backend-worker", "quick"), "low");
+  assert.equal(resolveEffort(defaults, "backend-worker", "full_spec"), "high");
+  assert.equal(resolveEffort(defaults, "code-reviewer", "standard"), "high");
+  assert.equal(resolveEffort(defaults, "research-worker", "quick"), "low");
+  assert.equal(resolveEffort(defaults, "backend-worker", null), null, "no mode yet: agent default");
+  assert.equal(resolveEffort(defaults, "unknown-role", "quick"), null);
+  const { config, errors } = resolveConfig({
+    schemaVersion: 1,
+    effort: { worker: { quick: "medium" } },
+    roles: { "qa-worker": { effort: { standard: "xhigh" } }, "devops-worker": { effort: null } },
+  });
+  assert.deepEqual(errors, []);
+  assert.equal(resolveEffort(config, "backend-worker", "quick"), "medium", "kind override merges over defaults");
+  assert.equal(resolveEffort(config, "backend-worker", "standard"), "medium", "unchanged modes keep defaults");
+  assert.equal(resolveEffort(config, "qa-worker", "standard"), "xhigh", "role override wins");
+  assert.equal(resolveEffort(config, "qa-worker", "full_spec"), "high", "role falls back to its kind per mode");
+  assert.equal(resolveEffort(config, "devops-worker", "full_spec"), null, "null omits the parameter");
+  assert.ok(resolveConfig({ schemaVersion: 1, effort: { worker: { quick: "extreme" } } }).errors.length, "unknown level rejected");
+  assert.ok(resolveConfig({ schemaVersion: 1, effort: { worker: { fast: "low" } } }).errors.length, "unknown mode rejected");
 });
 
 test("review outcome must agree with findings", () => {

@@ -26,6 +26,20 @@
       "enum": ["opus", "sonnet", "haiku", "fable"]
     },
     "modelTier": { "enum": ["reasoning", "efficient", "light"] },
+    "effortLevel": {
+      "description": "Claude Code effort levels accepted by the Agent tool's per-call effort parameter and by agent frontmatter. A model that lacks a level runs at the highest level it supports below it.",
+      "enum": ["low", "medium", "high", "xhigh", "max"]
+    },
+    "effortByMode": {
+      "description": "Effort level per workflow mode.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "quick": { "$ref": "#/$defs/effortLevel" },
+        "standard": { "$ref": "#/$defs/effortLevel" },
+        "full_spec": { "$ref": "#/$defs/effortLevel" }
+      }
+    },
     "modelRef": {
       "description": "A tier name, a model alias, or null for the agent's frontmatter default.",
       "enum": ["reasoning", "efficient", "light", "opus", "sonnet", "haiku", "fable", null]

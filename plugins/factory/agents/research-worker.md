@@ -3,6 +3,7 @@ name: research-worker
 description: AI Software Factory researcher for current external documentation (frameworks, libraries, APIs) at the version a repository actually uses. Read-only; returns a research note. Only for research briefs dispatched by the Factory orchestrator; not for general requests.
 tools: Read, Grep, Glob, WebSearch, WebFetch, mcp__context7__*, mcp__claude_ai_Context7__*
 model: haiku
+effort: medium
 color: cyan
 ---
 

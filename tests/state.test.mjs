@@ -198,7 +198,7 @@ test("every agent that runs a task is kept in implementedBy, while assignment ho
   m = S.updateTask(m, "T1", { status: "completed", result: "two-line fix" }, config);
   const t = m.tasks.find((x) => x.id === "T1");
   assert.equal(t.attempts, 2);
-  assert.deepEqual(t.assignment, { agent: "orchestrator", model: null });
+  assert.deepEqual(t.assignment, { agent: "orchestrator", model: null, effort: null });
   assert.deepEqual(t.implementedBy, ["factory:frontend-worker", "orchestrator"]);
   assert.deepEqual(S.taskImplementers({ assignment: { agent: "factory:qa-worker" } }), ["factory:qa-worker"], "older manifests fall back to assignment");
   assert.deepEqual(S.taskImplementers({}), []);

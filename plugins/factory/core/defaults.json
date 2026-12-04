@@ -9,6 +9,11 @@
   "models": {
     "tiers": { "reasoning": "opus", "efficient": "sonnet", "light": "haiku" }
   },
+  "effort": {
+    "worker":     { "quick": "low",    "standard": "medium", "full_spec": "high" },
+    "researcher": { "quick": "low",    "standard": "medium", "full_spec": "medium" },
+    "reviewer":   { "quick": "medium", "standard": "high",   "full_spec": "high" }
+  },
   "roles": {
     "frontend-worker":       { "agent": "factory:frontend-worker",       "kind": "worker",   "model": "efficient", "enabled": true },
     "backend-worker":        { "agent": "factory:backend-worker",        "kind": "worker",   "model": "efficient", "enabled": true },

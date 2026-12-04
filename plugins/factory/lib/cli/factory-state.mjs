@@ -6,7 +6,7 @@ import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as S from "../state.mjs";
 import * as store from "../store.mjs";
-import { loadConfig, checkReviewReport, checkWorkerReport, resolveModel } from "../contracts.mjs";
+import { loadConfig, checkReviewReport, checkWorkerReport, resolveModel, resolveEffort } from "../contracts.mjs";
 import { execFileSync } from "node:child_process";
 import { classify, needsConfirmation, ClassificationError } from "../classify.mjs";
 import { detectGrillWithDocs, detectSpecKit, selectSpecProvider, discoveryEvidence } from "../providers.mjs";
@@ -35,9 +35,10 @@ State
 
 Tasks
   tasks ID --file F                      replace task list (planning / replanning / classifying)
-  task ID TASK [--status S] [--result R] [--agent A] [--model M] [--blocked-reason R]
+  task ID TASK [--status S] [--result R] [--agent A] [--model M] [--effort E] [--blocked-reason R]
   next ID                                deterministic next action and schedulable tasks
-  route ROLE                             agent and model alias for a role (omit model when none)
+  route ROLE [ID]                        agent, model alias and, with the workflow ID, the effort for its
+                                         mode (omit model or effort when none)
   report ID TASK --file F                validate + store a worker report (reports/TASK-ATTEMPT.json)
 
 Review, validation, records
@@ -236,7 +237,13 @@ function runCommand(argv, { stdout = process.stdout, stderr = process.stderr } =
         if (!r) throw new S.StateError(`unknown role ${role}`);
         if (r.enabled === false) throw new S.StateError(`role ${role} is disabled in config`);
         const model = resolveModel(config, role);
-        out(`agent ${r.agent}  model ${model ?? "(agent default: omit the model parameter)"}`, { role, agent: r.agent, kind: r.kind, model });
+        const wf = args[1];
+        const mode = wf ? load(wf).mode ?? null : null;
+        const effort = resolveEffort(config, role, mode);
+        out(
+          `agent ${r.agent}  model ${model ?? "(agent default: omit the model parameter)"}  effort ${effort ?? "(agent default: omit the effort parameter)"}`,
+          { role, agent: r.agent, kind: r.kind, model, mode, effort },
+        );
         return 0;
       }
       case "plan-review": {
@@ -333,9 +340,10 @@ function runCommand(argv, { stdout = process.stdout, stderr = process.stderr } =
       case "task": {
         const taskId = args[1];
         if (!taskId) throw new UsageError("missing task ID");
-        const patch = { status: flags.status, result: flags.result, agent: flags.agent, model: flags.model, blockedReason: flags["blocked-reason"] };
+        const patch = { status: flags.status, result: flags.result, agent: flags.agent, model: flags.model, effort: flags.effort, blockedReason: flags["blocked-reason"] };
         for (const k of Object.keys(patch)) if (patch[k] === undefined || patch[k] === true) delete patch[k];
         if (patch.model === "null") patch.model = null;
+        if (patch.effort === "null") patch.effort = null;
         const m = save(S.updateTask(load(requireId()), taskId, patch, config));
         const t = m.tasks.find((x) => x.id === taskId);
         out(`${taskId} ${t.status} (attempt ${t.attempts ?? 0})`, { task: t, next: S.nextAction(m, config) });

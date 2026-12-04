@@ -23,8 +23,8 @@ Repeat until `factory-state next <id>` returns something other than `run_tasks` 
 
 For each task ID:
 
-1. `factory-state route <role>` gives the agent name and the model alias, or tells you to omit the model.
-2. `factory-state task <id> <T> --status running --agent <agent> --model <alias|null>`
+1. `factory-state route <role> <id>` gives the agent name, the model alias and the effort level for the workflow's mode, or tells you to omit the model or the effort.
+2. `factory-state task <id> <T> --status running --agent <agent> --model <alias|null> --effort <level|null>`
 3. Fill `factory-state guide templates/worker-brief` for this task, using:
    - the manifest and `plan.md`;
    - the spec excerpts for `requirementRefs`;
@@ -38,6 +38,7 @@ For each task ID:
 Then launch every worker in the batch **in a single message, as parallel Agent tool calls**:
 - `subagent_type` is the agent from `route`;
 - `model` is the alias from `route`. Omit it when `route` says so;
+- `effort` is the level from `route`. Omit it when `route` says so;
 - `prompt` is the filled brief;
 - **never** set `isolation`, because worktree isolation is not supported in this version (ADR-0007).
 
@@ -51,7 +52,7 @@ Then launch every worker in the batch **in a single message, as parallel Agent t
 Record it as a new attempt of that task, never as an untracked edit. Run each command as its own call:
 ```bash
 factory-state task <id> <T> --status pending
-factory-state task <id> <T> --status running --agent orchestrator --model null
+factory-state task <id> <T> --status running --agent orchestrator --model null --effort null
 factory-state task <id> <T> --status completed --result '<what you fixed, and the issue ID>'
 ```
 The task's `implementedBy` then lists both the worker and `orchestrator`, and the review checks independence against both. Anything larger, or anything outside the scope, goes back to the worker as a retry with the failure in the brief.
