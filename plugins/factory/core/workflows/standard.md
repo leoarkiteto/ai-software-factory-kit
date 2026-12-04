@@ -23,7 +23,7 @@ Decompose the work into tasks (`factory-state guide workflows/decomposition`) an
 
 ## 4. Approval
 
-Show the user the plan summary and the task table, then `block --kind user_approval`. When they approve: `factory-state transition <id> executing --reason "plan approved by user"`. If they request changes, revise and ask again.
+Show the user the plan summary, the task table and the plan's `## Diagrams` section, if it has one, then `block --kind user_approval`. When they approve: `factory-state transition <id> executing --reason "plan approved by user"`. If they request changes, revise and ask again.
 
 ## 5. Execute
 
@@ -35,4 +35,4 @@ When `factory-state next <id>` says `review`: `factory-state transition <id> rev
 
 ## 7. Integrate and finish
 
-Same as QUICK step 6. In addition, check every acceptance criterion in the plan against the final state of the code, and record any criterion that is not met as an issue (`factory-state issue`). Unmet criteria block completion unless the user explicitly accepts them.
+Same as QUICK step 6. In addition, check every acceptance criterion in the plan against the final state of the code, and record any criterion that is not met as an issue (`factory-state issue`). Unmet criteria block completion unless the user explicitly accepts them. If the plan has diagrams, fill the final report's "As built" section by comparing them with the final code.
