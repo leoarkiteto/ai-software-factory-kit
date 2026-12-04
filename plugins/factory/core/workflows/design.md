@@ -21,9 +21,9 @@ Do not go looking for designs the user did not cite, even if the repository has 
 
 ## Procedure
 
-1. **Check the role.** `factory-state route design-worker`. If it is disabled or unknown and the request cites Figma, ask the user for PNG exports of the cited frames saved in the repository (`block --kind user_input`), and continue with those images as the source. Without a design-worker at all, read the images yourself and write the note in the same format.
+1. **Check the role.** `factory-state route design-worker <id>`. If it is disabled or unknown and the request cites Figma, ask the user for PNG exports of the cited frames saved in the repository (`block --kind user_input`), and continue with those images as the source. Without a design-worker at all, read the images yourself and write the note in the same format.
 2. **Write the brief(s).** Fill `factory-state guide templates/design-brief`. Number them `D1`, `D2`, …, one per screen or flow. Name every Figma node or image to read, the theme and component paths, the platform, and the states this change needs. Default budget: about 10 Figma calls per brief.
-3. **Dispatch.** Launch the briefs as parallel Agent tool calls in one message: `subagent_type` and `model` from `route` (omit `model` when `route` says so), `prompt` the filled brief.
+3. **Dispatch.** Launch the briefs as parallel Agent tool calls in one message: `subagent_type`, `model` and `effort` from `route` (omit `model` or `effort` when `route` says so), `prompt` the filled brief.
 4. **Save the note unchanged**, whatever its status, `blocked` included, with the Write tool to `.factory/workflows/<id>/design/D<n>.md`. Record it: `factory-state artifact <id> design .factory/workflows/<id>/design/D<n>.md` (the kind keeps a list). A `blocked` note is the only record of why the design could not be used, and `/factory:resume` needs it.
 5. **Handle `blocked`.** If the note's status is `blocked` (no Figma tools, no access, rate limit, or the cited node does not show what the request describes), stop (`block --kind user_input`). Quote the note's reason, and offer:
    - the correct Figma link or node, dispatched as a new brief `D<n+1>`;

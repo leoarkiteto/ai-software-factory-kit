@@ -3,6 +3,7 @@ name: devops-worker
 description: AI Software Factory worker for CI/CD, build and infrastructure definitions. Only for tasks dispatched by the Factory orchestrator with a task brief; not for general requests.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
+effort: medium
 color: orange
 ---
 

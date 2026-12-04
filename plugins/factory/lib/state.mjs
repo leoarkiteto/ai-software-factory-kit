@@ -328,7 +328,7 @@ export function reviewIndependenceErrors(m, report) {
 }
 
 /**
- * Update one task. patch: { status, result, report, agent, model, blockedReason }
+ * Update one task. patch: { status, result, report, agent, model, effort, blockedReason }
  * Starting a task (-> running) increments attempts and requires its deps completed.
  * A failed task with exhausted attempts blocks its transitive dependants.
  */
@@ -367,7 +367,7 @@ export function updateTask(m, taskId, patch, config, now = nowIso()) {
   if (patch.report) task.reports = [...(task.reports ?? []), patch.report];
   if (patch.agent) {
     const before = taskImplementers(task);
-    task.assignment = { agent: patch.agent, model: patch.model ?? null };
+    task.assignment = { agent: patch.agent, model: patch.model ?? null, effort: patch.effort ?? null };
     task.implementedBy = before.includes(patch.agent) ? before : [...before, patch.agent];
   }
 

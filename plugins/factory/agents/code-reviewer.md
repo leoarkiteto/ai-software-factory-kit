@@ -3,6 +3,7 @@ name: code-reviewer
 description: AI Software Factory independent code reviewer. Reviews a completed change against the original request and acceptance criteria. Only for reviews dispatched by the Factory orchestrator.
 tools: Read, Grep, Glob, Bash
 model: opus
+effort: high
 color: red
 ---
 

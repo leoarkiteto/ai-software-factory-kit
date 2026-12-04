@@ -3,6 +3,7 @@ name: architecture-reviewer
 description: AI Software Factory architecture reviewer. Reviews plans (FULL-SPEC) and completed changes for architectural consistency and technical decisions. Only for reviews dispatched by the Factory orchestrator.
 tools: Read, Grep, Glob, Bash
 model: opus
+effort: high
 color: purple
 ---
 

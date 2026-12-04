@@ -3,6 +3,7 @@ name: frontend-worker
 description: AI Software Factory worker for UI, components and frontend behaviour, on the web and in React Native/Expo apps. Only for tasks dispatched by the Factory orchestrator with a task brief; not for general requests.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
+effort: medium
 color: cyan
 ---
 

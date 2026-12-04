@@ -1,6 +1,6 @@
 # Contract: Configuration
 
-Schema: `config.schema.json`. Defaults: `plugins/factory/core/defaults.json`. Loader: `lib/contracts.mjs` (`loadConfig`, `resolveConfig`, `resolveModel`).
+Schema: `config.schema.json`. Defaults: `plugins/factory/core/defaults.json`. Loader: `lib/contracts.mjs` (`loadConfig`, `resolveConfig`, `resolveModel`, `resolveEffort`).
 
 ## Resolution
 
@@ -21,7 +21,8 @@ A repo config needs only `{ "schemaVersion": 1 }` plus the keys it changes.
 |---|---|---|
 | `classification` | rubric thresholds, escalators, user confirmation | standard ≥ 5, fullSpec ≥ 12, escalate on `architecturalImpact = 2`, confirm when low confidence |
 | `models.tiers` | alias per tier | `reasoning: opus`, `efficient: sonnet`, `light: haiku` |
-| `roles` | role → agent, kind, model (tier, alias or `null`), enabled | the six built-in roles |
+| `effort` | effort level per role kind and workflow mode | workers `low` / `medium` / `high`, researchers `low` / `medium` / `medium`, reviewers `medium` / `high` / `high` (QUICK / STANDARD / FULL-SPEC) |
+| `roles` | role → agent, kind, model (tier, alias or `null`), effort (per-mode map or `null`), enabled | the built-in roles |
 | `review` | iteration limit, per-mode policy, independence requirement | `maxIterations: 3` |
 | `execution` | parallelism, concurrency, worktree policy, task retries | parallel on, 3 concurrent, worktrees opt-in, 2 attempts |
 | `discovery` | provider, behaviour when unavailable | `grill-with-docs`, `ask` |
@@ -36,6 +37,14 @@ A repo config needs only `{ "schemaVersion": 1 }` plus the keys it changes.
 - `resolveModel(config, role)` returns the alias to pass as the Agent tool's `model` parameter, or `null`. With `null`, the agent's frontmatter default applies.
 - Only aliases (`opus`, `sonnet`, `haiku`, `fable`) are accepted, because that is all the per-call parameter accepts. The list lives once, in `common.schema.json#/$defs/modelAlias`.
 - What actually runs can still differ: `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` and the org's `availableModels` take precedence. Reports record the *requested* alias.
+
+## Effort routing
+
+- `resolveEffort(config, role, mode)` returns the level to pass as the Agent tool's `effort` parameter, or `null`. With `null`, the agent's frontmatter `effort` applies.
+- The role's own `effort.<mode>` wins, then `effort.<kind>.<mode>`. A role with `effort: null`, an unknown role, or a call without a mode gives `null`.
+- `factory-state route <role> <id>` reads the mode from the workflow. Without the ID it returns no effort.
+- Levels: `low`, `medium`, `high`, `xhigh`, `max` (`common.schema.json#/$defs/effortLevel`). A model that lacks a level runs at the highest level it supports below it.
+- What actually runs can still differ: `CLAUDE_CODE_EFFORT_LEVEL` and the org's effort cap take precedence. The manifest records the *requested* level in `assignment.effort`. See ADR-0017.
 
 ## Validation commands
 

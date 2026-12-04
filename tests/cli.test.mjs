@@ -197,9 +197,20 @@ test("inbox files are consumed on success and kept on rejection", () => {
 });
 
 test("route resolves agent and model alias per role", () => {
-  assert.deepEqual(json(["route", "backend-worker"]).data, { role: "backend-worker", agent: "factory:backend-worker", kind: "worker", model: "sonnet" });
+  assert.deepEqual(json(["route", "backend-worker"]).data, { role: "backend-worker", agent: "factory:backend-worker", kind: "worker", model: "sonnet", mode: null, effort: null });
   assert.equal(json(["route", "code-reviewer"]).data.model, "opus");
   assert.equal(fs(["route", "nope"]).code, 1);
+});
+
+test("route gives the effort for the workflow's mode, and none without a workflow", () => {
+  assert.equal(json(["route", "backend-worker"]).data.effort, null);
+  const id = json(["new", "--title", "Effort quick", "--request", "x"]).data.id;
+  json(["classify", id, "--file", file("eq.json", { scores: scores(), confidence: "high", rationale: "tiny" })]);
+  const r = json(["route", "backend-worker", id]).data;
+  assert.equal(r.mode, "quick");
+  assert.equal(r.effort, "low");
+  assert.equal(json(["route", "code-reviewer", id]).data.effort, "medium");
+  assert.match(fs(["route", "backend-worker"]).out, /omit the effort parameter/);
 });
 
 test("new records the git HEAD as baseRef when available", () => {

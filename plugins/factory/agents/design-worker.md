@@ -3,6 +3,7 @@ name: design-worker
 description: AI Software Factory reader of visual design references (Figma frames through the Figma MCP server, or images in the repository). Read-only; maps the design onto the repository's theme and components and returns a design note. Only for design briefs dispatched by the Factory orchestrator; not for general requests.
 tools: Read, Grep, Glob, mcp__figma__*, mcp__plugin_figma_figma__*, mcp__claude_ai_Figma__*, mcp__figma-desktop__*
 model: sonnet
+effort: medium
 color: cyan
 ---
 

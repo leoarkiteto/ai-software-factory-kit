@@ -101,6 +101,19 @@ export function resolveModel(config, roleName) {
   return TIERS.has(ref) ? config.models?.tiers?.[ref] ?? null : ref;
 }
 
+/**
+ * Effort level to pass as the Agent tool's `effort` parameter for a role in
+ * a workflow mode, or null to let the agent's frontmatter default apply.
+ * The role's own per-mode value wins over its kind's; `effort: null` on the
+ * role, an unknown role or no mode yet (unclassified workflow) give null.
+ */
+export function resolveEffort(config, roleName, mode) {
+  const role = config.roles?.[roleName];
+  if (!role || !mode) return null;
+  if (role.effort === null) return null;
+  return role.effort?.[mode] ?? config.effort?.[role.kind]?.[mode] ?? null;
+}
+
 // --------------------------------------------------------------- reports
 
 /** Rules tying the review outcome to its findings. */

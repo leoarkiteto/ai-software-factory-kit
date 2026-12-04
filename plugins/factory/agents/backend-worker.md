@@ -3,6 +3,7 @@ name: backend-worker
 description: AI Software Factory worker for APIs, business logic and persistence. Only for tasks dispatched by the Factory orchestrator with a task brief; not for general requests.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
+effort: medium
 color: blue
 ---
 

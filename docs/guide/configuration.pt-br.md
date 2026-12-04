@@ -37,6 +37,19 @@ Confira com `factory-state config`. **Uma config inválida nunca é aplicada par
 "roles": { "qa-worker": { "model": "light" }, "devops-worker": { "enabled": false } }
 ```
 
+**Effort.** O nível de effort de cada subagente depende do tipo do papel e do modo do workflow. Um papel pode sobrescrever o do seu tipo em qualquer modo, ou usar `effort: null` para ficar com o nível do arquivo do agente. Os níveis são `low`, `medium`, `high`, `xhigh` e `max`.
+
+```json
+"effort": {
+  "worker":     { "quick": "low",    "standard": "medium", "full_spec": "high" },
+  "researcher": { "quick": "low",    "standard": "medium", "full_spec": "medium" },
+  "reviewer":   { "quick": "medium", "standard": "high",   "full_spec": "high" }
+},
+"roles": { "qa-worker": { "effort": { "standard": "high" } } }
+```
+
+O próprio orquestrador roda no effort da sua sessão (`/effort`). A variável de ambiente `CLAUDE_CODE_EFFORT_LEVEL` tem prioridade sobre todos os níveis acima.
+
 **Classificação.**
 
 ```json

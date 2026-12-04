@@ -87,6 +87,16 @@
         }
       }
     },
+    "effort": {
+      "description": "Effort level per role kind and workflow mode, passed as the Agent tool's effort parameter. A role's own effort overrides its kind's.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "worker": { "$ref": "factory/common.schema.json#/$defs/effortByMode" },
+        "researcher": { "$ref": "factory/common.schema.json#/$defs/effortByMode" },
+        "reviewer": { "$ref": "factory/common.schema.json#/$defs/effortByMode" }
+      }
+    },
     "roles": {
       "description": "Role registry. Built-in roles can be overridden or disabled; custom roles may point at any agent available in the session, including the repository's own.",
       "type": "object",
@@ -104,6 +114,16 @@
           },
           "model": {
             "$ref": "factory/common.schema.json#/$defs/modelRef"
+          },
+          "effort": {
+            "description": "Per-mode effort for this role, over its kind's. null omits the effort parameter, so the agent's frontmatter default applies.",
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "properties": {
+              "quick": { "$ref": "factory/common.schema.json#/$defs/effortLevel" },
+              "standard": { "$ref": "factory/common.schema.json#/$defs/effortLevel" },
+              "full_spec": { "$ref": "factory/common.schema.json#/$defs/effortLevel" }
+            }
           },
           "enabled": {
             "type": "boolean"

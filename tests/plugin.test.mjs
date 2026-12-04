@@ -16,6 +16,7 @@ const SKILL_KEYS = new Set(["name", "description", "when_to_use", "argument-hint
 const PLUGIN_AGENT_KEYS = new Set(["name", "description", "model", "effort", "maxTurns", "autoCompactWindow", "tools",
   "disallowedTools", "skills", "memory", "background", "omitClaudeMd", "isolation", "color", "experimental"]);
 const MODEL_VALUES = new Set(["sonnet", "opus", "haiku", "fable", "inherit"]);
+const EFFORT_VALUES = new Set(["low", "medium", "high", "xhigh", "max"]);
 
 function frontmatter(path) {
   const text = readFileSync(path, "utf8");
@@ -75,6 +76,7 @@ if (existsSync(agentsDir)) {
       assert.equal(`${fields.name}.md`, file);
       assert.ok(fields.description);
       if (fields.model) assert.ok(MODEL_VALUES.has(fields.model), `model ${fields.model}`);
+      if (fields.effort) assert.ok(EFFORT_VALUES.has(fields.effort), `effort ${fields.effort}`);
     });
   }
 }

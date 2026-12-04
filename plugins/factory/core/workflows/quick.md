@@ -28,7 +28,7 @@ Then run each of these as a separate command:
 ```bash
 factory-state tasks <id> --file .factory/workflows/<id>/inbox/tasks.json
 factory-state transition <id> executing --reason "quick task defined: <title>"
-factory-state task <id> T1 --status running --agent orchestrator --model null
+factory-state task <id> T1 --status running --agent orchestrator --model null --effort null
 ```
 
 ## 3. Implement (main thread, no delegation)
