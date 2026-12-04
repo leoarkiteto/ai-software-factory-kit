@@ -18,6 +18,11 @@ How much work a task needs depends mostly on the workflow mode. The classificati
 - The orchestrator runs in the main session (ADR-0003). Its effort is the session's. The Factory cannot change it after classification, because a skill's `effort` frontmatter is fixed before the mode is known.
 - A workflow is created in mode `quick` and keeps that mode until classification. No subagent is dispatched before classification, so this does not affect routing.
 
+Runtime check (2026-12-04, Claude Code 2.1.337, headless, Opus 5.5 orchestrator):
+- On `/factory:resume` of the `task-retry-with-feedback` scenario (STANDARD), the orchestrator ran `route code-reviewer <id>` and launched `factory:code-reviewer` with `effort: high`. It made the two-line retry itself and recorded `--effort null`.
+- In the `design-repo-image-note` scenario (QUICK), it ran `route design-worker <id>` and launched `factory:design-worker` with `effort: low`.
+- Not yet observed: an implementation worker dispatched through `route`, and the level the subagent actually ran at, as opposed to the parameter passed.
+
 ## Considered Options
 
 - Set effort only in agent frontmatter. Rejected: a QUICK fix and a FULL-SPEC feature would run at the same level.
