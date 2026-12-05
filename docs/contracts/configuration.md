@@ -21,7 +21,7 @@ A repo config needs only `{ "schemaVersion": 1 }` plus the keys it changes.
 |---|---|---|
 | `classification` | rubric thresholds, escalators, user confirmation | standard ≥ 5, fullSpec ≥ 12, escalate on `architecturalImpact = 2`, confirm when low confidence |
 | `models.tiers` | alias per tier | `reasoning: opus`, `efficient: sonnet`, `light: haiku` |
-| `effort` | effort level per role kind and workflow mode | workers `low` / `medium` / `high`, researchers `low` / `medium` / `medium`, reviewers `medium` / `high` / `high` (QUICK / STANDARD / FULL-SPEC) |
+| `effort` | effort level per role kind and workflow mode | workers `low` / `medium` / `high`, researchers `low` / `medium` / `medium`, reviewers `medium` / `high` / `high` (QUICK / STANDARD / FULL-SPEC); `design-worker` has its own map in `roles` |
 | `roles` | role → agent, kind, model (tier, alias or `null`), effort (per-mode map or `null`), enabled | the built-in roles |
 | `review` | iteration limit, per-mode policy, independence requirement | `maxIterations: 3` |
 | `execution` | parallelism, concurrency, worktree policy, task retries, effort on retry | parallel on, 3 concurrent, worktrees opt-in, 2 attempts, raise effort on retry |

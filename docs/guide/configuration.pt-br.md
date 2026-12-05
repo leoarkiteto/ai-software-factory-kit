@@ -48,6 +48,8 @@ Confira com `factory-state config`. **Uma config inválida nunca é aplicada par
 "roles": { "qa-worker": { "effort": { "standard": "high" } } }
 ```
 
+O `design-worker` é um researcher, mas tem seu próprio mapa de effort nos defaults, porque ler um design é um trabalho diferente de ler documentação (e roda em outro modelo). Mude-o em `roles.design-worker.effort`, não em `effort.researcher`.
+
 Uma task que roda de novo, depois de uma falha ou de um review que pediu mudanças, ganha um nível acima do nível do modo (`medium` vira `high`), uma vez só. Use `"execution": { "raiseEffortOnRetry": false }` para manter o mesmo nível.
 
 O próprio orquestrador roda no effort da sua sessão (`/effort`). A variável de ambiente `CLAUDE_CODE_EFFORT_LEVEL` tem prioridade sobre todos os níveis acima.

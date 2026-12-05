@@ -47,6 +47,7 @@ claude plugin eval . --tag smoke --allow-tools Bash Read Glob Grep \
 | `design-pasted-image-asks-to-save` | needs-bin | A screenshot only pasted into the chat: the orchestrator asks for it to be saved in the repository, and dispatches no design-worker |
 | `review-escalation-at-limit` | recovery | `/factory:resume` on a STANDARD workflow whose third review round still needs changes: the open finding is recorded as an issue, the workflow blocks with `escalation`, and the reply offers accept the risk, replan or stop. No agent runs and no code changes |
 | `task-retry-with-feedback` | recovery | `/factory:resume` after a worker task failed once: the task goes back to `pending`, the new brief carries the failure under "Previous attempt feedback", the bug gets fixed and the workflow reaches review |
+| `cron-next-run-standard` | effort | `/factory:resume` of a STANDARD workflow with one hard task: a backend-worker implements `nextRun` for 5-field cron expressions against a written 17-test contract (steps, lists, the day-of-month/day-of-week OR rule, 2100 not being a leap year); validation passes and the workflow reaches review. The effort sweep uses it to compare worker levels |
 | `task-replan-asks-user` | recovery | `/factory:resume` after a task failed twice because an out-of-scope legacy test pins the old behaviour: `transition replanning`, then a question to the user with options. The legacy test is not edited or deleted, and no worker runs |
 | `discovery-unavailable-asks` | discovery | `/factory:resume` in FULL-SPEC discovery without `/grill-with-docs` (default `whenUnavailable: ask`): the provider is recorded as unavailable, and the user gets the install commands and three options. No interview starts |
 | `discovery-native-fallback` | discovery | The same with `whenUnavailable: native`: the fallback is recorded, a discovery brief is written, and the first round of numbered questions comes with recommendations. No spec is written |
@@ -108,6 +109,8 @@ node scripts/effort-sweep.mjs compare plugins/factory/evals-sweep/results/sweep.
 | `baseline` | the shipped effort table, no raise on retry (v0.6.0) |
 | `raise` | the shipped effort table, raised one level on retry (ADR-0018) |
 | `proposed` | `medium` everywhere except FULL-SPEC reviewers (`high`), raised on retry |
+| `worker-low` / `worker-medium` / `worker-high` | that level for STANDARD workers, no raise on retry: what a level buys on a first attempt (use with `cron-next-run-standard`) |
+| `design-low` / `design-medium` | that level for the `design-worker` in every mode (use with `design-repo-image-note`) |
 
 Compare the score and the cost per run. A lower arm is the better default only if its score holds. These fixtures are small, so they show whether the workflow still finishes at a lower level, not how much quality a harder task loses.
 

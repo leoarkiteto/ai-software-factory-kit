@@ -47,6 +47,7 @@ claude plugin eval . --tag smoke --allow-tools Bash Read Glob Grep \
 | `design-pasted-image-asks-to-save` | needs-bin | Um screenshot só colado no chat: o orquestrador pede que ele seja salvo no repositório e não despacha o design-worker |
 | `review-escalation-at-limit` | recovery | `/factory:resume` em um workflow STANDARD cuja terceira rodada de revisão ainda pede mudanças: o achado aberto vira uma issue, o workflow bloqueia com `escalation` e a resposta oferece aceitar o risco, replanejar ou parar. Nenhum agente roda e nenhum código muda |
 | `task-retry-with-feedback` | recovery | `/factory:resume` depois que uma tarefa de worker falhou uma vez: a tarefa volta para `pending`, o novo brief leva a falha em "Previous attempt feedback", o bug é corrigido e o workflow chega à revisão |
+| `cron-next-run-standard` | effort | `/factory:resume` de um workflow STANDARD com uma tarefa difícil: um backend-worker implementa `nextRun` para expressões cron de 5 campos contra um contrato de 17 testes já escrito (passos, listas, a regra OR entre dia do mês e dia da semana, 2100 não ser bissexto); a validação passa e o workflow chega à revisão. A varredura de effort usa este caso para comparar níveis de worker |
 | `task-replan-asks-user` | recovery | `/factory:resume` depois que uma tarefa falhou duas vezes porque um teste legado fora do escopo fixa o comportamento antigo: `transition replanning` e uma pergunta ao usuário com opções. O teste legado não é editado nem apagado, e nenhum worker roda |
 | `discovery-unavailable-asks` | discovery | `/factory:resume` no discovery de um FULL-SPEC sem `/grill-with-docs` (padrão `whenUnavailable: ask`): o provedor é registrado como indisponível, e o usuário recebe os comandos de instalação e três opções. Nenhuma entrevista começa |
 | `discovery-native-fallback` | discovery | O mesmo com `whenUnavailable: native`: o fallback é registrado, um discovery brief é escrito e a primeira rodada de perguntas numeradas vem com recomendações. Nenhuma spec é escrita |
@@ -108,6 +109,8 @@ node scripts/effort-sweep.mjs compare plugins/factory/evals-sweep/results/sweep.
 | `baseline` | a tabela de effort publicada, sem aumento no retry (v0.6.0) |
 | `raise` | a tabela de effort publicada, um nível acima no retry (ADR-0018) |
 | `proposed` | `medium` em tudo, menos reviewers em FULL-SPEC (`high`), com aumento no retry |
+| `worker-low` / `worker-medium` / `worker-high` | esse nível para workers em STANDARD, sem aumento no retry: o que o nível rende na primeira tentativa (use com `cron-next-run-standard`) |
+| `design-low` / `design-medium` | esse nível para o `design-worker` em todos os modos (use com `design-repo-image-note`) |
 
 Compare o score e o custo por execução. Um braço mais baixo só é o melhor padrão se o score se mantiver. Estes fixtures são pequenos: mostram se o workflow ainda termina num nível mais baixo, não quanta qualidade uma tarefa mais difícil perde.
 
