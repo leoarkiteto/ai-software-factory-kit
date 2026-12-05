@@ -24,7 +24,7 @@ A repo config needs only `{ "schemaVersion": 1 }` plus the keys it changes.
 | `effort` | effort level per role kind and workflow mode | workers `low` / `medium` / `high`, researchers `low` / `medium` / `medium`, reviewers `medium` / `high` / `high` (QUICK / STANDARD / FULL-SPEC) |
 | `roles` | role → agent, kind, model (tier, alias or `null`), effort (per-mode map or `null`), enabled | the built-in roles |
 | `review` | iteration limit, per-mode policy, independence requirement | `maxIterations: 3` |
-| `execution` | parallelism, concurrency, worktree policy, task retries | parallel on, 3 concurrent, worktrees opt-in, 2 attempts |
+| `execution` | parallelism, concurrency, worktree policy, task retries, effort on retry | parallel on, 3 concurrent, worktrees opt-in, 2 attempts, raise effort on retry |
 | `discovery` | provider, behaviour when unavailable | `grill-with-docs`, `ask` |
 | `specification` | provider | `auto` |
 | `validation` | repo commands and when they run | all commands `null` (unconfigured) |
@@ -43,6 +43,7 @@ A repo config needs only `{ "schemaVersion": 1 }` plus the keys it changes.
 - `resolveEffort(config, role, mode)` returns the level to pass as the Agent tool's `effort` parameter, or `null`. With `null`, the agent's frontmatter `effort` applies.
 - The role's own `effort.<mode>` wins, then `effort.<kind>.<mode>`. A role with `effort: null`, an unknown role, or a call without a mode gives `null`.
 - `factory-state route <role> <id>` reads the mode from the workflow. Without the ID it returns no effort.
+- `resolveEffort(config, role, mode, { priorAttempts })`: with `priorAttempts > 0` the level goes up one step (`low` → `medium` → `high` → `xhigh` → `max`), once, whatever the attempt number. `null` stays `null`; `max` stays `max`. `execution.raiseEffortOnRetry: false` turns this off. `factory-state route <role> <id> --task <T>` takes `priorAttempts` from the task's `attempts`, so a retry and rework after a review are both raised. The result carries `baseEffort` (the mode's level) next to `effort`. See ADR-0018.
 - Levels: `low`, `medium`, `high`, `xhigh`, `max` (`common.schema.json#/$defs/effortLevel`). A model that lacks a level runs at the highest level it supports below it.
 - What actually runs can still differ: `CLAUDE_CODE_EFFORT_LEVEL` and the org's effort cap take precedence. The manifest records the *requested* level in `assignment.effort`. See ADR-0017.
 

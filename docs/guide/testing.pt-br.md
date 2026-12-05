@@ -93,6 +93,24 @@ Duas correções saíram dessas execuções:
 
 **Correção: o `/factory:resume` agora indica o procedimento de cada próxima ação.** Antes, o orquestrador lia só o playbook do modo (`workflows/standard`), que apenas aponta para os procedimentos de cada etapa, e improvisava a partir dele. No escalonamento, não registrou issue e ofereceu "aumentar o limite para mais uma rodada". No replanejamento, perguntou ao usuário mas nunca rodou `transition replanning`. Agora a skill de resume mapeia cada ação do `next` para o seu procedimento (`workflows/review` para escalonamento, `workflows/execution` para retentativa e replanejamento, e assim por diante).
 
+### Varredura de effort
+
+Antes de mudar um effort padrão, rode os mesmos casos sob cada configuração e compare. `scripts/effort-sweep.mjs prepare` copia os casos que despacham subagentes para `plugins/factory/evals-sweep/` (ignorado pelo git), uma vez por braço, e faz cada scaffold gravar as configurações do braço em `.factory/config.json`. Ele não gasta nada e imprime o comando `claude plugin eval` a rodar. O modelo do orquestrador é fixo (`--model opus`), então só o effort dos subagentes varia.
+
+```bash
+node scripts/effort-sweep.mjs prepare --arms baseline,raise,proposed
+# rode o comando impresso, depois:
+node scripts/effort-sweep.mjs compare plugins/factory/evals-sweep/results/sweep.json
+```
+
+| Braço | Configuração |
+|---|---|
+| `baseline` | a tabela de effort publicada, sem aumento no retry (v0.6.0) |
+| `raise` | a tabela de effort publicada, um nível acima no retry (ADR-0018) |
+| `proposed` | `medium` em tudo, menos reviewers em FULL-SPEC (`high`), com aumento no retry |
+
+Compare o score e o custo por execução. Um braço mais baixo só é o melhor padrão se o score se mantiver. Estes fixtures são pequenos: mostram se o workflow ainda termina num nível mais baixo, não quanta qualidade uma tarefa mais difícil perde.
+
 ## 3. Cenários em sessões reais
 
 As fases 4 a 6 rodaram o plugin instalado, em sessões headless `claude -p`, contra repositórios descartáveis. A fase 9 o rodou em um projeto real (um app Go + templ + HTMX + SQLite) para uma funcionalidade real, a fase 10 comparou provedores em um segundo projeto, e a fase 11 o rodou em um monorepo real (Expo/React Native + Go). Os logs, com custos, estão em `docs/research/` (em inglês).

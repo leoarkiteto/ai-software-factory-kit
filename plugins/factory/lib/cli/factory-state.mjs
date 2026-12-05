@@ -37,8 +37,9 @@ Tasks
   tasks ID --file F                      replace task list (planning / replanning / classifying)
   task ID TASK [--status S] [--result R] [--agent A] [--model M] [--effort E] [--blocked-reason R]
   next ID                                deterministic next action and schedulable tasks
-  route ROLE [ID]                        agent, model alias and, with the workflow ID, the effort for its
-                                         mode (omit model or effort when none)
+  route ROLE [ID] [--task T]             agent, model alias and, with the workflow ID, the effort for its
+                                         mode (omit model or effort when none); with --task, one level
+                                         higher when the task has run before
   report ID TASK --file F                validate + store a worker report (reports/TASK-ATTEMPT.json)
 
 Review, validation, records
@@ -238,11 +239,23 @@ function runCommand(argv, { stdout = process.stdout, stderr = process.stderr } =
         if (r.enabled === false) throw new S.StateError(`role ${role} is disabled in config`);
         const model = resolveModel(config, role);
         const wf = args[1];
-        const mode = wf ? load(wf).mode ?? null : null;
-        const effort = resolveEffort(config, role, mode);
+        const taskId = flags.task;
+        if (taskId === true) throw new UsageError("usage: route ROLE ID --task TASK");
+        if (taskId && !wf) throw new UsageError("route --task needs the workflow ID: route ROLE ID --task TASK");
+        const m0 = wf ? load(wf) : null;
+        const mode = m0?.mode ?? null;
+        let priorAttempts = 0;
+        if (taskId) {
+          const t = m0.tasks.find((x) => x.id === taskId);
+          if (!t) throw new S.StateError(`unknown task ${taskId}`);
+          priorAttempts = t.attempts ?? 0;
+        }
+        const baseEffort = resolveEffort(config, role, mode);
+        const effort = resolveEffort(config, role, mode, { priorAttempts });
+        const raised = effort !== baseEffort ? ` (raised from ${baseEffort}: attempt ${priorAttempts + 1})` : "";
         out(
-          `agent ${r.agent}  model ${model ?? "(agent default: omit the model parameter)"}  effort ${effort ?? "(agent default: omit the effort parameter)"}`,
-          { role, agent: r.agent, kind: r.kind, model, mode, effort },
+          `agent ${r.agent}  model ${model ?? "(agent default: omit the model parameter)"}  effort ${effort ?? "(agent default: omit the effort parameter)"}${raised}`,
+          { role, agent: r.agent, kind: r.kind, model, mode, effort, baseEffort },
         );
         return 0;
       }

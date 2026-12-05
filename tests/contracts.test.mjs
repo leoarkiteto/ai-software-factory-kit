@@ -112,6 +112,15 @@ test("effort routing resolves per kind and mode, with role overrides", () => {
   assert.equal(resolveEffort(config, "devops-worker", "full_spec"), null, "null omits the parameter");
   assert.ok(resolveConfig({ schemaVersion: 1, effort: { worker: { quick: "extreme" } } }).errors.length, "unknown level rejected");
   assert.ok(resolveConfig({ schemaVersion: 1, effort: { worker: { fast: "low" } } }).errors.length, "unknown mode rejected");
+  assert.equal(resolveEffort(defaults, "backend-worker", "standard", { priorAttempts: 1 }), "high", "retry raises one level");
+  assert.equal(resolveEffort(defaults, "backend-worker", "standard", { priorAttempts: 3 }), "high", "only once, whatever the attempt");
+  assert.equal(resolveEffort(defaults, "backend-worker", "standard", { priorAttempts: 0 }), "medium");
+  assert.equal(resolveEffort(config, "devops-worker", "full_spec", { priorAttempts: 1 }), null, "null stays null on retry");
+  assert.equal(resolveEffort({ ...config, effort: { worker: { standard: "max" } }, roles: { "backend-worker": { kind: "worker" } } },
+    "backend-worker", "standard", { priorAttempts: 1 }), "max", "max stays max");
+  const noRaise = resolveConfig({ schemaVersion: 1, execution: { raiseEffortOnRetry: false } }).config;
+  assert.equal(resolveEffort(noRaise, "backend-worker", "standard", { priorAttempts: 1 }), "medium", "raise can be turned off");
+  assert.ok(resolveConfig({ schemaVersion: 1, execution: { raiseEffortOnRetry: "yes" } }).errors.length, "boolean only");
 });
 
 test("review outcome must agree with findings", () => {

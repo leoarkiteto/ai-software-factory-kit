@@ -101,17 +101,32 @@ export function resolveModel(config, roleName) {
   return TIERS.has(ref) ? config.models?.tiers?.[ref] ?? null : ref;
 }
 
+/** Effort levels, lowest first (common.schema.json#/$defs/effortLevel). */
+export const EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"];
+
+/** The next effort level up, or the same level at `max`. */
+export function raiseEffort(level) {
+  const i = EFFORT_LEVELS.indexOf(level);
+  if (i < 0) throw new Error(`unknown effort level ${level}`);
+  return EFFORT_LEVELS[Math.min(i + 1, EFFORT_LEVELS.length - 1)];
+}
+
 /**
  * Effort level to pass as the Agent tool's `effort` parameter for a role in
  * a workflow mode, or null to let the agent's frontmatter default apply.
  * The role's own per-mode value wins over its kind's; `effort: null` on the
  * role, an unknown role or no mode yet (unclassified workflow) give null.
+ * With `priorAttempts > 0` (a task retried after a failure or sent back by a
+ * review) the level goes up one step, once, unless
+ * `execution.raiseEffortOnRetry` is false. See ADR-0018.
  */
-export function resolveEffort(config, roleName, mode) {
+export function resolveEffort(config, roleName, mode, { priorAttempts = 0 } = {}) {
   const role = config.roles?.[roleName];
   if (!role || !mode) return null;
   if (role.effort === null) return null;
-  return role.effort?.[mode] ?? config.effort?.[role.kind]?.[mode] ?? null;
+  const base = role.effort?.[mode] ?? config.effort?.[role.kind]?.[mode] ?? null;
+  if (base === null || priorAttempts < 1 || config.execution?.raiseEffortOnRetry === false) return base;
+  return raiseEffort(base);
 }
 
 // --------------------------------------------------------------- reports

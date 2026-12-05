@@ -197,7 +197,7 @@ test("inbox files are consumed on success and kept on rejection", () => {
 });
 
 test("route resolves agent and model alias per role", () => {
-  assert.deepEqual(json(["route", "backend-worker"]).data, { role: "backend-worker", agent: "factory:backend-worker", kind: "worker", model: "sonnet", mode: null, effort: null });
+  assert.deepEqual(json(["route", "backend-worker"]).data, { role: "backend-worker", agent: "factory:backend-worker", kind: "worker", model: "sonnet", mode: null, effort: null, baseEffort: null });
   assert.equal(json(["route", "code-reviewer"]).data.model, "opus");
   assert.equal(fs(["route", "nope"]).code, 1);
 });
@@ -211,6 +211,29 @@ test("route gives the effort for the workflow's mode, and none without a workflo
   assert.equal(r.effort, "low");
   assert.equal(json(["route", "code-reviewer", id]).data.effort, "medium");
   assert.match(fs(["route", "backend-worker"]).out, /omit the effort parameter/);
+});
+
+test("route --task raises the effort one level for a task that has run before", () => {
+  const id = json(["new", "--title", "Effort retry", "--request", "x"]).data.id;
+  json(["classify", id, "--file", file("er.json", { scores: scores({ scope: 2, complexity: 2, risk: 1 }), confidence: "high", rationale: "std" })]);
+  assert.equal(fs(["transition", id, "planning", "--reason", "classified standard"]).code, 0);
+  const tasks = [{ id: "T1", title: "api", role: "backend-worker", dependsOn: [], status: "pending", scope: { files: ["src/**"] }, acceptanceCriteria: ["a"] }];
+  assert.equal(fs(["tasks", id, "--file", file("er-t.json", tasks)]).code, 0);
+  assert.equal(fs(["transition", id, "executing", "--reason", "plan approved by user"]).code, 0);
+
+  const first = json(["route", "backend-worker", id, "--task", "T1"]).data;
+  assert.equal(first.mode, "standard");
+  assert.deepEqual([first.baseEffort, first.effort], ["medium", "medium"], "first attempt: the mode's level");
+  assert.equal(fs(["task", id, "T1", "--status", "running", "--agent", "factory:backend-worker", "--model", "sonnet", "--effort", "medium"]).code, 0);
+  assert.equal(fs(["task", id, "T1", "--status", "failed", "--result", "tests fail"]).code, 0);
+  assert.equal(fs(["task", id, "T1", "--status", "pending"]).code, 0);
+
+  const retry = json(["route", "backend-worker", id, "--task", "T1"]).data;
+  assert.deepEqual([retry.baseEffort, retry.effort], ["medium", "high"], "retry: one level up");
+  assert.match(fs(["route", "backend-worker", id, "--task", "T1"]).out, /raised from medium: attempt 2/);
+  assert.equal(json(["route", "backend-worker", id]).data.effort, "medium", "without --task: the mode's level");
+  assert.equal(fs(["route", "backend-worker", id, "--task", "T9"]).code, 1, "unknown task");
+  assert.equal(fs(["route", "backend-worker", "--task", "T1"]).code, 2, "--task needs the workflow ID");
 });
 
 test("new records the git HEAD as baseRef when available", () => {

@@ -1,6 +1,6 @@
 # Contract: Workers and Reviewers
 
-Schemas: `task.schema.json` (input), `worker-report.schema.json`, `review-report.schema.json`. Semantic rules: `lib/contracts.mjs`. Decision records: ADR-0003, ADR-0004, ADR-0007, ADR-0013, ADR-0014, ADR-0015 (report check at SubagentStop), ADR-0016 (contract at SubagentStart), ADR-0017 (effort by workflow mode).
+Schemas: `task.schema.json` (input), `worker-report.schema.json`, `review-report.schema.json`. Semantic rules: `lib/contracts.mjs`. Decision records: ADR-0003, ADR-0004, ADR-0007, ADR-0013, ADR-0014, ADR-0015 (report check at SubagentStop), ADR-0016 (contract at SubagentStart), ADR-0017 (effort by workflow mode), ADR-0018 (effort raised on retry).
 
 ## 1. Roles
 

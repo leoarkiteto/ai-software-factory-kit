@@ -95,3 +95,13 @@ test("scenario scaffolds produce a valid workflow at the expected next action", 
     }
   }
 });
+
+test("effort-sweep arms are valid configs and its default cases exist", async () => {
+  const { ARMS, DEFAULT_CASES, configBlock } = await import("../scripts/effort-sweep.mjs");
+  const { resolveConfig } = await import("../plugins/factory/lib/contracts.mjs");
+  for (const [arm, settings] of Object.entries(ARMS)) {
+    assert.deepEqual(resolveConfig({ schemaVersion: 1, ...settings }).errors, [], `arm ${arm}`);
+    assert.match(configBlock(arm, settings), /\.factory\/config\.json/);
+  }
+  for (const c of DEFAULT_CASES) assert.ok(cases.includes(c), `sweep case ${c}`);
+});

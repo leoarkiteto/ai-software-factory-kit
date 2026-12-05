@@ -183,6 +183,10 @@
           "minimum": 1,
           "maximum": 5,
           "description": "Failed attempts allowed per task before it is permanently failed and its dependants are blocked."
+        },
+        "raiseEffortOnRetry": {
+          "type": "boolean",
+          "description": "When a task runs again (after a failure or a review that asked for changes), route it one effort level above its mode's level. See ADR-0018."
         }
       }
     },
