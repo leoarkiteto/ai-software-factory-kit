@@ -105,3 +105,17 @@ test("effort-sweep arms are valid configs and its default cases exist", async ()
   }
   for (const c of DEFAULT_CASES) assert.ok(cases.includes(c), `sweep case ${c}`);
 });
+
+test("effort-sweep compare reads per-run results and leaves out runs that errored", async () => {
+  const { compare } = await import("../scripts/effort-sweep.mjs");
+  const rows = compare({ schemaVersion: 1, cases: [
+    { name: "a--baseline", arms: { with: [{ score: 1, costUsd: 0.5 }, { score: 0.5, costUsd: 0.7 }, { score: 0, costUsd: 0.2, error: "exit 1: limit" }] } },
+    { name: "a--raise", arms: { with: [{ score: 0, costUsd: 0, error: "exit 1: limit" }] } },
+    { name: "not-a-sweep-case", arms: { with: [{ score: 1, costUsd: 1 }] } },
+  ] });
+  assert.equal(rows.length, 2);
+  const [b, r] = rows;
+  assert.deepEqual([b.case, b.arm, b.runs, b.errors, b.score, b.passRate], ["a", "baseline", 3, 1, 0.75, 0.5]);
+  assert.equal(b.costUsd.toFixed(2), "0.60");
+  assert.deepEqual([r.errors, r.score, r.costUsd], [1, null, null]);
+});

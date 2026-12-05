@@ -90,33 +90,28 @@ export function prepare(arms, cases) {
   return made;
 }
 
-/** Every numeric field under `obj` whose key matches `re`, summed. */
-function sumKeys(obj, re) {
-  let total = 0, found = false;
-  const walk = (v) => {
-    if (Array.isArray(v)) return v.forEach(walk);
-    if (!v || typeof v !== "object") return;
-    for (const [k, x] of Object.entries(v)) {
-      if (typeof x === "number" && re.test(k)) { total += x; found = true; }
-      else walk(x);
-    }
-  };
-  walk(obj);
-  return found ? total : null;
-}
-
+/**
+ * Rows of { case, arm, runs, scored, errors, score, passRate, costUsd } from the JSON
+ * `claude plugin eval --json` writes (schemaVersion 1: cases[].arms.with[] runs).
+ * Runs that ended on an error are left out of score and cost, so an API or usage-limit
+ * failure does not read as a lower score.
+ */
 export function compare(result) {
-  const cases = result.cases ?? result.results ?? result.prompts ?? [];
   const rows = [];
-  for (const c of Array.isArray(cases) ? cases : Object.values(cases)) {
-    const name = c.name ?? c.case ?? c.id ?? "";
-    const at = name.lastIndexOf(SEP);
+  for (const c of result.cases ?? []) {
+    const at = (c.name ?? "").lastIndexOf(SEP);
     if (at < 0) continue;
+    const runs = c.arms?.with ?? [];
+    const ok = runs.filter((r) => !r.error);
+    const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
     rows.push({
-      case: name.slice(0, at),
-      arm: name.slice(at + SEP.length),
-      score: typeof c.score === "number" ? c.score : null,
-      costUsd: sumKeys(c, /cost.*usd|usd/i),
+      case: c.name.slice(0, at),
+      arm: c.name.slice(at + SEP.length),
+      runs: runs.length,
+      errors: runs.length - ok.length,
+      score: mean(ok.map((r) => r.score)),
+      passRate: mean(ok.map((r) => (r.score === 1 ? 1 : 0))),
+      costUsd: mean(ok.map((r) => r.costUsd ?? 0)),
     });
   }
   return rows;
@@ -142,12 +137,13 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop()
       console.error("No sweep cases (<case>--<arm>) found in that file. Open the HTML report instead.");
       process.exit(1);
     }
-    const fmt = (v, d) => (v === null ? "?" : v.toFixed(d));
-    console.log("case".padEnd(30) + "arm".padEnd(12) + "score".padStart(8) + "cost $".padStart(10));
+    const fmt = (v, d) => (v === null ? "-" : v.toFixed(d));
+    console.log("case".padEnd(28) + "arm".padEnd(10) + "ok/runs".padStart(8) + "score".padStart(7) + "pass".padStart(6) + "$/run".padStart(8));
     for (const r of rows.sort((x, y) => x.case.localeCompare(y.case) || x.arm.localeCompare(y.arm))) {
-      console.log(r.case.padEnd(30) + r.arm.padEnd(12) + fmt(r.score, 2).padStart(8) + fmt(r.costUsd, 3).padStart(10));
+      console.log(r.case.padEnd(28) + r.arm.padEnd(10) + `${r.runs - r.errors}/${r.runs}`.padStart(8) +
+        fmt(r.score, 2).padStart(7) + fmt(r.passRate, 2).padStart(6) + fmt(r.costUsd, 3).padStart(8));
     }
-    console.log("\nCost is summed from every *usd* field the result has; '?' means it has none. Check it against the HTML report.");
+    if (rows.some((r) => r.errors)) console.log("\nRuns that ended on an error (see their `error` field) are left out of score and cost. Re-run those cases.");
   } else {
     console.error("usage: node scripts/effort-sweep.mjs prepare [--arms a,b] [--cases x,y] | compare <aggregate-result.json>");
     process.exit(2);
