@@ -4,7 +4,8 @@
 //   node scripts/effort-sweep.mjs prepare [--arms a,b] [--cases x,y]
 //   node scripts/effort-sweep.mjs compare <aggregate-result.json>
 //
-// prepare copies each case into plugins/factory/evals-sweep/<case>--<arm>/ (git-ignored)
+// prepare copies each case into plugins/factory/evals-sweep/<case>--<arm>/ (git-ignored;
+// earlier cases there are replaced, results/ is kept)
 // and makes its scaffold write the arm's settings into .factory/config.json. It runs
 // nothing and spends nothing: it prints the `claude plugin eval` command to run.
 // compare reads the JSON that command writes and prints score and cost per case and arm.
@@ -72,8 +73,9 @@ function renameIn(path, from, to) {
 export function prepare(arms, cases) {
   for (const a of arms) if (!ARMS[a]) throw new Error(`unknown arm ${a}; known: ${Object.keys(ARMS).join(", ")}`);
   for (const c of cases) if (!existsSync(join(EVALS, c, "prompt.md"))) throw new Error(`unknown eval case ${c}`);
-  rmSync(OUT, { recursive: true, force: true });
+  // Replace the generated cases, but keep results/ from earlier runs.
   mkdirSync(OUT, { recursive: true });
+  for (const d of readdirSync(OUT)) if (d !== "results") rmSync(join(OUT, d), { recursive: true, force: true });
   const made = [];
   for (const c of cases) {
     for (const a of arms) {
