@@ -93,6 +93,24 @@ Two fixes came out of these runs:
 
 **Fix: `/factory:resume` now names the procedure for each next action.** Before it, the orchestrator read only the mode playbook (`workflows/standard`), which merely points to the stage procedures, and improvised from there. In escalation it recorded no issue and offered to "raise the limit for one more round". In replanning it asked the user but never ran `transition replanning`. The resume skill now maps each `next` action to its procedure (`workflows/review` for escalation, `workflows/execution` for retry and replan, and so on).
 
+### Effort sweep
+
+Before changing an effort default, run the same cases under each configuration and compare them. `scripts/effort-sweep.mjs prepare` copies the cases that dispatch subagents into `plugins/factory/evals-sweep/` (git-ignored), once per arm, and makes each scaffold write that arm's settings into `.factory/config.json`. It spends nothing and prints the `claude plugin eval` command to run. The orchestrator model is fixed (`--model opus`), so only the subagents' effort varies.
+
+```bash
+node scripts/effort-sweep.mjs prepare --arms baseline,raise,proposed
+# run the printed command, then:
+node scripts/effort-sweep.mjs compare plugins/factory/evals-sweep/results/sweep.json
+```
+
+| Arm | Settings |
+|---|---|
+| `baseline` | the shipped effort table, no raise on retry (v0.6.0) |
+| `raise` | the shipped effort table, raised one level on retry (ADR-0018) |
+| `proposed` | `medium` everywhere except FULL-SPEC reviewers (`high`), raised on retry |
+
+Compare the score and the cost per run. A lower arm is the better default only if its score holds. These fixtures are small, so they show whether the workflow still finishes at a lower level, not how much quality a harder task loses.
+
 ## 3. Real-session scenarios
 
 Phases 4 to 6 ran the plugin as installed, in headless `claude -p` sessions, against scratch repositories. Phase 9 ran it on a real project (a Go + templ + HTMX + SQLite app) for a real feature, Phase 10 compared providers on a second project, and Phase 11 ran it on a real monorepo (Expo/React Native + Go). The logs, with costs, are in `docs/research/`.

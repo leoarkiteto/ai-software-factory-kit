@@ -48,6 +48,8 @@ Check it with `factory-state config`. **An invalid config is never partially app
 "roles": { "qa-worker": { "effort": { "standard": "high" } } }
 ```
 
+A task that runs again, after a failure or a review that asked for changes, gets one level more than its mode's level (`medium` becomes `high`), once. Set `"execution": { "raiseEffortOnRetry": false }` to keep the same level.
+
 The orchestrator itself runs at your session's effort (`/effort`). The `CLAUDE_CODE_EFFORT_LEVEL` environment variable overrides every level above.
 
 **Classification.**
@@ -76,7 +78,7 @@ The orchestrator itself runs at your session's effort (`/effort`). The `CLAUDE_C
 **Execution.**
 
 ```json
-"execution": { "parallel": true, "maxConcurrentTasks": 3, "worktreeIsolation": "never", "maxTaskAttempts": 2 }
+"execution": { "parallel": true, "maxConcurrentTasks": 3, "worktreeIsolation": "never", "maxTaskAttempts": 2, "raiseEffortOnRetry": true }
 ```
 
 `worktreeIsolation` is `never` in v0.1: worktrees start from the committed base and do not see uncommitted prerequisites (ADR-0007).

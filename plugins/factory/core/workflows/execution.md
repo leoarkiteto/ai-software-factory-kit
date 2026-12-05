@@ -23,7 +23,7 @@ Repeat until `factory-state next <id>` returns something other than `run_tasks` 
 
 For each task ID:
 
-1. `factory-state route <role> <id>` gives the agent name, the model alias and the effort level for the workflow's mode, or tells you to omit the model or the effort.
+1. `factory-state route <role> <id> --task <T>` gives the agent name, the model alias and the effort level for the workflow's mode, or tells you to omit the model or the effort. A task that has run before (a retry, or rework after a review) gets one level more: pass the level `route` prints, never the one from an earlier attempt.
 2. `factory-state task <id> <T> --status running --agent <agent> --model <alias|null> --effort <level|null>`
 3. Fill `factory-state guide templates/worker-brief` for this task, using:
    - the manifest and `plan.md`;

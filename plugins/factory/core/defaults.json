@@ -34,7 +34,8 @@
     "parallel": true,
     "maxConcurrentTasks": 3,
     "worktreeIsolation": "never",
-    "maxTaskAttempts": 2
+    "maxTaskAttempts": 2,
+    "raiseEffortOnRetry": true
   },
   "discovery": { "provider": "grill-with-docs", "whenUnavailable": "ask" },
   "specification": { "provider": "auto" },

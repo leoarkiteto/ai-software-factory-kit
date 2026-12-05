@@ -48,6 +48,8 @@ Confira com `factory-state config`. **Uma config inválida nunca é aplicada par
 "roles": { "qa-worker": { "effort": { "standard": "high" } } }
 ```
 
+Uma task que roda de novo, depois de uma falha ou de um review que pediu mudanças, ganha um nível acima do nível do modo (`medium` vira `high`), uma vez só. Use `"execution": { "raiseEffortOnRetry": false }` para manter o mesmo nível.
+
 O próprio orquestrador roda no effort da sua sessão (`/effort`). A variável de ambiente `CLAUDE_CODE_EFFORT_LEVEL` tem prioridade sobre todos os níveis acima.
 
 **Classificação.**
@@ -76,7 +78,7 @@ O próprio orquestrador roda no effort da sua sessão (`/effort`). A variável d
 **Execução.**
 
 ```json
-"execution": { "parallel": true, "maxConcurrentTasks": 3, "worktreeIsolation": "never", "maxTaskAttempts": 2 }
+"execution": { "parallel": true, "maxConcurrentTasks": 3, "worktreeIsolation": "never", "maxTaskAttempts": 2, "raiseEffortOnRetry": true }
 ```
 
 `worktreeIsolation` é `never` na v0.1: worktrees partem da base commitada e não enxergam pré-requisitos não commitados (ADR-0007).
