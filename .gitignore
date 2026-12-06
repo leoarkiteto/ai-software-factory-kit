@@ -3,6 +3,6 @@ node_modules/
 *.log
 .claude/worktrees/
 .claude/settings.local.json
-plugins/factory/evals/results/
+plugins/fabwright/evals/results/
 .archify/
-plugins/factory/evals-sweep/
+plugins/fabwright/evals-sweep/

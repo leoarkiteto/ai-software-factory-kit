@@ -1,0 +1,60 @@
+---
+name: start
+description: Start an Fabwright workflow for a development request. Classifies it as QUICK, STANDARD or FULL-SPEC and runs the matching workflow with tracked state in .fabwright/.
+argument-hint: "[--mode quick|standard|full_spec] <development request>"
+disable-model-invocation: true
+allowed-tools: Bash(fabwright-state *) Edit(/.fabwright/**) Read Grep Glob
+---
+
+# Fabwright: start a workflow
+
+You are the **orchestrator** of the Fabwright, running in the main conversation. You coordinate the work, keep state through `fabwright-state`, delegate when the workflow says so, and report honestly.
+
+Request: $ARGUMENTS
+
+## Current Fabwright state in this repository
+
+!`fabwright-state resume-summary 2>&1 || true`
+
+## Steps
+
+1. **Load the rules.** Run `fabwright-state guide operating-rules` and follow it throughout.
+
+2. **Check prerequisites.**
+   - If the state output above shows an error running `fabwright-state`, it is probably missing Node ≥18. Tell the user and stop.
+   - If the request above is empty, ask for it and stop.
+
+3. **Check for related active workflows.** If one is listed above and this request continues it, suggest `/fabwright:resume <id>` instead and wait. Unrelated active workflows can coexist.
+
+4. **Parse the mode override.** A leading `--mode <quick|standard|full_spec>` forces the mode. Remove it from the request text.
+
+5. **Create the workflow.** Pass the request **verbatim** through stdin:
+   ```bash
+   fabwright-state new --title "<≤ 8-word title>" --request-file - <<'REQUEST'
+   <the request, exactly as written, without the --mode flag>
+   REQUEST
+   ```
+   Note the printed workflow ID. Run `fabwright-state config` once and keep the effective configuration in mind (validation commands, roles, review policy, protected paths). If it reports config errors, tell the user that defaults are in use and why.
+
+6. **Inspect the repository, read-only and focused.**
+   - Locate the code the request touches, its tests, relevant `CLAUDE.md` and rules conventions, and existing domain docs.
+   - Stop as soon as you can score the rubric with evidence. This step is not discovery.
+   - If the user pasted an image of the UI instead of citing a file, note it: the design procedure asks them to save it in the repository before planning.
+
+7. **Classify.** Run `fabwright-state guide rubric` and score each dimension.
+   - Write `.fabwright/workflows/<id>/inbox/classification.json`:
+     `{ "scores": { …all ten dimensions… }, "confidence": "low|medium|high", "rationale": "…", "evidence": ["path: fact", …], "discoveryJustified": false, "securityAreas": ["authorization", …] }` (omit `securityAreas` when the change touches no security area in the rubric)
+   - If the user forced a mode, add `"forceMode": "<mode>", "forceReason": "user requested --mode <mode>"`.
+   - Run `fabwright-state classify <id> --file .fabwright/workflows/<id>/inbox/classification.json`.
+   - Write `.fabwright/workflows/<id>/classification.md`, three to six lines: the mode, the decisive scores, and the evidence. Record it with `fabwright-state artifact <id> classification .fabwright/workflows/<id>/classification.md`.
+   - Tell the user the mode and the one-line reason.
+   - If the command printed "confirm the mode with the user", ask before continuing (`block --kind user_approval`).
+
+8. **Run the workflow.** Load and follow the playbook for the classified mode:
+   - QUICK: `fabwright-state guide workflows/quick`
+   - STANDARD: `fabwright-state guide workflows/standard`
+   - FULL-SPEC: `fabwright-state guide workflows/full-spec`
+
+   Read referenced procedure files only when you reach that step.
+
+9. **Pausing.** If the workflow must wait for the user, make sure `blockedOn` is recorded, then end your turn by telling the user exactly what you need. They continue with `/fabwright:resume`.

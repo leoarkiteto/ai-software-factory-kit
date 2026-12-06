@@ -1,12 +1,12 @@
 # Contract: Workflow State and Artifacts
 
-Schema: `plugins/factory/core/schemas/manifest.schema.json` (with `task.schema.json`, `classification.schema.json`).
+Schema: `plugins/fabwright/core/schemas/manifest.schema.json` (with `task.schema.json`, `classification.schema.json`).
 Enforcement: schema validation in `lib/schema.mjs`; transition rules in `lib/state.mjs` (Phase 3).
 
 ## 1. Layout in the target repository
 
 ```
-.factory/
+.fabwright/
 ├── config.json                  # optional; see configuration.md
 ├── install.json                 # install receipt; see installation.md
 └── workflows/
@@ -14,7 +14,7 @@ Enforcement: schema validation in `lib/schema.mjs`; transition rules in `lib/sta
         ├── manifest.json        # machine state (single source of truth)
         ├── classification.md    # human-readable rationale
         ├── discovery-brief.md   # FULL-SPEC only: input to discovery
-        ├── discovery-summary.md # FULL-SPEC only: Factory's digest of discovery
+        ├── discovery-summary.md # FULL-SPEC only: Fabwright's digest of discovery
         ├── spec.md              # local provider; or a pointer to specs/<feature>/spec.md
         ├── plan.md
         ├── reports/T<n>-<attempt>.json        # worker reports
@@ -22,13 +22,13 @@ Enforcement: schema validation in `lib/schema.mjs`; transition rules in `lib/sta
         └── final-report.md
 ```
 
-Durable domain knowledge (`GLOSSARY.md`, `docs/adr/`) follows the repository's conventions and is only *referenced* from `manifest.artifacts`, never copied into `.factory/`.
+Durable domain knowledge (`GLOSSARY.md`, `docs/adr/`) follows the repository's conventions and is only *referenced* from `manifest.artifacts`, never copied into `.fabwright/`.
 
 Rules:
 
 - `manifest.json` is the only state that skills and hooks read. Markdown artifacts are for humans and reviewers.
-- Every write goes through `factory-state` (plugin `bin/`, on the Bash tool's `PATH`), which validates before it writes, stamps `updatedAt`, and writes atomically. Run `factory-state help` for commands. Exit codes: `0` ok, `1` rejected by a rule (message explains why), `2` usage error.
-- There is no file locking. Only the orchestrator (main thread) writes manifests; workers return reports in their reply and never call `factory-state`.
+- Every write goes through `fabwright-state` (plugin `bin/`, on the Bash tool's `PATH`), which validates before it writes, stamps `updatedAt`, and writes atomically. Run `fabwright-state help` for commands. Exit codes: `0` ok, `1` rejected by a rule (message explains why), `2` usage error.
+- There is no file locking. Only the orchestrator (main thread) writes manifests; workers return reports in their reply and never call `fabwright-state`.
 - Artifact paths are repo-relative. Absolute paths and `..` are rejected by the schema.
 - Never write secrets, tokens or the contents of `security.protectedPaths` into any artifact.
 
@@ -101,7 +101,7 @@ any non-terminal status, or failed → cancelled   (user-approved only; final)
 - When `attempts == maxIterations` and the latest outcome is still `NEEDS_CHANGES`, the workflow does not start another round. It sets `blockedOn.kind = "escalation"`, records the open findings as `issues[]` with status `escalated`, and asks the user to decide (accept risk, replan, or stop).
 - **Accepting risk:** `transition integrating --user-approved` waives the review-approval guard, but never the guard on all tasks being completed. The reason must name the accepted findings.
 - **Completing with a pre-existing failure:** `transition completed` is refused while the latest result of any validation command is `failed`. It is allowed only with `--user-approved` **and** at least one issue with status `accepted_risk`, which records the failure the user accepted.
-- **Issue status:** issues are created `open` (`factory-state issue`). `factory-state issue-status <id> <I> --status resolved|accepted_risk|escalated --resolution '…'` changes the status, and every status except `open` needs a resolution: the fixing task or file, or the user's decision.
+- **Issue status:** issues are created `open` (`fabwright-state issue`). `fabwright-state issue-status <id> <I> --status resolved|accepted_risk|escalated --resolution '…'` changes the status, and every status except `open` needs a resolution: the fixing task or file, or the user's decision.
 
 ## 5. Resumability
 

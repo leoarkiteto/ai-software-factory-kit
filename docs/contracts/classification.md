@@ -4,7 +4,7 @@ Schema: `classification.schema.json`. Config: `classification.*` in `config.sche
 
 ## Rubric
 
-The rubric is defined once, in the runtime file the skills load: [`plugins/factory/core/rubric.md`](../../plugins/factory/core/rubric.md). It has ten dimensions, each scored 0–2 from repository evidence. The repository is inspected before scoring.
+The rubric is defined once, in the runtime file the skills load: [`plugins/fabwright/core/rubric.md`](../../plugins/fabwright/core/rubric.md). It has ten dimensions, each scored 0–2 from repository evidence. The repository is inspected before scoring.
 
 ## Mode selection (defaults)
 
@@ -15,10 +15,10 @@ The rubric is defined once, in the runtime file the skills load: [`plugins/facto
    - `quick` otherwise.
 3. **Uncertainty is not an automatic escalator.** When `uncertainty = 2`, the classifier sets `discoveryJustified`. It is `true` only when the open questions are about *behaviour or domain* and the repository cannot answer them. If a code lookup can resolve the uncertainty, the classifier does the lookup and re-scores instead of escalating.
 4. A `standard` task with `discoveryJustified = true` stays `standard` unless it also meets the FULL-SPEC conditions. Its open questions are asked during planning.
-5. `securityAreas` lists the rubric's security areas the change touches (`injection`, `authentication`, `authorization`, `data`, `api`, `web`, `code`, `dependencies`, `ai`), or is omitted. It does not change the mode: `risk` already scores security. It changes the plan: `factory-state tasks` refuses a DAG unless each area has at least one task acceptance criterion `Security (<area>): …`, and refuses `Security (…)` criteria for areas not recorded. Reviewers report each of those criteria in `requirementsCoverage`, and the final report lists them (ADR-0020).
+5. `securityAreas` lists the rubric's security areas the change touches (`injection`, `authentication`, `authorization`, `data`, `api`, `web`, `code`, `dependencies`, `ai`), or is omitted. It does not change the mode: `risk` already scores security. It changes the plan: `fabwright-state tasks` refuses a DAG unless each area has at least one task acceptance criterion `Security (<area>): …`, and refuses `Security (…)` criteria for areas not recorded. Reviewers report each of those criteria in `requirementsCoverage`, and the final report lists them (ADR-0020).
 6. `confidence` is `low` when evidence is thin (for example, the affected code could not be located). `confirmWithUser` (default `when_low_confidence`) decides whether to ask the user before proceeding.
 
-The user can always force a mode, for example with `/factory:start --mode quick …`. This is recorded as `override.by = "user"`, with `from` set to the suggested mode.
+The user can always force a mode, for example with `/fabwright:start --mode quick …`. This is recorded as `override.by = "user"`, with `from` set to the suggested mode.
 
 ## Output
 

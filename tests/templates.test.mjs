@@ -5,11 +5,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { sections, checkLocalSpec } from "../plugins/factory/lib/spec.mjs";
+import { sections, checkLocalSpec } from "../plugins/fabwright/lib/spec.mjs";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const TYPES = ["flowchart", "sequenceDiagram", "stateDiagram-v2", "erDiagram", "classDiagram"];
-const TEMPLATES = ["plugins/factory/core/templates/plan.md", "plugins/factory/core/templates/spec.md"];
+const TEMPLATES = ["plugins/fabwright/core/templates/plan.md", "plugins/fabwright/core/templates/spec.md"];
 const GUIDES = ["docs/guide/usage.md", "docs/guide/usage.pt-br.md"];
 
 const typesIn = (text) => [...text.matchAll(/`(\w[\w-]*)`/g)].map((m) => m[1]).filter((t) => /diagram|flowchart/i.test(t));

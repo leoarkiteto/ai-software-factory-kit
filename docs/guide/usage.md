@@ -7,13 +7,13 @@ For worked examples with every command you type, see [use cases](use-cases.md) a
 ## Start a workflow
 
 ```text
-/factory:start <development request>
-/factory:start --mode standard <request>     # force a mode; the reason is recorded
+/fabwright:start <development request>
+/fabwright:start --mode standard <request>     # force a mode; the reason is recorded
 ```
 
-1. The orchestrator (Claude, in your main conversation) creates a workflow in `.factory/workflows/<id>/`.
+1. The orchestrator (Claude, in your main conversation) creates a workflow in `.fabwright/workflows/<id>/`.
 2. It inspects the relevant code and scores ten rubric dimensions (0-2 each, with evidence).
-3. `factory-state classify` computes the mode:
+3. `fabwright-state classify` computes the mode:
    - QUICK below 5;
    - STANDARD from 5;
    - FULL-SPEC from 12, or whenever `architecturalImpact` scores 2.
@@ -33,16 +33,16 @@ Step-by-step diagrams of each mode are in [workflow diagrams](workflows.md).
 | FULL-SPEC | discovery → specification → plan → architecture review of the plan → STANDARD execution against the spec's requirement IDs | code and architecture reviews always |
 
 **Workers** run as subagents with a brief that lists their files, acceptance criteria and validation commands:
-- `factory:frontend-worker`;
-- `factory:backend-worker`;
-- `factory:qa-worker`;
-- `factory:devops-worker` (never deploys).
+- `fabwright:frontend-worker`;
+- `fabwright:backend-worker`;
+- `fabwright:qa-worker`;
+- `fabwright:devops-worker` (never deploys).
 
-They default to Sonnet. **Reviewers** (`factory:code-reviewer`, `factory:architecture-reviewer`) default to Opus and never review their own work. Change the models in [configuration](configuration.md).
+They default to Sonnet. **Reviewers** (`fabwright:code-reviewer`, `fabwright:architecture-reviewer`) default to Opus and never review their own work. Change the models in [configuration](configuration.md).
 
-**Research.** When the work depends on a framework or library API that changes between versions (for example caching in Next.js), the orchestrator may first send concrete questions to `factory:research-worker`. It defaults to Haiku, only reads the repository and the web, pins the versions from your manifest and lockfile, and returns a note with sources. The note is saved in `.factory/workflows/<id>/research/` and its conclusions reach the workers through their briefs; the workers themselves never use the web. Claude Code asks your permission for its web searches and fetches as usual. If you use the [Context7](https://github.com/upstash/context7) MCP server, either connect the claude.ai Context7 connector or register it locally under the name `context7` (for example `claude mcp add --transport http context7 https://mcp.context7.com/mcp`), and the researcher uses it to find the right API faster; it still confirms each answer in the official docs, because Context7's content is community-contributed. The kit does not install Context7. To turn research off, set `"roles": { "research-worker": { "enabled": false } }`.
+**Research.** When the work depends on a framework or library API that changes between versions (for example caching in Next.js), the orchestrator may first send concrete questions to `fabwright:research-worker`. It defaults to Haiku, only reads the repository and the web, pins the versions from your manifest and lockfile, and returns a note with sources. The note is saved in `.fabwright/workflows/<id>/research/` and its conclusions reach the workers through their briefs; the workers themselves never use the web. Claude Code asks your permission for its web searches and fetches as usual. If you use the [Context7](https://github.com/upstash/context7) MCP server, either connect the claude.ai Context7 connector or register it locally under the name `context7` (for example `claude mcp add --transport http context7 https://mcp.context7.com/mcp`), and the researcher uses it to find the right API faster; it still confirms each answer in the official docs, because Context7's content is community-contributed. The kit does not install Context7. To turn research off, set `"roles": { "research-worker": { "enabled": false } }`.
 
-**Design (Figma or screenshots).** When your request cites a Figma link or an image in the repository, the orchestrator first sends `factory:design-worker` to read it. It defaults to Sonnet, reads the frames through the Figma MCP server or reads the images, maps the design onto your theme tokens and existing components, and lists what the design leaves out. The note is saved in `.factory/workflows/<id>/design/`, the frame screenshots are downloaded next to it, and workers and reviewers get both through their briefs; workers never call Figma. Things to know:
+**Design (Figma or screenshots).** When your request cites a Figma link or an image in the repository, the orchestrator first sends `fabwright:design-worker` to read it. It defaults to Sonnet, reads the frames through the Figma MCP server or reads the images, maps the design onto your theme tokens and existing components, and lists what the design leaves out. The note is saved in `.fabwright/workflows/<id>/design/`, the frame screenshots are downloaded next to it, and workers and reviewers get both through their briefs; workers never call Figma. Things to know:
 - **Cite the design in the request.** A Figma link with `node-id`, or a path such as `docs/design/orders-filter.png`. The kit does not look for designs you did not cite. An image pasted into the chat is not enough: the workflow pauses and asks you to save it in the repository.
 - **Gaps come back to you.** A missing state (error, loading, empty) or asset makes the workflow ask; a colour with no theme token is mapped or gets a task, never hard-coded.
 - **Figma.** Install Figma's plugin (`claude plugin install figma@claude-plugins-official`) or add its server (`claude mcp add --transport http figma https://mcp.figma.com/mcp`). It needs a Dev or Full seat on a paid plan; with a View seat (20 calls a month), export PNGs into the repository instead. Without Figma tools, the workflow asks you for PNG exports.
@@ -61,26 +61,26 @@ A workflow stops and tells you exactly what it needs when:
 The wait is recorded as `blockedOn` in the manifest.
 
 ```text
-/factory:resume                                   # the only active workflow
-/factory:resume wf-20261110-order-filters yes, use the existing API
+/fabwright:resume                                   # the only active workflow
+/fabwright:resume wf-20261110-order-filters yes, use the existing API
 ```
 
 - Resume works in a new session, because the state lives in files, not in the conversation.
 - Interrupted tasks (`running` when a session ended) are checked against `git status` / `git diff` before being retried.
 - At session start, a hook lists unfinished workflows. Claude mentions them but does not resume on its own.
-- When Claude Code compacts the conversation in the middle of a workflow, the hook instead reminds the orchestrator where it was (next step and playbook), so it carries on without a `/factory:resume`.
-- `/factory:status [ID]` shows every workflow and the next step of the active ones, without changing anything.
-- **To abandon a workflow,** for example to restate the request differently, ask Claude to cancel it, or run `factory-state transition <id> cancelled --reason "…" --user-approved`. Cancelled workflows are final and are no longer listed as active. Code already changed stays in the working tree.
+- When Claude Code compacts the conversation in the middle of a workflow, the hook instead reminds the orchestrator where it was (next step and playbook), so it carries on without a `/fabwright:resume`.
+- `/fabwright:status [ID]` shows every workflow and the next step of the active ones, without changing anything.
+- **To abandon a workflow,** for example to restate the request differently, ask Claude to cancel it, or run `fabwright-state transition <id> cancelled --reason "…" --user-approved`. Cancelled workflows are final and are no longer listed as active. Code already changed stays in the working tree.
 
 ## FULL-SPEC: discovery and specification
 
-- **Discovery.** With `/grill-with-docs` installed, the workflow pauses and asks you to type `/grill-with-docs` (only you can start that skill). Answer its questions until it ends, then run `/factory:resume`.
-  - The Factory checks the evidence: changes to `GLOSSARY.md` and ADRs since the workflow began, plus a `discovery-summary.md` with no blocking questions.
+- **Discovery.** With `/grill-with-docs` installed, the workflow pauses and asks you to type `/grill-with-docs` (only you can start that skill). Answer its questions until it ends, then run `/fabwright:resume`.
+  - Fabwright checks the evidence: changes to `GLOSSARY.md` and ADRs since the workflow began, plus a `discovery-summary.md` with no blocking questions.
   - Without the skill, `discovery.whenUnavailable` decides: `ask` (default), `native` (the orchestrator interviews you itself) or `stop`.
 - **Specification.**
-  - With Spec Kit 1.x initialised, the workflow uses `speckit-specify`, `speckit-clarify` and `speckit-plan`. The Factory adds scope, NFRs and an acceptance-criteria mapping in `plan.md`.
+  - With Spec Kit 1.x initialised, the workflow uses `speckit-specify`, `speckit-clarify` and `speckit-plan`. Fabwright adds scope, NFRs and an acceptance-criteria mapping in `plan.md`.
   - Otherwise it uses its local template (`spec.md` with `FR-n`, `NFR-n` and `AC-n` IDs).
-  - Either way, `factory-state spec-check` must pass before planning, and every functional requirement must be covered by a task.
+  - Either way, `fabwright-state spec-check` must pass before planning, and every functional requirement must be covered by a task.
 
 ## Diagrams in the plan and the spec
 
@@ -89,7 +89,7 @@ When a change spans several components, or changes an interface, a state machine
 - The diagrams are illustrative. The text stays the plan of record: if a diagram disagrees with it, the text wins and the diagram is fixed. In FULL-SPEC, the architecture reviewer checks every diagram against the text during plan review.
 - Only `flowchart`, `sequenceDiagram`, `stateDiagram-v2`, `erDiagram` and `classDiagram` are used, without styling, so the diagrams also work as input for other tools.
 
-**Interactive version (optional).** [Archify](https://github.com/tt-a1i/archify) is an agent skill that turns Mermaid into explorable standalone HTML. The kit does not install or call it. If you have it installed, ask Claude for it **outside an active workflow** (after the workflow completes, or before you resume a paused one), so its files do not end up in the workflow's change. For example: "Use Archify to turn the sequence diagram in `.factory/workflows/<id>/plan.md` into an interactive diagram." Before you do:
+**Interactive version (optional).** [Archify](https://github.com/tt-a1i/archify) is an agent skill that turns Mermaid into explorable standalone HTML. The kit does not install or call it. If you have it installed, ask Claude for it **outside an active workflow** (after the workflow completes, or before you resume a paused one), so its files do not end up in the workflow's change. For example: "Use Archify to turn the sequence diagram in `.fabwright/workflows/<id>/plan.md` into an interactive diagram." Before you do:
 
 - Archify writes to `.archify/` in your repository. Add it to `.gitignore`.
 - Its delivery check runs a real browser, so it needs Chrome or Chromium installed.
@@ -98,7 +98,7 @@ When a change spans several components, or changes an interface, a state machine
 
 ## What you get at the end
 
-`.factory/workflows/<id>/final-report.md`, which covers:
+`.fabwright/workflows/<id>/final-report.md`, which covers:
 - what changed, file by file;
 - the validation results: each command as passed, failed, or skipped with its reason. "Not configured" is never shown as passed;
 - the review outcomes, and whether each review was independent;
@@ -109,11 +109,11 @@ The workflow never commits, pushes or deploys. It tells you what is ready and le
 
 ## After completion: follow-ups
 
-A workflow can complete with open issues, for example review findings that were not required. They are recorded in the manifest (`factory-state show <id>`) and listed in the final report with a ready-to-paste request.
+A workflow can complete with open issues, for example review findings that were not required. They are recorded in the manifest (`fabwright-state show <id>`) and listed in the final report with a ready-to-paste request.
 
-- A `completed` workflow is final. `/factory:resume` does not reopen it.
-- **To fix the follow-ups with the Factory**, commit (or stash) the finished change first, so the new workflow's diff holds only the fixes. Then start a new workflow that names them, for example `/factory:start Corrigir as issues I1, I2 do workflow wf-…: …`. It is classified like any request, usually QUICK. You get validation, the guards and, when risk calls for it, a review.
-- **To fix them without the Factory**, ask Claude directly, without a slash command. That is fine for small changes, but no workflow is active, so nothing is tracked, the guards are inactive, and there is no independent review.
+- A `completed` workflow is final. `/fabwright:resume` does not reopen it.
+- **To fix the follow-ups with the Fabwright**, commit (or stash) the finished change first, so the new workflow's diff holds only the fixes. Then start a new workflow that names them, for example `/fabwright:start Corrigir as issues I1, I2 do workflow wf-…: …`. It is classified like any request, usually QUICK. You get validation, the guards and, when risk calls for it, a review.
+- **To fix them without the Fabwright**, ask Claude directly, without a slash command. That is fine for small changes, but no workflow is active, so nothing is tracked, the guards are inactive, and there is no independent review.
 
 ## Running a workflow in its own worktree
 
@@ -124,7 +124,7 @@ This puts the **whole session** in a worktree. It is not the per-task worktree i
 **When it is worth it.** Only when two things must run at once, such as a long workflow and your own work, or two workflows. A worktree starts without dependencies, so you install them again to build or serve the app there, and its branch cannot be checked out in your main checkout until you remove the worktree. For one workflow at a time, create a branch (`git checkout -b feat/…`) and run the workflow in your normal checkout.
 
 **Before you start.**
-- **Commit and push `.factory/config.json`.** By default, Claude Code branches the worktree from the remote's default branch (`worktree.baseRef: "fresh"`); with `"worktree": { "baseRef": "head" }` in your settings, a local commit is enough. A worktree without the config runs the workflow on the defaults, so your validation commands are missing. The Factory never uses the `.factory/` of the main checkout the worktree sits in: each worktree keeps its own workflows.
+- **Commit and push `.fabwright/config.json`.** By default, Claude Code branches the worktree from the remote's default branch (`worktree.baseRef: "fresh"`); with `"worktree": { "baseRef": "head" }` in your settings, a local commit is enough. A worktree without the config runs the workflow on the defaults, so your validation commands are missing. Fabwright never uses the `.fabwright/` of the main checkout the worktree sits in: each worktree keeps its own workflows.
 - Add `.claude/worktrees/` to `.gitignore`.
 - Gitignored files (`.env`, `node_modules`, build output) are not in a new worktree. List the ones to copy, such as `.env`, in a `.worktreeinclude` file at the root (`.gitignore` syntax), and install dependencies in the worktree before the workflow validates.
 
@@ -135,13 +135,13 @@ claude --worktree order-filters        # creates .claude/worktrees/order-filters
 ```
 
 ```text
-/factory:start <development request>
+/fabwright:start <development request>
 ```
 
-**Pausing and resuming.** The workflow state (`.factory/workflows/`) is gitignored, so it lives only in the worktree's folder. Your main checkout does not see it, and its session-start notice does not list it.
+**Pausing and resuming.** The workflow state (`.fabwright/workflows/`) is gitignored, so it lives only in the worktree's folder. Your main checkout does not see it, and its session-start notice does not list it.
 - Give the worktree a name. Claude Code removes an unnamed worktree on exit when it has no uncommitted changes or new commits, and gitignored files such as the workflow state do not count as changes.
 - When you exit with a workflow paused, choose to **keep** the worktree. Removing it deletes the branch and the workflow state.
-- To come back, run `claude --worktree <name> --resume <session-id>` from your main checkout (the session ID is printed on exit). For a new session, open Claude Code inside the worktree's folder (`cd .claude/worktrees/<name> && claude`) and run `/factory:resume`.
+- To come back, run `claude --worktree <name> --resume <session-id>` from your main checkout (the session ID is printed on exit). For a new session, open Claude Code inside the worktree's folder (`cd .claude/worktrees/<name> && claude`) and run `/fabwright:resume`.
 
 **At the end.** The workflow does not commit in the worktree either. Review the change there, commit it, rename the branch if you like (`git branch -m worktree-order-filters feat/order-filters`), push and open the pull request. Then exit and remove the worktree, or run `git worktree remove .claude/worktrees/<name>` from the main checkout.
 
@@ -149,14 +149,14 @@ Workflows in different worktrees do not see each other's changes. If two of them
 
 ## Inspecting state yourself
 
-These are read-only, inside Claude Code or from a terminal via `<plugin>/bin/factory-state`:
+These are read-only, inside Claude Code or from a terminal via `<plugin>/bin/fabwright-state`:
 
 ```bash
-factory-state list                  # all workflows
-factory-state show [ID]             # summary + next action
-factory-state validate [ID]         # manifest and config validity
-factory-state config                # effective configuration
-factory-state providers             # /grill-with-docs and Spec Kit detection
+fabwright-state list                  # all workflows
+fabwright-state show [ID]             # summary + next action
+fabwright-state validate [ID]         # manifest and config validity
+fabwright-state config                # effective configuration
+fabwright-state providers             # /grill-with-docs and Spec Kit detection
 ```
 
-Never edit `manifest.json` by hand. The guard hook blocks it during workflows, and `factory-state` refuses to load an invalid manifest.
+Never edit `manifest.json` by hand. The guard hook blocks it during workflows, and `fabwright-state` refuses to load an invalid manifest.

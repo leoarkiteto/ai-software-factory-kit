@@ -1,4 +1,4 @@
-// Copies plugins/factory/evals/fixtures/scaffold.sh into every eval case.
+// Copies plugins/fabwright/evals/fixtures/scaffold.sh into every eval case.
 // Scaffold scripts must live inside their case directory and take no
 // arguments, so cases that need an active workflow get FIXTURE_ACTIVE=1 baked in,
 // and cases that need a design image get FIXTURE_DESIGN=1.
@@ -9,7 +9,7 @@
 import { readFileSync, writeFileSync, readdirSync, existsSync, chmodSync, statSync } from "node:fs";
 import { join, relative, dirname } from "node:path";
 
-const EVALS = new URL("../plugins/factory/evals/", import.meta.url).pathname;
+const EVALS = new URL("../plugins/fabwright/evals/", import.meta.url).pathname;
 export const ACTIVE_WORKFLOW_CASES = ["guard-blocks-push", "session-notice-no-auto-resume", "worker-contract-injected", "worker-contract-guide"];
 export const DESIGN_CASES = ["design-repo-image-note", "design-pasted-image-asks-to-save"];
 // Cases that run with the SubagentStart contract hook off (the comparison arm).

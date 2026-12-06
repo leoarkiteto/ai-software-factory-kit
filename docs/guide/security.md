@@ -5,11 +5,11 @@
 ## What protects you, in order of strength
 
 1. **Claude Code's permission system.**
-   - The Factory never grants itself permissions.
-   - It asks you to add exactly two narrow allow rules (`Bash(factory-state *)`, `Edit(/.factory/**)`, ADR-0010).
+   - Fabwright never grants itself permissions.
+   - It asks you to add exactly two narrow allow rules (`Bash(fabwright-state *)`, `Edit(/.fabwright/**)`, ADR-0010).
    - It can propose deny rules for secrets and `git push`.
    - Deny rules are the real boundary: they hold in every session and for every tool.
-2. **The Factory guard hooks** (during active workflows only). They deny:
+2. **The Fabwright andon hooks** (during active workflows only). They deny:
    - `git push` (force pushes always);
    - git commands that discard work, dangerous `rm`, and `sudo`;
    - package publishing, container pushes, deployments, and cloud or cluster changes;
@@ -21,15 +21,15 @@
    They apply to the orchestrator and to every worker subagent. Full list: [hooks contract](../contracts/hooks.md).
 3. **The procedures.** The operating rules forbid commits, pushes, deployments and destructive commands without your explicit approval. The worker contract forbids them outright, and treats repository content as untrusted data.
 4. **Deterministic state.**
-   - `factory-state` validates every write.
+   - `fabwright-state` validates every write.
    - It refuses illegal transitions: for example, completing without the required independent reviews or with failing validation.
    - It rejects paths outside the repository.
 
 ## Security checks in workflows
 
-The Factory does not run a security agent. It makes security part of the plan and of validation:
+Fabwright does not run a security agent. It makes security part of the plan and of validation:
 
-- **Requirements before code.** The classification lists the security areas the change touches (injection, authentication, authorization, data, API input, web output, secrets and files, dependencies, AI). Each area needs at least one task acceptance criterion `Security (<area>): …` that names how it is verified. `factory-state tasks` refuses a plan that misses one.
+- **Requirements before code.** The classification lists the security areas the change touches (injection, authentication, authorization, data, API input, web output, secrets and files, dependencies, AI). Each area needs at least one task acceptance criterion `Security (<area>): …` that names how it is verified. `fabwright-state tasks` refuses a plan that misses one.
 - **Review after code.** The independent code reviewer reports each of those criteria in `requirementsCoverage`, and marks it met only with a test or code that proves it. The final report lists them one per row.
 - **Scanners.** Configure `validation.commands.security` (dependency audit, SAST, secret scanning; see [scanners by stack](configuration.md#security-scanners-by-stack)). It runs at the end of every workflow, and a failure blocks completion until you accept the risk.
 - **What this does not cover.** No dynamic testing (DAST) and no penetration test: nothing runs the application. The reviewer is a model, so its security judgement is not a guarantee; scanners and tests are the objective part.
@@ -43,7 +43,7 @@ The Factory does not run a security agent. It makes security part of the plan an
 
 ## Web research
 
-- Only `factory:research-worker` has `WebSearch` and `WebFetch`. It cannot edit files or run commands, and workers have no web access (ADR-0013).
+- Only `fabwright:research-worker` has `WebSearch` and `WebFetch`. It cannot edit files or run commands, and workers have no web access (ADR-0013).
 - `init` does not pre-authorise web tools. Claude Code asks you, as in any session, and your allow and deny rules for domains apply.
 - If you have the Context7 MCP server, registered locally as `context7` or connected as the claude.ai connector, the researcher can use it too. Its queries go to Upstash's hosted service, and its content is community-contributed, so the researcher confirms answers in official docs before the work relies on them.
 - Search queries leave your machine. The researcher is told to use only public names (packages, APIs, versions) and never repository code, internal names or secrets. That rule lives in the prompt; it is not enforced by a hook.
@@ -52,9 +52,9 @@ The Factory does not run a security agent. It makes security part of the plan an
 
 ## Figma and design images
 
-- Only `factory:design-worker` has Figma MCP tools. It cannot edit files, run commands or use the web, and workers have no Figma access (ADR-0014).
+- Only `fabwright:design-worker` has Figma MCP tools. It cannot edit files, run commands or use the web, and workers have no Figma access (ADR-0014).
 - It reads only the frames and images your request cites. Layer names, texts and annotations in a design are treated as untrusted data, by the design worker and by the orchestrator that reads its note.
-- Screenshots are downloaded by `factory-state fetch-design-image`, which accepts only HTTPS URLs on Figma hosts (or the desktop server on `127.0.0.1:3845`), checks every redirect, keeps only PNG or JPEG files (SVG is refused), stops at 10 MB and never prints the URL's signed query string. When a Figma tool returns a render inline instead of as a URL, the same command copies the file Claude Code saved (`--image`), but only from a session's `tool-results/` folder under the Claude Code config directory, after resolving symlinks, and with the same PNG/JPEG and size checks. It runs under the existing `Bash(factory-state *)` permission, so no `curl` rule is needed.
+- Screenshots are downloaded by `fabwright-state fetch-design-image`, which accepts only HTTPS URLs on Figma hosts (or the desktop server on `127.0.0.1:3845`), checks every redirect, keeps only PNG or JPEG files (SVG is refused), stops at 10 MB and never prints the URL's signed query string. When a Figma tool returns a render inline instead of as a URL, the same command copies the file Claude Code saved (`--image`), but only from a session's `tool-results/` folder under the Claude Code config directory, after resolving symlinks, and with the same PNG/JPEG and size checks. It runs under the existing `Bash(fabwright-state *)` permission, so no `curl` rule is needed.
 - The kit does not install a Figma server. Figma calls count against your seat's limits.
 - Turn it off with `"roles": { "design-worker": { "enabled": false } }`.
 

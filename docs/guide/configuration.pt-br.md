@@ -2,7 +2,7 @@
 
 # Configuração
 
-Por repositório: `.factory/config.json`. Todas as seções são opcionais; valores omitidos vêm de `plugins/factory/core/defaults.json`. Schema: `plugins/factory/core/schemas/config.schema.json`. Contrato de referência: [configuration.md](../contracts/configuration.md) (em inglês).
+Por repositório: `.fabwright/config.json`. Todas as seções são opcionais; valores omitidos vêm de `plugins/fabwright/core/defaults.json`. Schema: `plugins/fabwright/core/schemas/config.schema.json`. Contrato de referência: [configuration.md](../contracts/configuration.md) (em inglês).
 
 Uma config precisa apenas da versão do schema mais o que você alterar:
 
@@ -15,7 +15,7 @@ Uma config precisa apenas da versão do schema mais o que você alterar:
 }
 ```
 
-Confira com `factory-state config`. **Uma config inválida nunca é aplicada parcialmente.** A Factory reporta cada erro e usa os defaults, e um hook sinaliza o problema logo depois que você edita o arquivo.
+Confira com `fabwright-state config`. **Uma config inválida nunca é aplicada parcialmente.** O Fabwright reporta cada erro e usa os defaults, e um hook sinaliza o problema logo depois que você edita o arquivo.
 
 ## Alterações comuns
 
@@ -30,7 +30,7 @@ Confira com `factory-state config`. **Uma config inválida nunca é aplicada par
 }
 ```
 
-**Scanners de segurança.** `security` roda os seus scanners: auditoria de dependências, SAST, varredura de segredos. A Factory nunca escolhe um scanner por você, e o `init` só propõe um a partir de um script `security` no `package.json` ou de um alvo do Makefile. O comando precisa sair com código diferente de zero quando encontra algo. Ele está no `final` por padrão, então uma falha bloqueia a conclusão até você aceitar o risco. Acrescente-o ao `preReview` para os revisores receberem a saída dele. Exemplos completos para React + Go e GoTTH: [Scanners de segurança por stack](#scanners-de-segurança-por-stack).
+**Scanners de segurança.** `security` roda os seus scanners: auditoria de dependências, SAST, varredura de segredos. O Fabwright nunca escolhe um scanner por você, e o `init` só propõe um a partir de um script `security` no `package.json` ou de um alvo do Makefile. O comando precisa sair com código diferente de zero quando encontra algo. Ele está no `final` por padrão, então uma falha bloqueia a conclusão até você aceitar o risco. Acrescente-o ao `preReview` para os revisores receberem a saída dele. Exemplos completos para React + Go e GoTTH: [Scanners de segurança por stack](#scanners-de-segurança-por-stack).
 
 ```json
 "validation": {
@@ -118,8 +118,8 @@ O próprio orquestrador roda no effort da sua sessão (`/effort`). A variável d
 - `protectedPaths` substitui a lista padrão; não a estende.
 - `blockedCommands` aceita regexes, comparadas com cada comando simples.
 - `postEditFormat` executa `validation.commands.format` após cada edição durante um workflow. `{file}` representa o caminho editado.
-- `reportValidation` (ligado por padrão) confere o relatório final de cada worker e reviewer quando o subagente termina. Um relatório que o `factory-state` rejeitaria volta ao subagente uma vez, com os erros, para ele corrigir o JSON sem uma nova tentativa.
-- `contractInjection` (ligado por padrão) entrega a cada worker e reviewer o seu contrato quando ele começa, para que não precise chamar `factory-state guide` antes.
+- `reportValidation` (ligado por padrão) confere o relatório final de cada worker e reviewer quando o subagente termina. Um relatório que o `fabwright-state` rejeitaria volta ao subagente uma vez, com os erros, para ele corrigir o JSON sem uma nova tentativa.
+- `contractInjection` (ligado por padrão) entrega a cada worker e reviewer o seu contrato quando ele começa, para que não precise chamar `fabwright-state guide` antes.
 
 Veja [segurança](security.pt-br.md) e o [contrato de hooks](../contracts/hooks.md) (em inglês).
 
@@ -129,11 +129,11 @@ Veja [segurança](security.pt-br.md) e o [contrato de hooks](../contracts/hooks.
 "artifacts": { "commitWorkflows": false }
 ```
 
-Com `false`, o `init` propõe ignorar `.factory/workflows/` no `.gitignore`.
+Com `false`, o `init` propõe ignorar `.fabwright/workflows/` no `.gitignore`.
 
 ## Scanners de segurança por stack
 
-`validation.commands.security` é um único comando. A Factory o roda uma vez no fim de cada workflow (e antes de cada revisão, se estiver em `preReview`). Qualquer código de saída diferente de 0 conta como falha. Esta seção mostra como montar esse comando para dois stacks comuns.
+`validation.commands.security` é um único comando. O Fabwright o roda uma vez no fim de cada workflow (e antes de cada revisão, se estiver em `preReview`). Qualquer código de saída diferente de 0 conta como falha. Esta seção mostra como montar esse comando para dois stacks comuns.
 
 ### Um único ponto de entrada: um alvo `make security`
 
@@ -144,7 +144,7 @@ Aponte a config para um único alvo, em vez de uma cadeia de comandos:
 ```
 
 - **Uma só permissão.** O Claude Code avalia cada parte de um comando composto (`a && b`) separadamente, então uma cadeia pede várias permissões. Libere `Bash(make -k security)` uma vez.
-- **Detectado pelo `init`.** O `/factory:init` propõe um alvo `security` do Makefile (ou um script do `package.json`) como esse comando.
+- **Detectado pelo `init`.** O `/fabwright:init` propõe um alvo `security` do Makefile (ou um script do `package.json`) como esse comando.
 - **Todos os resultados.** O `make -k` roda todos os sub-alvos mesmo quando um falha, e ainda assim sai com código diferente de zero. O relatório final, e os revisores quando ele está em `preReview`, veem todos os problemas, não só o primeiro.
 
 ### React + Go

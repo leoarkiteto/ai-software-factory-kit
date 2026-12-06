@@ -5,8 +5,8 @@ import { spawnSync, execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isAllowedDesignUrl, imageType, checkDesignId, nodeSlug, fetchDesignImage, readSavedDesignImage } from "../plugins/factory/lib/design.mjs";
-import { StateError } from "../plugins/factory/lib/state.mjs";
+import { isAllowedDesignUrl, imageType, checkDesignId, nodeSlug, fetchDesignImage, readSavedDesignImage } from "../plugins/fabwright/lib/design.mjs";
+import { StateError } from "../plugins/fabwright/lib/state.mjs";
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
 const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]);
@@ -121,7 +121,7 @@ test("the default allow-list refuses a non-Figma URL without any request, and hi
 
 // Claude Code saves an inline MCP image as <config>/projects/<project>/<session>/tool-results/<name>.png.
 function fakeConfig() {
-  const config = mkdtempSync(join(tmpdir(), "factory-design-config-"));
+  const config = mkdtempSync(join(tmpdir(), "fabwright-design-config-"));
   const results = join(config, "projects", "-repo", "session", "tool-results");
   mkdirSync(results, { recursive: true });
   const put = (name, bytes) => {
@@ -144,7 +144,7 @@ test("reads an inline render saved in a session's tool-results folder", () => {
 
 test("refuses saved files outside tool-results, symlinks out of it, non-images and oversize files", () => {
   const c = fakeConfig();
-  const outside = mkdtempSync(join(tmpdir(), "factory-design-outside-"));
+  const outside = mkdtempSync(join(tmpdir(), "fabwright-design-outside-"));
   try {
     const read = (p, opts = {}) => () => readSavedDesignImage(p, { projectsDir: c.projects, ...opts });
     writeFileSync(join(outside, "x.png"), PNG);
@@ -164,13 +164,13 @@ test("refuses saved files outside tool-results, symlinks out of it, non-images a
 });
 
 test("CLI fetch-design-image validates arguments and refuses non-Figma URLs", () => {
-  const repo = mkdtempSync(join(tmpdir(), "factory-design-repo-"));
-  const installed = mkdtempSync(join(tmpdir(), "factory-design-plugin-"));
+  const repo = mkdtempSync(join(tmpdir(), "fabwright-design-repo-"));
+  const installed = mkdtempSync(join(tmpdir(), "fabwright-design-plugin-"));
   const cleanup = [];
   try {
     execFileSync("git", ["init", "-q"], { cwd: repo });
-    cpSync(new URL("../plugins/factory/", import.meta.url).pathname, join(installed, "factory"), { recursive: true });
-    const cli = join(installed, "factory", "bin", "factory-state");
+    cpSync(new URL("../plugins/fabwright/", import.meta.url).pathname, join(installed, "fabwright"), { recursive: true });
+    const cli = join(installed, "fabwright", "bin", "fabwright-state");
     const env = { ...process.env };
     delete env.CLAUDE_PROJECT_DIR;
     const c = fakeConfig();
@@ -189,7 +189,7 @@ test("CLI fetch-design-image validates arguments and refuses non-Figma URLs", ()
     const offsite = fs("fetch-design-image", id, "D1", "--node", "12:34", "--url", "https://example.com/a.png");
     assert.equal(offsite.code, 1);
     assert.match(offsite.err, /not allowed/);
-    assert.equal(existsSync(join(repo, ".factory", "workflows", id, "design")), false);
+    assert.equal(existsSync(join(repo, ".fabwright", "workflows", id, "design")), false);
     const stray = join(repo, "stray.png");
     writeFileSync(stray, PNG);
     const refused = fs("fetch-design-image", id, "D1", "--node", "12:34", "--image", stray);
@@ -199,13 +199,13 @@ test("CLI fetch-design-image validates arguments and refuses non-Figma URLs", ()
     // An inline render Claude Code saved is stored like a downloaded one.
     const saved = fs("fetch-design-image", id, "D1", "--node", "12:35", "--image", c.put("mcp-figma-blob-2.png", PNG));
     assert.equal(saved.code, 0, saved.err);
-    const stored = join(".factory", "workflows", id, "design", "D1-12-35.png");
+    const stored = join(".fabwright", "workflows", id, "design", "D1-12-35.png");
     assert.deepEqual([...readFileSync(join(repo, stored))], [...PNG]);
 
     // The design artifact kind keeps a list, like research.
-    const note = join(".factory", "workflows", id, "design", "D1.md");
+    const note = join(".fabwright", "workflows", id, "design", "D1.md");
     assert.equal(fs("artifact", id, "design", note).code, 0);
-    const manifest = JSON.parse(readFileSync(join(repo, ".factory", "workflows", id, "manifest.json"), "utf8"));
+    const manifest = JSON.parse(readFileSync(join(repo, ".fabwright", "workflows", id, "manifest.json"), "utf8"));
     assert.deepEqual(manifest.artifacts.design, [stored, note]);
   } finally {
     rmSync(repo, { recursive: true, force: true });

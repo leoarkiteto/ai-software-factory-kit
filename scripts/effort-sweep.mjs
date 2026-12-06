@@ -4,21 +4,21 @@
 //   node scripts/effort-sweep.mjs prepare [--arms a,b] [--cases x,y]
 //   node scripts/effort-sweep.mjs compare <aggregate-result.json>
 //
-// prepare copies each case into plugins/factory/evals-sweep/<case>--<arm>/ (git-ignored;
+// prepare copies each case into plugins/fabwright/evals-sweep/<case>--<arm>/ (git-ignored;
 // earlier cases there are replaced, results/ is kept)
-// and makes its scaffold write the arm's settings into .factory/config.json. It runs
+// and makes its scaffold write the arm's settings into .fabwright/config.json. It runs
 // nothing and spends nothing: it prints the `claude plugin eval` command to run.
 // compare reads the JSON that command writes and prints score and cost per case and arm.
 // See ADR-0018 and docs/guide/testing.md.
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const PLUGIN = new URL("../plugins/factory/", import.meta.url).pathname;
+const PLUGIN = new URL("../plugins/fabwright/", import.meta.url).pathname;
 const EVALS = join(PLUGIN, "evals");
 export const SWEEP_DIR = "evals-sweep";
 const OUT = join(PLUGIN, SWEEP_DIR);
 
-// Arms: settings merged into the case's .factory/config.json.
+// Arms: settings merged into the case's .fabwright/config.json.
 export const ARMS = {
   // v0.6.0 behaviour: the shipped effort table, no raise on retry.
   baseline: { execution: { raiseEffortOnRetry: false } },
@@ -50,17 +50,17 @@ function list(flag, fallback) {
   return i > 0 && process.argv[i + 1] ? process.argv[i + 1].split(",").map((s) => s.trim()).filter(Boolean) : fallback;
 }
 
-/** Shell lines that merge `settings` into .factory/config.json (creating it if needed). */
+/** Shell lines that merge `settings` into .fabwright/config.json (creating it if needed). */
 export function configBlock(arm, settings) {
   const json = JSON.stringify(settings);
   if (json.includes("'")) throw new Error(`arm ${arm}: settings must not contain a single quote`);
   return [
     "",
-    `# effort-sweep arm ${arm}: merge its settings into .factory/config.json`,
-    "mkdir -p .factory",
+    `# effort-sweep arm ${arm}: merge its settings into .fabwright/config.json`,
+    "mkdir -p .fabwright",
     `ARM_SETTINGS='${json}' node --input-type=module -e '`,
     `import { existsSync, readFileSync, writeFileSync } from "node:fs";`,
-    `const p = ".factory/config.json";`,
+    `const p = ".fabwright/config.json";`,
     `const base = existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : { schemaVersion: 1 };`,
     `const arm = JSON.parse(process.env.ARM_SETTINGS);`,
     `for (const [k, v] of Object.entries(arm)) base[k] = v && typeof v === "object" && !Array.isArray(v) ? { ...(base[k] ?? {}), ...v } : v;`,
@@ -131,13 +131,13 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop()
   if (cmd === "prepare") {
     const arms = list("--arms", ["baseline", "proposed"]);
     const made = prepare(arms, list("--cases", DEFAULT_CASES));
-    console.log(`Prepared ${made.length} cases in plugins/factory/${SWEEP_DIR}/:\n  ${made.join("\n  ")}\n`);
+    console.log(`Prepared ${made.length} cases in plugins/fabwright/${SWEEP_DIR}/:\n  ${made.join("\n  ")}\n`);
     console.log("Run them (this starts real sessions and costs money; the orchestrator model is fixed so only effort varies):\n");
-    console.log(`  cd plugins/factory
+    console.log(`  cd plugins/fabwright
   claude plugin eval . --eval-dir ${SWEEP_DIR} --runs 3 --model opus --judge-model haiku \\
     --ablation none --scaffold --trust-plugin --allow-tools Bash Read Edit Write Glob Grep \\
     --max-cost-usd 10 --json ${SWEEP_DIR}/results/sweep.json\n`);
-    console.log(`Then: node scripts/effort-sweep.mjs compare plugins/factory/${SWEEP_DIR}/results/sweep.json`);
+    console.log(`Then: node scripts/effort-sweep.mjs compare plugins/fabwright/${SWEEP_DIR}/results/sweep.json`);
   } else if (cmd === "compare") {
     const path = process.argv[3];
     if (!path) throw new Error("usage: effort-sweep.mjs compare <aggregate-result.json>");

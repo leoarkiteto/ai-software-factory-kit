@@ -1,5 +1,7 @@
 # AI Software Factory Kit — Implementation Master Prompt
 
+> Historical: the kit is now called Fabwright (ADR-0021). This prompt keeps the names it was written with.
+
 ## 1. Role
 
 Act as a Principal Software Architect, AI Systems Engineer, and Claude Code specialist.

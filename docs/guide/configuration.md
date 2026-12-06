@@ -2,7 +2,7 @@
 
 # Configuration
 
-Per repository: `.factory/config.json`. Every section is optional; omitted values come from `plugins/factory/core/defaults.json`. Schema: `plugins/factory/core/schemas/config.schema.json`. Reference contract: [configuration.md](../contracts/configuration.md).
+Per repository: `.fabwright/config.json`. Every section is optional; omitted values come from `plugins/fabwright/core/defaults.json`. Schema: `plugins/fabwright/core/schemas/config.schema.json`. Reference contract: [configuration.md](../contracts/configuration.md).
 
 A config needs only the schema version plus what you change:
 
@@ -15,7 +15,7 @@ A config needs only the schema version plus what you change:
 }
 ```
 
-Check it with `factory-state config`. **An invalid config is never partially applied.** The Factory reports every error and uses the defaults, and a hook flags the problem right after you edit the file.
+Check it with `fabwright-state config`. **An invalid config is never partially applied.** Fabwright reports every error and uses the defaults, and a hook flags the problem right after you edit the file.
 
 ## Common changes
 
@@ -30,7 +30,7 @@ Check it with `factory-state config`. **An invalid config is never partially app
 }
 ```
 
-**Security scanners.** `security` runs your scanners: a dependency audit, SAST, secret scanning. The Factory never picks a scanner for you, and `init` proposes one only from a `security` script in `package.json` or a Makefile target. The command must exit non-zero on a finding. It is in `final` by default, so a failure blocks completion until you accept the risk. Add it to `preReview` to give the reviewers its output. Worked examples for React + Go and GoTTH: [Security scanners by stack](#security-scanners-by-stack).
+**Security scanners.** `security` runs your scanners: a dependency audit, SAST, secret scanning. Fabwright never picks a scanner for you, and `init` proposes one only from a `security` script in `package.json` or a Makefile target. The command must exit non-zero on a finding. It is in `final` by default, so a failure blocks completion until you accept the risk. Add it to `preReview` to give the reviewers its output. Worked examples for React + Go and GoTTH: [Security scanners by stack](#security-scanners-by-stack).
 
 ```json
 "validation": {
@@ -118,8 +118,8 @@ The orchestrator itself runs at your session's effort (`/effort`). The `CLAUDE_C
 - `protectedPaths` replaces the default list; it does not extend it.
 - `blockedCommands` takes regexes, matched against each simple command.
 - `postEditFormat` runs `validation.commands.format` after each edit during a workflow. `{file}` stands for the edited path.
-- `reportValidation` (on by default) checks each worker's and reviewer's final report as the subagent stops. A report that `factory-state` would reject goes back to the subagent once, with the errors, so it can fix the JSON without a new attempt.
-- `contractInjection` (on by default) gives each worker and reviewer its contract as it starts, so it does not need a `factory-state guide` call first.
+- `reportValidation` (on by default) checks each worker's and reviewer's final report as the subagent stops. A report that `fabwright-state` would reject goes back to the subagent once, with the errors, so it can fix the JSON without a new attempt.
+- `contractInjection` (on by default) gives each worker and reviewer its contract as it starts, so it does not need a `fabwright-state guide` call first.
 
 See [security](security.md) and [hooks contract](../contracts/hooks.md).
 
@@ -129,11 +129,11 @@ See [security](security.md) and [hooks contract](../contracts/hooks.md).
 "artifacts": { "commitWorkflows": false }
 ```
 
-With `false`, `init` proposes ignoring `.factory/workflows/` in `.gitignore`.
+With `false`, `init` proposes ignoring `.fabwright/workflows/` in `.gitignore`.
 
 ## Security scanners by stack
 
-`validation.commands.security` is one command. The Factory runs it once at the end of each workflow (and before each review, if it is in `preReview`). Any exit code other than 0 counts as a failure. This section shows how to build that command for two common stacks.
+`validation.commands.security` is one command. Fabwright runs it once at the end of each workflow (and before each review, if it is in `preReview`). Any exit code other than 0 counts as a failure. This section shows how to build that command for two common stacks.
 
 ### One entry point: a `make security` target
 
@@ -144,7 +144,7 @@ Point the config at a single target rather than a chain of commands:
 ```
 
 - **One permission.** Claude Code checks each part of a compound command (`a && b`) separately, so a chain asks for several permissions. Allow `Bash(make -k security)` once.
-- **Detected by `init`.** `/factory:init` proposes a `security` Makefile target (or `package.json` script) as this command.
+- **Detected by `init`.** `/fabwright:init` proposes a `security` Makefile target (or `package.json` script) as this command.
 - **Every result.** `make -k` runs every sub-target even when one fails, and still exits non-zero. The final report, and the reviewers when it is in `preReview`, see every problem, not only the first.
 
 ### React + Go

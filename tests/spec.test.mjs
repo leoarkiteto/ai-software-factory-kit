@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checkLocalSpec, checkSpecKitSpec, checkDiscoverySummary, normId } from "../plugins/factory/lib/spec.mjs";
-import { detectGrillWithDocs, detectSpecKit, selectSpecProvider } from "../plugins/factory/lib/providers.mjs";
+import { checkLocalSpec, checkSpecKitSpec, checkDiscoverySummary, normId } from "../plugins/fabwright/lib/spec.mjs";
+import { detectGrillWithDocs, detectSpecKit, selectSpecProvider } from "../plugins/fabwright/lib/providers.mjs";
 
 const fx = (f) => readFileSync(new URL(`./fixtures/spec/${f}`, import.meta.url), "utf8");
 const local = fx("local-complete.md");
@@ -30,7 +30,7 @@ test("local spec failures are specific", () => {
   assert.deepEqual(checkLocalSpec(local.replace("- (non-blocking) Should refunds email the customer? Default: no.", "- None")).errors, []);
 });
 
-test("Spec Kit spec + Factory supplements pass; gaps are reported", () => {
+test("Spec Kit spec + Fabwright supplements pass; gaps are reported", () => {
   const spec = fx("speckit-spec.md");
   const plan = fx("speckit-plan.md");
   const r = checkSpecKitSpec(spec, plan);
@@ -52,7 +52,7 @@ test("discovery summary requires sections and no blocking questions", () => {
 });
 
 test("grill-with-docs detection: project, user, partial install, plugin, absent", () => {
-  const base = mkdtempSync(join(tmpdir(), "factory-prov-"));
+  const base = mkdtempSync(join(tmpdir(), "fabwright-prov-"));
   const root = join(base, "repo"), home = join(base, "home");
   const skill = (dir, name) => { mkdirSync(join(dir, name), { recursive: true }); writeFileSync(join(dir, name, "SKILL.md"), "---\nname: x\n---\n"); };
   try {
@@ -82,7 +82,7 @@ test("grill-with-docs detection: project, user, partial install, plugin, absent"
 });
 
 test("Spec Kit detection and provider selection", () => {
-  const root = mkdtempSync(join(tmpdir(), "factory-sk-"));
+  const root = mkdtempSync(join(tmpdir(), "fabwright-sk-"));
   try {
     assert.equal(detectSpecKit(root).available, false);
     mkdirSync(join(root, ".specify"));

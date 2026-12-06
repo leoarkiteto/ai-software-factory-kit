@@ -2,18 +2,20 @@
 
 # Workflow diagrams
 
-These diagrams follow the runtime procedures in `plugins/factory/core/workflows/` (`quick.md`, `standard.md`, `full-spec.md`, `execution.md`, `review.md`). If a diagram and a procedure disagree, the procedure is right.
+These diagrams follow the runtime procedures in `plugins/fabwright/core/workflows/` (`quick.md`, `standard.md`, `full-spec.md`, `execution.md`, `review.md`). If a diagram and a procedure disagree, the procedure is right.
 
 **Legend**
 - Rounded boxes are workflow **statuses**, as stored in the manifest.
-- ⏸ marks a **pause for you**. The workflow records `blockedOn`, tells you exactly what it needs, and you continue with `/factory:resume [id] <answer>`.
+- ⏸ marks a **pause for you**. The workflow records `blockedOn`, tells you exactly what it needs, and you continue with `/fabwright:resume [id] <answer>`.
 - Any stage can also pause when it needs a decision that is not shown here, for example a command that needs your approval or a guard denial.
 
 ## 1. Classification: which mode runs
 
+The mode is the request's **takt**: the pace its whole workflow runs at.
+
 ```mermaid
 flowchart TD
-    A["/factory:start request"] --> B["Read-only repository inspection"]
+    A["/fabwright:start request"] --> B["Read-only repository inspection"]
     B --> C["Score the rubric:<br/>10 dimensions, 0–2 each"]
     C --> D{"Total ≥ 12, or<br/>architecturalImpact = 2?"}
     D -- yes --> FS["FULL-SPEC"]
@@ -27,7 +29,7 @@ flowchart TD
 
 - The thresholds and the escalation dimensions come from `classification` in the config. The defaults are shown above.
 - `--mode quick|standard|full_spec` forces a mode, and the forced mode is recorded with its reason.
-- The classification also lists the security areas the change touches (`securityAreas`: injection, authentication, authorization, data, api, web, code, dependencies, ai). They do not change the mode. Each one must get a task acceptance criterion `Security (<area>): …`, or `factory-state tasks` refuses the plan (ADR-0020).
+- The classification also lists the security areas the change touches (`securityAreas`: injection, authentication, authorization, data, api, web, code, dependencies, ai). They do not change the mode. Each one must get a task acceptance criterion `Security (<area>): …`, or `fabwright-state tasks` refuses the plan (ADR-0020).
 - Uncertainty counts only when the repository cannot resolve it. A request that states its decisions scores lower: in Phase 9, the same feature scored FULL-SPEC 15 when worded vaguely and STANDARD 10 once its decisions were stated.
 
 ## 2. QUICK
@@ -59,7 +61,7 @@ flowchart TD
 [Interactive version](../diagrams/quick-mode.en.html)
 
 - Escalation after execution has started goes through `replanning → planning` with `--mode standard`.
-- Because the orchestrator implements, a review, when one is required, must go to `factory:code-reviewer`. The orchestrator never reviews its own work.
+- Because the orchestrator implements, a review, when one is required, must go to `fabwright:code-reviewer`. The orchestrator never reviews its own work.
 
 ## 3. STANDARD
 
@@ -112,7 +114,7 @@ flowchart TD
     NF --> DS
     DS --> SP(["specifying"])
     SP --> SV{"Spec Kit 1.x<br/>initialised?"}
-    SV -- yes --> SK["speckit-specify<br/>+ Factory supplements"]
+    SV -- yes --> SK["speckit-specify<br/>+ Fabwright supplements"]
     SV -- no --> LS["Local spec template"]
     SK --> SC["spec-check:<br/>FR, NFR, AC, scope"]
     LS --> SC
@@ -140,7 +142,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    N["factory-state next"] --> A{"Next action"}
+    N["fabwright-state next"] --> A{"Next action"}
     A -- run_tasks --> B["Brief each ready task (quoting the<br/>research and design notes it needs)<br/>and dispatch it to its worker"]
     B --> R["Collect the JSON report,<br/>cross-check it against git status"]
     R --> N
@@ -154,7 +156,7 @@ flowchart TD
     SNAP --> RVS["Reviewers in parallel,<br/>independent of the implementers,<br/>with the note paths"]
     RVS --> CHK{"Tree unchanged?"}
     CHK -- no --> DISC["Discard that review<br/>and record an issue"]
-    CHK -- yes --> SUB["factory-state review<br/>prints the decision"]
+    CHK -- yes --> SUB["fabwright-state review<br/>prints the decision"]
     SUB -- rework --> RW["Tasks with required findings<br/>back to pending, with their<br/>completed dependants"]
     RW --> N
     SUB -- integrate --> IN(["integrating"])
@@ -165,7 +167,7 @@ flowchart TD
 
 - A failed task is retried up to `execution.maxTaskAttempts` times, 2 by default. After that its dependants are blocked and `next` asks for a replan.
 - Rework reopens a task's completed dependants too (for example the QA task that tested it). They run again after it, and their brief says what changed (ADR-0019).
-- A worker that hits a "Factory guard" denial stops and reports `blocked`. It never works around the denial.
+- A worker that hits a "Fabwright andon" denial stops and reports `blocked`. It never works around the denial.
 
 ## 6. Status model
 

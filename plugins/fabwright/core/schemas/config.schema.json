@@ -1,0 +1,390 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fabwright/config.schema.json",
+  "title": "Fabwright configuration",
+  "description": "Per-repository configuration: .fabwright/config.json. Every section is optional; omitted values fall back to plugins/fabwright/core/defaults.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schemaVersion": {
+      "$ref": "fabwright/common.schema.json#/$defs/schemaVersion"
+    },
+    "classification": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "thresholds": {
+          "description": "Rubric total (0-20) at or above which a mode is suggested.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "standard": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            },
+            "fullSpec": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            }
+          }
+        },
+        "escalateToFullSpecWhenMax": {
+          "description": "Rubric dimensions that, when scored 2, suggest FULL-SPEC regardless of total.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "scope",
+              "complexity",
+              "architecturalImpact",
+              "components",
+              "dependencies",
+              "risk",
+              "uncertainty",
+              "testing",
+              "codebaseFamiliarity",
+              "regressionRisk"
+            ]
+          }
+        },
+        "confirmWithUser": {
+          "description": "When to ask the user to confirm the selected mode.",
+          "enum": [
+            "never",
+            "when_low_confidence",
+            "when_not_quick",
+            "always"
+          ]
+        }
+      }
+    },
+    "models": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tiers": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "reasoning": {
+              "$ref": "fabwright/common.schema.json#/$defs/modelAlias"
+            },
+            "efficient": {
+              "$ref": "fabwright/common.schema.json#/$defs/modelAlias"
+            },
+            "light": {
+              "$ref": "fabwright/common.schema.json#/$defs/modelAlias"
+            }
+          }
+        }
+      }
+    },
+    "effort": {
+      "description": "Effort level per role kind and workflow mode, passed as the Agent tool's effort parameter. A role's own effort overrides its kind's.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "worker": { "$ref": "fabwright/common.schema.json#/$defs/effortByMode" },
+        "researcher": { "$ref": "fabwright/common.schema.json#/$defs/effortByMode" },
+        "reviewer": { "$ref": "fabwright/common.schema.json#/$defs/effortByMode" }
+      }
+    },
+    "roles": {
+      "description": "Role registry. Built-in roles can be overridden or disabled; custom roles may point at any agent available in the session, including the repository's own.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "fabwright/common.schema.json#/$defs/roleName"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "description": "Agent type name, e.g. 'fabwright:backend-worker' or a repo agent 'api-specialist'.",
+            "type": "string",
+            "minLength": 1
+          },
+          "model": {
+            "$ref": "fabwright/common.schema.json#/$defs/modelRef"
+          },
+          "effort": {
+            "description": "Per-mode effort for this role, over its kind's. null omits the effort parameter, so the agent's frontmatter default applies.",
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "properties": {
+              "quick": { "$ref": "fabwright/common.schema.json#/$defs/effortLevel" },
+              "standard": { "$ref": "fabwright/common.schema.json#/$defs/effortLevel" },
+              "full_spec": { "$ref": "fabwright/common.schema.json#/$defs/effortLevel" }
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "kind": {
+            "description": "worker: implements DAG tasks. reviewer: reviews plans and changes. researcher: read-only research before planning (external docs, or a cited visual design); never assigned DAG tasks.",
+            "enum": [
+              "worker",
+              "reviewer",
+              "researcher"
+            ]
+          }
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxIterations": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "code": {
+          "$ref": "#/$defs/perModePolicy"
+        },
+        "architecture": {
+          "$ref": "#/$defs/perModePolicy"
+        },
+        "requireIndependentReviewer": {
+          "type": "boolean"
+        }
+      }
+    },
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "parallel": {
+          "type": "boolean"
+        },
+        "maxConcurrentTasks": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "worktreeIsolation": {
+          "enum": [
+            "never",
+            "opt_in"
+          ],
+          "description": "never (v0.1 default): all tasks run in the shared checkout. opt_in is reserved; worktree integration is not implemented (ADR-0007)."
+        },
+        "maxTaskAttempts": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "description": "Failed attempts allowed per task before it is permanently failed and its dependants are blocked."
+        },
+        "raiseEffortOnRetry": {
+          "type": "boolean",
+          "description": "When a task runs again (after a failure or a review that asked for changes), route it one effort level above its mode's level. See ADR-0018."
+        }
+      }
+    },
+    "discovery": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "enum": [
+            "grill-with-docs",
+            "native"
+          ]
+        },
+        "whenUnavailable": {
+          "description": "ask: explain and let the user choose. native: use the native fallback and record it. stop: halt the workflow.",
+          "enum": [
+            "ask",
+            "native",
+            "stop"
+          ]
+        }
+      }
+    },
+    "specification": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "description": "auto: Spec Kit when .specify/ is present, otherwise local templates.",
+          "enum": [
+            "auto",
+            "spec-kit",
+            "local"
+          ]
+        }
+      }
+    },
+    "validation": {
+      "description": "Repository commands. null or omitted means 'not configured'; Fabwright never guesses destructive commands.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "commands": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "format": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "lint": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "typecheck": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "test": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "build": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "security": {
+              "description": "Security scanners (dependency audit, SAST, secret scanning), e.g. \"npm audit --audit-level=high\". Must exit non-zero on a finding.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "preReview": {
+          "$ref": "#/$defs/commandKinds"
+        },
+        "final": {
+          "$ref": "#/$defs/commandKinds"
+        },
+        "timeoutSeconds": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 3600
+        }
+      }
+    },
+    "hooks": {
+      "description": "Toggles for plugin hooks. All hooks are inert outside an active Fabwright workflow regardless of these values.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sessionResume": {
+          "type": "boolean"
+        },
+        "commandGuard": {
+          "type": "boolean"
+        },
+        "manifestValidation": {
+          "type": "boolean"
+        },
+        "postEditFormat": {
+          "type": "boolean"
+        },
+        "contractInjection": {
+          "description": "SubagentStart: give workers and reviewers their contract as context, so they skip the fabwright-state guide call.",
+          "type": "boolean"
+        },
+        "reportValidation": {
+          "description": "SubagentStop check of worker and reviewer reports: an invalid report goes back to the subagent once, with the errors.",
+          "type": "boolean"
+        }
+      }
+    },
+    "security": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "protectedPaths": {
+          "description": "Gitignore-style globs workers must not read or write.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "blockedCommands": {
+          "description": "Extra regex patterns the command guard blocks during workflows.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "allowGitPush": {
+          "type": "boolean"
+        }
+      }
+    },
+    "artifacts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "commitWorkflows": {
+          "description": "Whether .fabwright/workflows/ is meant to be committed (affects the .gitignore proposal only).",
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "perModePolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "quick": {
+          "$ref": "#/$defs/policy"
+        },
+        "standard": {
+          "$ref": "#/$defs/policy"
+        },
+        "full_spec": {
+          "$ref": "#/$defs/policy"
+        }
+      }
+    },
+    "policy": {
+      "description": "on_risk: run when classification risk, regressionRisk or architecturalImpact scored 2.",
+      "enum": [
+        "never",
+        "on_risk",
+        "always"
+      ]
+    },
+    "commandKinds": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "format",
+          "lint",
+          "typecheck",
+          "test",
+          "build",
+          "security"
+        ]
+      }
+    }
+  }
+}
