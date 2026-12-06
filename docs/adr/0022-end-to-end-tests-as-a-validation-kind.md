@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 # End-to-end tests run as a configured validation kind, not as an agent driving a browser
 

@@ -84,7 +84,7 @@ Out of scope: an agent driving a browser through the Playwright MCP server (defe
 - `docs/guide/testing.md` and `.pt-br.md`: the new eval (step 8).
 - `docs/architecture.md`: one line in the ADR list.
 - `README.md` and `README.pt-br.md`: if they list the validation kinds, add `e2e`.
-- Set ADR-0022 to `status: accepted` when the PR merges.
+- ADR-0022 set to `status: accepted` after PR #41 merged.
 
 ## 8. Eval
 
