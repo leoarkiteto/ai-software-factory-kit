@@ -122,3 +122,17 @@ test("placeholder procedures are clearly marked as not yet available", () => {
     if (text.includes("not yet available")) assert.match(text, /Do \*\*not\*\* improvise/, f);
   }
 });
+
+test("the verifier agent has only Read/Grep/Glob and named, allowed browser tools", () => {
+  const text = readFileSync(new URL("../plugins/fabwright/agents/verifier.md", import.meta.url), "utf8");
+  const tools = /^tools: (.+)$/m.exec(text)[1].split(",").map((t) => t.trim());
+  assert.deepEqual(tools.slice(0, 3), ["Read", "Grep", "Glob"]);
+  for (const t of tools.slice(3)) assert.match(t, /^mcp__playwright__browser_[a-z_]+$/, `${t} is a named browser tool`);
+  for (const banned of ["Bash", "Write", "Edit", "WebFetch", "WebSearch"]) assert.ok(!tools.includes(banned), banned);
+  for (const banned of ["evaluate", "run_code_unsafe", "file_upload", "tabs"]) {
+    assert.ok(!tools.some((t) => t.endsWith(`__browser_${banned}`)), `browser_${banned} runs code, reads local files or opens unguarded tabs`);
+  }
+  assert.ok(!tools.some((t) => t.includes("*")), "no wildcards: they would let excluded tools in");
+  assert.match(text, /scale: "css"/);
+  assert.match(text, /Open it with `Read`/);
+});

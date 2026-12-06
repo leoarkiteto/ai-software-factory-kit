@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SchemaRegistry } from "./schema.mjs";
 import { matchesAny } from "./glob.mjs";
+import { originAllowed } from "./verification.mjs";
 
 export const PLUGIN_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const SCHEMA_DIR = join(PLUGIN_ROOT, "core", "schemas");
@@ -80,6 +81,10 @@ export function checkConfigSemantics(config) {
   const enabledReviewers = Object.values(config.roles ?? {}).filter((r) => r.enabled !== false && r.kind === "reviewer");
   if (enabledReviewers.length === 0) {
     errors.push({ path: "$.roles", message: "at least one reviewer role must be enabled" });
+  }
+  const verification = config.verification ?? {};
+  if (config.roles?.verifier?.enabled && verification.baseUrl && !originAllowed(verification.baseUrl, verification.allowedOrigins)) {
+    errors.push({ path: "$.verification.baseUrl", message: `${verification.baseUrl} is outside verification.allowedOrigins; the verifier could not open it` });
   }
   for (const kind of [...(config.validation?.preReview ?? []), ...(config.validation?.final ?? [])]) {
     if (!(kind in (config.validation?.commands ?? {}))) {

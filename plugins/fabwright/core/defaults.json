@@ -22,6 +22,8 @@
     "research-worker":       { "agent": "fabwright:research-worker",       "kind": "researcher", "model": "light",   "enabled": true },
     "design-worker":         { "agent": "fabwright:design-worker",         "kind": "researcher", "model": "efficient", "enabled": true,
                                "effort": { "quick": "low", "standard": "medium", "full_spec": "medium" } },
+    "verifier":              { "agent": "fabwright:verifier",              "kind": "researcher", "model": "efficient", "enabled": false,
+                               "effort": { "quick": "medium", "standard": "medium", "full_spec": "medium" } },
     "code-reviewer":         { "agent": "fabwright:code-reviewer",         "kind": "reviewer", "model": "reasoning", "enabled": true },
     "architecture-reviewer": { "agent": "fabwright:architecture-reviewer", "kind": "reviewer", "model": "reasoning", "enabled": true }
   },
@@ -46,6 +48,7 @@
     "final": ["lint", "typecheck", "test", "build", "e2e", "security"],
     "timeoutSeconds": 600
   },
+  "verification": { "baseUrl": null, "allowedOrigins": ["http://localhost:*", "http://127.0.0.1:*"], "callBudget": 30 },
   "hooks": { "sessionResume": true, "commandGuard": true, "manifestValidation": true, "postEditFormat": false, "reportValidation": true, "contractInjection": true },
   "security": {
     "protectedPaths": [".env", ".env.*", "**/*.pem", "**/*.key", "**/secrets/**", "**/credentials*"],

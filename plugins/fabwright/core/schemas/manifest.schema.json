@@ -180,6 +180,13 @@
         "$ref": "fabwright/common.schema.json#/$defs/commandResult"
       }
     },
+    "verification": {
+      "description": "Verifier runs (ADR-0023), oldest first. Optional: older manifests have none.",
+      "type": "array",
+      "items": {
+        "$ref": "fabwright/common.schema.json#/$defs/verificationRun"
+      }
+    },
     "issues": {
       "type": "array",
       "items": {
@@ -242,6 +249,7 @@
           "planReview",
           "research",
           "design",
+          "verification",
           "validationReport",
           "finalReport"
         ]

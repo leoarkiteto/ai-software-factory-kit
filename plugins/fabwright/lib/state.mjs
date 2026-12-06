@@ -5,6 +5,7 @@
 import { schemas, schemaId } from "./contracts.mjs";
 import { globsMayOverlap } from "./glob.mjs";
 import { reviewRequired } from "./classify.mjs";
+import { verifierCriteria, refMatchesCriterion, DESIGN_REF } from "./verification.mjs";
 
 export class StateError extends Error {
   constructor(message, errors = []) {
@@ -241,6 +242,7 @@ function guardFailures(m, to, config, { userApproved = false } = {}) {
   }
   if (to === "completed") {
     if (!m.artifacts.finalReport) failures.push("no final report recorded");
+    failures.push(...verificationFailures(m, config, { userApproved }));
     const failed = latestValidation(m).filter((v) => v.status === "failed");
     // A failure that predates the workflow may be accepted by the user, but
     // only explicitly: with --user-approved and an issue recorded as accepted_risk.
@@ -545,6 +547,108 @@ export function latestValidation(m) {
   return [...latest.values()];
 }
 
+// ------------------------------------------------------------ verification
+
+/** Design notes recorded for the workflow, by id: "D1" -> path. */
+function designNoteIds(m) {
+  const ids = new Set();
+  for (const path of [].concat(m.artifacts.design ?? [])) {
+    const match = /(?:^|\/)(D[1-9][0-9]*)\.md$/.exec(path);
+    if (match) ids.add(match[1]);
+  }
+  return ids;
+}
+
+/**
+ * What the verifier owes this workflow (ADR-0023): a run is required when the
+ * role is enabled and the plan has verifier criteria or design notes, and
+ * also once any run was recorded, so a recorded not_observed is never ignored.
+ * A run counts only if it was recorded after the workflow last entered integrating.
+ */
+export function verificationStatus(m, config) {
+  const enabled = Boolean(config?.roles?.verifier?.enabled);
+  const criteria = verifierCriteria(m);
+  const designs = designNoteIds(m);
+  const runs = m.verification ?? [];
+  const required = (enabled && (criteria.length > 0 || designs.size > 0)) || runs.length > 0;
+  const entered = [...m.history].reverse().find((h) => h.to === "integrating")?.at;
+  const latest = runs.at(-1) ?? null;
+  const current = latest && entered && latest.at >= entered ? latest : null;
+  const notObserved = (current?.outcomes ?? []).filter((o) => o.status === "not_observed");
+  return { enabled, required, criteria, designs, latest, current, notObserved };
+}
+
+function verificationFailures(m, config, { userApproved }) {
+  const v = verificationStatus(m, config);
+  if (!v.required) return [];
+  if (!v.current) return ["the verifier has not run since the workflow entered integrating (fabwright-state guide workflows/verification)"];
+  // Going on without verification is the user's choice, never the orchestrator's.
+  if (v.current.status === "blocked" && !userApproved) {
+    return [`verifier ${v.current.id} was blocked (${v.current.blockedReason}); run it again once the user fixes that, or complete with --user-approved if the user chose to go on without it`];
+  }
+  const issueOf = (o) => m.issues.find((i) => i.id === o.issue);
+  const unaccepted = v.notObserved.filter((o) => issueOf(o)?.status !== "accepted_risk");
+  if (unaccepted.length) {
+    const ids = unaccepted.map((o) => o.issue).join(", ");
+    return [`verifier ${v.current.id} did not observe ${unaccepted.length} criteria (${ids}); fix them and run the verifier again, or record the user's acceptance with issue-status --status accepted_risk`];
+  }
+  if (v.notObserved.length && !userApproved) {
+    return [`verifier ${v.current.id} has accepted not_observed outcomes; complete with --user-approved`];
+  }
+  return [];
+}
+
+/**
+ * Record a verifier run. Checks the id sequence, the note and evidence paths,
+ * and that every outcome names a verifier criterion or a design-note state.
+ * Each not_observed outcome opens an issue (source "verifier V<n>").
+ */
+export function addVerification(m, run, now = nowIso()) {
+  if (m.status !== "integrating") throw new StateError(`verifier runs are recorded while integrating (current: ${m.status})`);
+  const runs = m.verification ?? [];
+  const expectedId = `V${runs.length + 1}`;
+  const errors = [];
+  if (run.id !== expectedId) errors.push({ path: "$.id", message: `expected ${expectedId}, the next verifier run` });
+  const dir = `.fabwright/workflows/${m.id}/evidence/${run.id}/`;
+  if (run.note !== `.fabwright/workflows/${m.id}/evidence/${run.id}.md`) {
+    errors.push({ path: "$.note", message: `the note goes to .fabwright/workflows/${m.id}/evidence/${run.id}.md` });
+  }
+  if (run.status === "blocked" && !run.blockedReason) errors.push({ path: "$.blockedReason", message: "a blocked run needs blockedReason" });
+  if (run.status !== "blocked" && run.outcomes.length === 0) errors.push({ path: "$.outcomes", message: "a run that was not blocked needs at least one outcome" });
+  const criteria = verifierCriteria(m);
+  const designs = designNoteIds(m);
+  const seen = new Set();
+  run.outcomes.forEach((o, i) => {
+    const ref = o.ref.trim();
+    const design = DESIGN_REF.test(ref) ? ref.slice(0, ref.indexOf(":")) : null;
+    if (design ? !designs.has(design) : !refMatchesCriterion(ref, criteria)) {
+      errors.push({ path: `$.outcomes[${i}].ref`, message: design ? `no design note ${design} recorded` : `"${ref}" is not a criterion marked "verified by verifier"` });
+    }
+    if (seen.has(ref)) errors.push({ path: `$.outcomes[${i}].ref`, message: `"${ref}" appears twice` });
+    seen.add(ref);
+    if (o.status !== "not_verifiable" && !(o.evidence ?? []).length) errors.push({ path: `$.outcomes[${i}].evidence`, message: `${o.status} needs evidence files` });
+    for (const path of o.evidence ?? []) {
+      if (!path.startsWith(dir)) errors.push({ path: `$.outcomes[${i}].evidence`, message: `${path} is outside ${dir}` });
+    }
+    if (o.issue) errors.push({ path: `$.outcomes[${i}].issue`, message: "issue is set by fabwright-state, not by the run" });
+  });
+  if (run.at) errors.push({ path: "$.at", message: "at is set by fabwright-state" });
+  if (errors.length) throw new StateError("verifier run rejected", errors);
+
+  let next = clone(m);
+  const recorded = { ...clone(run), at: now };
+  for (const o of recorded.outcomes) {
+    if (o.status !== "not_observed") continue;
+    const id = `I${next.issues.length + 1}`;
+    next.issues.push({ id, severity: "high", status: "open", source: `verifier ${run.id}`, description: `not observed in the running app: ${o.ref}${o.detail ? ` (${o.detail})` : ""}` });
+    o.issue = id;
+  }
+  next.verification = [...runs, recorded];
+  next.artifacts.verification = [...new Set([...(next.artifacts.verification ?? []), run.note])];
+  next.updatedAt = now;
+  return assertValid(next);
+}
+
 // ---------------------------------------------------- misc record keeping
 
 export function setProvider(m, which, value, now = nowIso()) {
@@ -555,7 +659,7 @@ export function setProvider(m, which, value, now = nowIso()) {
 }
 
 // Artifact kinds that accumulate several paths instead of being replaced.
-const LIST_ARTIFACTS = new Set(["adrs", "research", "design"]);
+const LIST_ARTIFACTS = new Set(["adrs", "research", "design", "verification"]);
 
 export function setArtifact(m, kind, path, now = nowIso()) {
   const next = clone(m);
@@ -634,7 +738,14 @@ export function nextAction(m, config) {
       return { action: "await_tasks", detail: "nothing ready" };
     }
     case "reviewing": return { action: "review", ...reviewDecision(m, config) };
-    case "integrating": return { action: "integrate", detail: m.artifacts.finalReport ? "final report written; complete" : "run final validation and write the final report" };
+    case "integrating": {
+      const v = verificationStatus(m, config);
+      if (v.required && !v.current) return { action: "verify", detail: "run final validation, then the verifier (fabwright-state guide workflows/verification), before the final report" };
+      if (v.current?.status === "blocked") return { action: "verify", detail: `verifier ${v.current.id} was blocked (${v.current.blockedReason}): ask the user to fix it (a new run) or to go on without verification (complete with --user-approved)` };
+      const open = v.notObserved.filter((o) => m.issues.find((i) => i.id === o.issue)?.status === "open");
+      if (open.length) return { action: "verify", detail: `verifier ${v.current.id} did not observe ${open.map((o) => o.issue).join(", ")}: ask the user to fix them (rework, then a new run) or accept the risk` };
+      return { action: "integrate", detail: m.artifacts.finalReport ? "final report written; complete" : "run final validation and write the final report" };
+    }
     case "completed": return { action: "none", detail: "workflow completed" };
     case "failed": return { action: "none", detail: "workflow failed; resume only with user approval" };
     case "cancelled": return { action: "none", detail: "workflow cancelled by the user" };

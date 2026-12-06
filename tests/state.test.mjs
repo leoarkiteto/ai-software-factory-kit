@@ -465,3 +465,94 @@ test("researchers cannot take DAG tasks, and research notes accumulate as a list
   m = S.setArtifact(m, "research", ".fabwright/workflows/x/research/R1.md");
   assert.deepEqual(m.artifacts.research, [".fabwright/workflows/x/research/R1.md", ".fabwright/workflows/x/research/R2.md"]);
 });
+
+// ------------------------------------------------------------ verifier
+
+const withVerifier = { ...config, roles: { ...config.roles, verifier: { ...config.roles.verifier, enabled: true } } };
+const verifierTask = () => ({ ...task("T1"), acceptanceCriteria: ["works", "AC-2: the list shows three products, verified by verifier: open /products"] });
+const vrun = (id, outcomes, extra = {}) => ({ id, status: "completed", note: `.fabwright/workflows/WF/evidence/${id}.md`, outcomes, ...extra });
+
+function integratingWithVerifierCriteria() {
+  let m = go(S.setTasks(classified("quick"), [verifierTask()]), "executing", {}, withVerifier);
+  m = go(completeAll(m), "integrating", {}, withVerifier);
+  m = S.setArtifact(m, "finalReport", ".fabwright/workflows/x/final-report.md");
+  const fix = (r) => ({ ...r, note: r.note.replace("WF", m.id), outcomes: r.outcomes.map((o) => (o.evidence ? { ...o, evidence: o.evidence.map((p) => p.replace("WF", m.id)) } : o)) });
+  return { m, fix };
+}
+const ev = (id, name = "ac-2") => [`.fabwright/workflows/WF/evidence/${id}/${name}.md`, `.fabwright/workflows/WF/evidence/${id}/${name}.png`];
+
+test("verifier criteria make next say verify, and completion waits for a run", () => {
+  const { m, fix } = integratingWithVerifierCriteria();
+  assert.equal(S.nextAction(m, withVerifier).action, "verify");
+  assert.throws(() => go(m, "completed", {}, withVerifier), /verifier has not run/);
+  assert.equal(S.nextAction(m, config).action, "integrate", "role disabled: nothing is owed");
+  assert.equal(go(m, "completed").status, "completed");
+  const done = S.addVerification(m, fix(vrun("V1", [{ ref: "AC-2", status: "observed", evidence: ev("V1"), detail: "three items" }])));
+  assert.equal(S.nextAction(done, withVerifier).action, "integrate");
+  assert.deepEqual(done.artifacts.verification, [`.fabwright/workflows/${m.id}/evidence/V1.md`]);
+  assert.equal(go(done, "completed", {}, withVerifier).status, "completed");
+});
+
+test("a not_observed outcome opens an issue and blocks completion until fixed or accepted", () => {
+  const { m, fix } = integratingWithVerifierCriteria();
+  let v = S.addVerification(m, fix(vrun("V1", [{ ref: "AC-2", status: "not_observed", evidence: ev("V1"), detail: "the list is empty" }])));
+  assert.deepEqual([v.issues[0].id, v.issues[0].severity, v.issues[0].source], ["I1", "high", "verifier V1"]);
+  assert.match(v.issues[0].description, /AC-2 \(the list is empty\)/);
+  assert.equal(v.verification[0].outcomes[0].issue, "I1");
+  assert.match(S.nextAction(v, withVerifier).detail, /did not observe I1/);
+  assert.throws(() => go(v, "completed", {}, withVerifier), /did not observe 1 criteria \(I1\)/);
+  // A resolved issue still needs a new run: the fix goes through executing and back.
+  const resolved = S.setIssueStatus(v, "I1", "resolved", "fixed in T1");
+  assert.throws(() => go(resolved, "completed", {}, withVerifier), /did not observe/);
+  v = S.setIssueStatus(v, "I1", "accepted_risk", "user accepted: seed data differs locally");
+  assert.throws(() => go(v, "completed", {}, withVerifier), /--user-approved/);
+  assert.equal(go(v, "completed", { userApproved: true }, withVerifier).status, "completed");
+});
+
+test("a run recorded before the workflow re-entered integrating does not count", () => {
+  const { m, fix } = integratingWithVerifierCriteria();
+  let v = S.addVerification(m, fix(vrun("V1", [{ ref: "AC-2", status: "not_observed", evidence: ev("V1") }])), "2026-01-01T00:00:00.000Z");
+  v = go(go(v, "executing", {}, withVerifier), "integrating", {}, withVerifier);
+  assert.equal(S.nextAction(v, withVerifier).action, "verify");
+  assert.throws(() => go(v, "completed", {}, withVerifier), /has not run since/);
+  v = S.addVerification(v, fix(vrun("V2", [{ ref: "AC-2", status: "observed", evidence: ev("V2") }])));
+  assert.equal(go(v, "completed", {}, withVerifier).status, "completed");
+});
+
+test("a blocked run needs the user's approval to complete", () => {
+  const { m, fix } = integratingWithVerifierCriteria();
+  assert.throws(() => S.addVerification(m, fix(vrun("V1", [], { status: "blocked" }))), (e) => /blockedReason/.test(JSON.stringify(e.errors)));
+  const v = S.addVerification(m, fix(vrun("V1", [], { status: "blocked", blockedReason: "connection refused at http://localhost:3000/" })));
+  assert.match(S.nextAction(v, withVerifier).detail, /blocked \(connection refused/);
+  assert.throws(() => go(v, "completed", {}, withVerifier), /was blocked/);
+  assert.equal(go(v, "completed", { userApproved: true }, withVerifier).status, "completed");
+});
+
+test("verifier runs are checked: sequence, note path, refs, evidence and fields fabwright-state owns", () => {
+  const { m, fix } = integratingWithVerifierCriteria();
+  const rejects = (run, pattern) => assert.throws(() => S.addVerification(m, run), (e) => pattern.test(JSON.stringify(e.errors)), String(pattern));
+  const ok = [{ ref: "AC-2", status: "observed", evidence: ev("V1") }];
+  rejects(fix(vrun("V2", ok)), /expected V1/);
+  rejects({ ...fix(vrun("V1", ok)), note: "notes/V1.md" }, /the note goes to/);
+  rejects(fix(vrun("V1", [{ ref: "works", status: "observed", evidence: ev("V1") }])), /not a criterion marked/);
+  rejects(fix(vrun("V1", [{ ref: "D1: empty state", status: "observed", evidence: ev("V1") }])), /no design note D1/);
+  rejects(fix(vrun("V1", [{ ref: "AC-2", status: "observed" }])), /needs evidence files/);
+  rejects(fix(vrun("V1", [{ ref: "AC-2", status: "observed", evidence: ev("V2") }])), /is outside/);
+  rejects(fix(vrun("V1", [...ok, ...ok])), /appears twice/);
+  rejects(fix(vrun("V1", [{ ...ok[0], issue: "I9" }])), /set by fabwright-state/);
+  rejects(fix(vrun("V1", [])), /at least one outcome/);
+  const full = "AC-2: the list shows three products, verified by verifier: open /products";
+  assert.equal(S.addVerification(m, fix(vrun("V1", [{ ref: full, status: "not_verifiable", detail: "login wall" }]))).verification.length, 1);
+  assert.throws(() => S.addVerification(go(m, "executing", {}, withVerifier), fix(vrun("V1", ok))), /while integrating/);
+});
+
+test("design notes are verifiable states when the role is enabled", () => {
+  let m = go(S.setTasks(classified("quick"), [task("T1")]), "executing", {}, withVerifier);
+  m = S.setArtifact(m, "design", `.fabwright/workflows/${m.id}/design/D1.md`);
+  m = S.setArtifact(m, "design", `.fabwright/workflows/${m.id}/design/D1-3-787.png`);
+  m = go(completeAll(m), "integrating", {}, withVerifier);
+  assert.equal(S.nextAction(m, withVerifier).action, "verify");
+  const run = { id: "V1", status: "completed", note: `.fabwright/workflows/${m.id}/evidence/V1.md`,
+    outcomes: [{ ref: "D1: empty state", status: "observed", evidence: [`.fabwright/workflows/${m.id}/evidence/V1/d1-empty.png`] }] };
+  assert.equal(S.nextAction(S.addVerification(m, run), withVerifier).action, "integrate");
+});
