@@ -19,6 +19,7 @@ Enforcement: schema validation in `lib/schema.mjs`; transition rules in `lib/sta
         ├── plan.md
         ├── reports/T<n>-<attempt>.json        # worker reports
         ├── reviews/<attempt>-<kind>.json      # review reports
+        ├── evidence/V<n>.md                   # verifier notes; V<n>/ holds snapshots and screenshots
         └── final-report.md
 ```
 
@@ -102,6 +103,8 @@ any non-terminal status, or failed → cancelled   (user-approved only; final)
 - **Accepting risk:** `transition integrating --user-approved` waives the review-approval guard, but never the guard on all tasks being completed. The reason must name the accepted findings.
 - **Validation evidence:** a `passed` or `failed` validation result may carry `artifacts`, the repository-relative files or folders the command wrote (an e2e report, traces). `fabwright-state validation --artifact` checks that each exists and is not a protected path; Fabwright records them and never reads, copies or commits them.
 - **Completing with a pre-existing failure:** `transition completed` is refused while the latest result of any validation command is `failed`. It is allowed only with `--user-approved` **and** at least one issue with status `accepted_risk`, which records the failure the user accepted.
+- **Verifier runs (ADR-0023):** `fabwright-state verification <id> --file F` records a run, only in `integrating`, as `manifest.verification[]` and an artifact of kind `verification`. It checks the run id (`V1`, `V2`, … in order), the note path `evidence/V<n>.md`, that each outcome's `ref` names a task criterion marked `verified by verifier` (its text, or its label before the first colon) or a recorded design note's state (`D<n>: …`), and that evidence lies under `evidence/V<n>/` and exists. Each `not_observed` outcome opens a `high` issue with source `verifier V<n>`.
+- **Verification gate:** a run is owed when `roles.verifier` is enabled and the plan has verifier criteria, or once any run was recorded. Only a run recorded after the workflow last entered `integrating` counts. While one is owed and missing, the latest is `blocked`, or a `not_observed` issue is open, `next` says `verify` and `transition completed` is refused. A blocked run, or `not_observed` issues accepted as `accepted_risk`, need `--user-approved`.
 - **Issue status:** issues are created `open` (`fabwright-state issue`). `fabwright-state issue-status <id> <I> --status resolved|accepted_risk|escalated --resolution '…'` changes the status, and every status except `open` needs a resolution: the fixing task or file, or the user's decision.
 
 ## 5. Resumability

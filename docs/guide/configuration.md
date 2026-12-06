@@ -295,6 +295,75 @@ With `e2e` configured, a request that creates or changes a page or a user flow g
 "validation": { "commands": { "e2e": "npm run test:e2e" }, "preReview": ["lint", "typecheck", "test", "e2e"] }
 ```
 
+## Verifier: checking the running app
+
+The `verifier` is a read-only agent that opens your running web app in a headless browser through the Playwright MCP server (ADR-0023). It follows the steps the plan gives it, and saves a snapshot and a screenshot for each criterion. What it returns is a model's observation, not a test result. The final report lists it in its own section, *Observed in the running app (agent check, not a test)*.
+
+### When it helps
+
+- The project has no e2e suite, or the suite does not reach the new page.
+- States that tests rarely cover: an empty list, an error message, long text, a layout.
+- Design notes: the states in `design/D<n>.md`, compared with screenshots of the app.
+
+It does not replace tests. A criterion that a test can check gets a test, and an e2e test when `validation.commands.e2e` is configured ([End-to-end tests](#end-to-end-tests)). It does not work on React Native/Expo apps: the server drives browsers, not simulators.
+
+### Who decides
+
+You do not ask for it. The orchestrator decides while planning, and marks a criterion `verified by verifier: <start path>; <steps>; expect <state>` only when all of these hold:
+
+- the `verifier` role is enabled (it is by default);
+- its session has the Playwright MCP browser tools;
+- the criterion is about what a user sees or does on a web page;
+- no test can check it.
+
+Without the server installed, nothing changes. The plan's *Validation strategy* says which criteria the verifier checks.
+
+### Installing the server
+
+Fabwright does not install it. From the repository root:
+
+```bash
+claude mcp add playwright -- npx @playwright/mcp@latest --headless --isolated --output-dir .fabwright/playwright-mcp
+```
+
+- `--headless`: the browser opens no window on your screen. Without it, a window opens at every check.
+- `--isolated`: the browser profile lives in memory, so no cookies or storage are kept between sessions.
+- `--output-dir`: where the server writes its own files. Without it, each navigation leaves files in `.playwright-mcp/` at the repository root. `init` adds `.fabwright/playwright-mcp/` to `.gitignore`. The path is relative to the folder Claude Code starts the server in. If the files appear somewhere else, give an absolute path.
+- Keep the name `playwright`. The verifier's tool list names `mcp__playwright__…` tools, so under another name it finds no browser and reports `blocked`.
+- `@latest` follows new server versions. Fabwright was tested with `@playwright/mcp@0.0.86`; pin that version if a newer one misbehaves.
+
+**Pages behind a sign-in.** Give the server a test account's session with `--storage-state <file>`, a storage-state file saved by Playwright (for example with `npx playwright codegen --save-storage=<file>`). Keep the file out of git and never use a real user's account. The verifier never types passwords.
+
+The server's own `--allowed-origins` flag is not a security boundary, as its help says. Fabwright limits navigation with its own guard ([Security](security.md#browser-verifier)).
+
+### Configuring
+
+```json
+"verification": {
+  "baseUrl": "http://localhost:3000",
+  "allowedOrigins": ["http://localhost:*", "http://127.0.0.1:*"],
+  "callBudget": 30
+}
+```
+
+- `baseUrl`: where your app runs. If it is not set, the orchestrator asks you when it is about to run the verifier.
+- `allowedOrigins`: the origins the verifier may open, as `scheme://host`, with an optional port or `*` for any port. The default allows loopback only. `baseUrl` must match one of them, or the config is rejected. Add a staging host only if its data is disposable.
+- `callBudget`: about how many browser calls one run may make (5–200). Past it, the remaining criteria are `not_verifiable`.
+- To turn the verifier off: `"roles": { "verifier": { "enabled": false } }`.
+
+### Running the app
+
+Fabwright never starts your app. Start the dev server yourself before the workflow reaches integrating; the plan says when it is needed. If the app is not reachable, the run is `blocked`. The orchestrator then asks you to start the app and run the verifier again, or to go on without verification, which needs your approval.
+
+Use local or disposable data. When a step submits a form or creates an item, the change is real.
+
+### What you get
+
+- The note `.fabwright/workflows/<id>/evidence/V<n>.md` and, for each criterion, `evidence/V<n>/<slug>.md` (the page snapshot) and `<slug>.png` (the screenshot). They stay in `.fabwright/workflows/`, which is not committed by default.
+- An `observed` criterion is reported `met`, with its evidence.
+- A `not_observed` criterion opens an issue and blocks completion. Either it is fixed, and the verifier runs again after the fix, or you accept it as a risk.
+- Console errors and failed requests the verifier saw are listed as leads to look into, not as findings.
+
 ## Merge rules
 
 - Objects merge key by key.

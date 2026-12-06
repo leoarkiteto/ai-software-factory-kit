@@ -295,6 +295,75 @@ O `e2e` está no `final` por padrão: roda uma vez, no fim de cada workflow. Os 
 "validation": { "commands": { "e2e": "npm run test:e2e" }, "preReview": ["lint", "typecheck", "test", "e2e"] }
 ```
 
+## Verifier: conferindo o app rodando
+
+O `verifier` é um agente somente leitura que abre o seu app web rodando num navegador headless, pelo servidor Playwright MCP (ADR-0023). Ele segue os passos que o plano dá e salva um snapshot e um screenshot para cada critério. O que ele devolve é a observação de um modelo, não o resultado de um teste. O relatório final lista isso numa seção própria, *Observed in the running app (agent check, not a test)*.
+
+### Quando ajuda
+
+- O projeto não tem suíte e2e, ou a suíte não chega à página nova.
+- Estados que os testes raramente cobrem: lista vazia, mensagem de erro, texto longo, um layout.
+- Notas de design: os estados de `design/D<n>.md`, comparados com screenshots do app.
+
+Ele não substitui testes. Um critério que um teste consegue verificar ganha um teste, e um teste e2e quando `validation.commands.e2e` está configurado ([Testes end-to-end](#testes-end-to-end)). Ele não funciona em apps React Native/Expo: o servidor controla navegadores, não simuladores.
+
+### Quem decide
+
+Você não pede. O orquestrador decide durante o planejamento e marca um critério `verified by verifier: <caminho inicial>; <passos>; expect <estado>` só quando todas estas condições valem:
+
+- a role `verifier` está ligada (ela vem ligada por padrão);
+- a sessão dele tem as ferramentas de navegador do Playwright MCP;
+- o critério é sobre o que um usuário vê ou faz numa página web;
+- nenhum teste consegue verificá-lo.
+
+Sem o servidor instalado, nada muda. A *Validation strategy* do plano diz quais critérios o verifier confere.
+
+### Instalando o servidor
+
+O Fabwright não o instala. Na raiz do repositório:
+
+```bash
+claude mcp add playwright -- npx @playwright/mcp@latest --headless --isolated --output-dir .fabwright/playwright-mcp
+```
+
+- `--headless`: o navegador não abre janela na sua tela. Sem ela, uma janela abre a cada verificação.
+- `--isolated`: o perfil do navegador fica em memória, então nenhum cookie ou storage é mantido entre sessões.
+- `--output-dir`: onde o servidor grava os próprios arquivos. Sem ela, cada navegação deixa arquivos em `.playwright-mcp/` na raiz do repositório. O `init` acrescenta `.fabwright/playwright-mcp/` ao `.gitignore`. O caminho é relativo à pasta em que o Claude Code inicia o servidor. Se os arquivos aparecerem em outro lugar, use um caminho absoluto.
+- Mantenha o nome `playwright`. A lista de ferramentas do verifier usa ferramentas `mcp__playwright__…`, então com outro nome ele não encontra navegador e reporta `blocked`.
+- `@latest` acompanha as novas versões do servidor. O Fabwright foi testado com `@playwright/mcp@0.0.86`; fixe essa versão se uma mais nova se comportar mal.
+
+**Páginas que exigem login.** Dê ao servidor a sessão de uma conta de teste com `--storage-state <arquivo>`, um arquivo de storage state salvo pelo Playwright (por exemplo com `npx playwright codegen --save-storage=<arquivo>`). Mantenha o arquivo fora do git e nunca use a conta de um usuário real. O verifier nunca digita senhas.
+
+A flag `--allowed-origins` do próprio servidor não é uma barreira de segurança, como diz a ajuda dele. O Fabwright limita a navegação com o próprio guard ([Segurança](security.pt-br.md#navegador-verifier)).
+
+### Configurando
+
+```json
+"verification": {
+  "baseUrl": "http://localhost:3000",
+  "allowedOrigins": ["http://localhost:*", "http://127.0.0.1:*"],
+  "callBudget": 30
+}
+```
+
+- `baseUrl`: onde o seu app roda. Se não estiver definida, o orquestrador pergunta quando estiver para rodar o verifier.
+- `allowedOrigins`: as origens que o verifier pode abrir, no formato `scheme://host`, com porta opcional ou `*` para qualquer porta. O padrão permite só loopback. A `baseUrl` precisa casar com uma delas, senão a config é recusada. Acrescente um host de staging só se os dados dele forem descartáveis.
+- `callBudget`: aproximadamente quantas chamadas ao navegador uma execução pode fazer (5–200). Passado o limite, os critérios restantes ficam `not_verifiable`.
+- Para desligar o verifier: `"roles": { "verifier": { "enabled": false } }`.
+
+### Rodando o app
+
+O Fabwright nunca inicia o seu app. Suba o servidor de desenvolvimento você mesmo antes de o workflow chegar a integrating; o plano diz quando ele é necessário. Se o app não responder, a execução fica `blocked`. O orquestrador então pede que você suba o app e rode o verifier de novo, ou que siga sem verificação, o que exige a sua aprovação.
+
+Use dados locais ou descartáveis. Quando um passo envia um formulário ou cria um item, a alteração é real.
+
+### O que você recebe
+
+- A nota `.fabwright/workflows/<id>/evidence/V<n>.md` e, para cada critério, `evidence/V<n>/<slug>.md` (o snapshot da página) e `<slug>.png` (o screenshot). Eles ficam em `.fabwright/workflows/`, que não é commitado por padrão.
+- Um critério `observed` é reportado como `met`, com a evidência.
+- Um critério `not_observed` abre uma issue e bloqueia a conclusão. Ou ele é corrigido, e o verifier roda de novo depois da correção, ou você o aceita como risco.
+- Erros de console e requisições com falha que o verifier viu são listados como pistas para investigar, não como achados.
+
 ## Regras de mesclagem
 
 - Objetos são mesclados chave a chave.
