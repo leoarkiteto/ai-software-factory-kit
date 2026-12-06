@@ -25,6 +25,8 @@ Write `.fabwright/workflows/<id>/inbox/tasks.json`:
 
 If the classification recorded `securityAreas`, add one criterion `Security (<area>): …` per area (`fabwright-state guide rubric`, "Security areas").
 
+If `validation.commands.e2e` is configured and the change creates or changes a page or a user flow, add a criterion verified by an e2e test written in this task, as `workflows/decomposition` says ("UI changes get an e2e criterion").
+
 Then run each of these as a separate command:
 
 ```bash

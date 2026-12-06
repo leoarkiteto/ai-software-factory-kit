@@ -283,6 +283,10 @@ The final report lists `playwright-report` and `test-results` next to the e2e ro
 - **Cypress:** `"test:e2e": "start-server-and-test dev http://localhost:3000 'cypress run'"`. `cypress run` is headless by default; record `cypress/screenshots` and `cypress/videos`.
 - **React Native / Expo:** Maestro (`maestro test .maestro/`) or Detox, when the machine has a simulator or emulator running. The command still has to exit on its own, and Fabwright never boots the simulator.
 
+### New pages get an e2e test
+
+With `e2e` configured, a request that creates or changes a page or a user flow gets at least one acceptance criterion verified by an e2e test written in the same workflow, usually by the qa-worker, in your suite's folder and style. Otherwise the suite could pass without ever opening the new page. If the suite cannot reach the page without new infrastructure (a backend its `webServer` does not start, a sign-in with no fixture), the plan says so under Risks instead of adding that infrastructure.
+
 ### When to run it
 
 `e2e` is in `final` by default: it runs once, at the end of each workflow. Reviewers never run it, because it starts servers and writes reports. During review, e2e criteria are `not_verifiable`, and the final report marks them `met` when the final run passes. If the suite takes under a minute, add it to `preReview` so the reviewers see the result:
