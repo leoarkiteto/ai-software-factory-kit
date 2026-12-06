@@ -8,6 +8,14 @@ Out of scope: React Native/Expo, starting the app, turning observations into e2e
 
 ## 0. Probe first (one real session, no code)
 
+**Done on 2026-12-06 for the hand-added server.** The results are in `docs/research/verifier-playwright-probe.md`. None contradicts the plan:
+- per-tool filtering works, and an unknown tool name is dropped silently;
+- PreToolUse fires for MCP tools, and a deny holds;
+- subagent calls carry `agent_type`;
+- relative `filename`s resolve against the repository root.
+
+The steps below already include what changed: the server's own output folder, reading saved screenshots with `Read`, `scale: "css"`, and the agent rule in the guard. Checks 1 and 7 below remain partly open: the plugin and connector prefixes, and whether `--isolated` leaves no profile on disk.
+
 Several decisions depend on Claude Code behaviour that the docs do not pin down. Confirm it before writing the guard. Record the results in `docs/research/verifier-playwright-probe.md`, like the Figma probe.
 
 1. **Tool names.** With the server added by hand (`claude mcp add playwright …`), the tools are `mcp__playwright__browser_*`. This was already seen on 2026-12-06. Check the prefix when the server comes from a plugin or a claude.ai connector, if one exists.
@@ -23,13 +31,14 @@ Several decisions depend on Claude Code behaviour that the docs do not pin down.
 6. **Files.** Check where `browser_take_screenshot` and `browser_snapshot` write a relative `filename` (the workspace root, which should be the repository root), and what the tool result says. Also check that the screenshot image reaches the subagent.
 7. **`--headless --isolated`.** Confirm that no window opens and that no profile is left on disk.
 
-If check 4 shows no agent identity, step 5 keeps only the agent-independent rules. The rule "only the verifier uses the browser" then stays a prompt rule, as it is for Figma.
+If check 4 shows no agent identity, step 5 keeps only the agent-independent rules. The rule "only the verifier uses the browser" then stays a prompt rule, as it is for Figma. (Result: the hook input does identify the subagent, so step 5 enforces the rule.)
 
 ## 1. Config and schemas
 
 - `core/defaults.json`:
   - add the role: `"verifier": { "agent": "fabwright:verifier", "kind": "researcher", "model": "efficient", "enabled": false, "effort": { "quick": "medium", "standard": "medium", "full_spec": "medium" } }`;
   - add a section: `"verification": { "baseUrl": null, "allowedOrigins": ["http://localhost:*", "http://127.0.0.1:*"], "callBudget": 30 }`.
+- `lib/installer.mjs`: the `.gitignore` block also covers `.fabwright/playwright-mcp/`, the folder the guide tells users to pass as the server's `--output-dir`. Without it, the server's own output lands in an untracked `.playwright-mcp/` at the repository root (probe result 6). The guard cannot stop those writes, because no tool argument names them. Test in `tests/installer.test.mjs`.
 - `core/schemas/config.schema.json`:
   - the `verification` object: `baseUrl` (`string | null`, `http(s)` URL), `allowedOrigins` (an array of origin patterns, each with a scheme and a host, port optional or `*`), and `callBudget` (an integer from 5 to 200);
   - document that the origins are enforced by the hook, not by the server.
@@ -69,7 +78,7 @@ If check 4 shows no agent identity, step 5 keeps only the agent-independent rule
 - **Procedure:**
   1. Check that the browser tools exist. Without them, reply `blocked`.
   2. Navigate to `baseUrl`. If it is unreachable, reply `blocked` with the error.
-  3. For each criterion, follow the steps, then take a snapshot and a screenshot. If a step cannot be followed, the criterion is `not_verifiable` with the step that failed. The verifier never works around a step.
+  3. For each criterion, follow the steps. Then save a snapshot and a screenshot with explicit `filename`s in the evidence folder, passing `scale: "css"` to `browser_take_screenshot` (required by the server). A screenshot saved to a file comes back as a link only, so open it with `Read` to look at it, and judge from what you see (probe result 7). Snapshots linked from navigation results are read the same way. If a step cannot be followed, the criterion is `not_verifiable` with the step that failed. The verifier never works around a step.
   4. Collect console errors and failed requests.
   5. Stop at the call budget.
 - **Output:** a Markdown note, plus a fenced `json` block at the end with the run status and the outcomes in the shape of step 3. The orchestrator saves the note unchanged and submits the JSON.
@@ -116,12 +125,12 @@ Tests (`tests/plugin.test.mjs`):
 
 ## 5. Guard
 
-`lib/hooks.mjs` gets a new `guardBrowser(toolName, toolInput, config, root, active)`. `hooks/hooks.json` adds `mcp__.*__browser_.*` to the PreToolUse matcher, after the step 0 check. While a workflow is active:
+`lib/hooks.mjs` gets a new `guardBrowser(toolName, toolInput, config, root, active)`. `hooks/hooks.json` adds `mcp__.*__browser_.*` to the PreToolUse matcher (probe result 4). The guard recognises browser tools by the `browser_*` suffix under any server name, because `mcp_server.name` is whatever the user registered the server as. While a workflow is active:
 
 - **Excluded tools:** deny `browser_evaluate`, `browser_run_code_unsafe`, `browser_file_upload` and `browser_tabs`.
 - **Navigation:** deny a `browser_navigate` whose URL does not match `verification.allowedOrigins`, using the same origin-pattern matcher as the config check.
 - **Files:** deny a `filename` (on `browser_take_screenshot`, `browser_snapshot`, `browser_console_messages`, `browser_network_requests`, `browser_evaluate`) that resolves outside `.fabwright/workflows/<active id>/evidence/`, or that matches `security.protectedPaths`.
-- **Who may use the browser:** only if step 0 showed agent identity in the hook input, deny browser tools to anyone but `fabwright:verifier`.
+- **Who may use the browser:** deny browser tools to any caller whose `agent_type` is not `fabwright:verifier`, including the main session, which carries no `agent_type` (probe result 5). This applies only while a workflow is active, so ordinary sessions outside Fabwright keep their browser.
 - **Failure mode:** fail open on internal errors and say so, as the other guards do (ADR-0011). The rules are covered by `hooks.commandGuard`.
 
 Tests (`tests/hooks.test.mjs`):
@@ -164,14 +173,14 @@ Record the outcomes, the evidence quality, the guard denials, the cost and the s
 
 - **New guide section `docs/guide/configuration.md#verifier`, also in pt-br:**
   - when the verifier helps (no e2e, criteria checked by hand, design checks) and when it does not;
-  - installing the server with `claude mcp add playwright -- npx @playwright/mcp@latest --headless --isolated`, explaining each flag, and `--storage-state` for a test account;
+  - installing the server with `claude mcp add playwright -- npx @playwright/mcp@latest --headless --isolated --output-dir .fabwright/playwright-mcp`, explaining each flag (without `--output-dir`, each navigation leaves files in `.playwright-mcp/` at the repository root). Check in step 8 that a relative `--output-dir` resolves against the repository root when Claude Code starts the server; if it does not, the guide gives an absolute path, and `--storage-state` for a test account;
   - enabling the role, `baseUrl` and `allowedOrigins`;
   - running the app yourself, and local or disposable data only.
 - **`docs/guide/security.md` and pt-br:** what the browser guard does and does not do.
 - **Contracts:** `configuration.md`, `workflow-state.md` (the `verification` runs and the gate) and `hooks.md` (the browser guard).
 - **`docs/architecture.md`:** a row for ADR-0023.
 - **`docs/guide/testing.md` and pt-br:** the two evals and the real-session results.
-- **ADR-0023:** name `browser_run_code_unsafe` and `browser_tabs` in the excluded tools, record what step 0 found, and set `status: accepted` when the implementation merges.
+- **ADR-0023:** name `browser_run_code_unsafe` and `browser_tabs` in the excluded tools, add `--output-dir` to the server flags, record what step 0 found (`docs/research/verifier-playwright-probe.md`), and set `status: accepted` when the implementation merges.
 
 ## 10. Order
 
