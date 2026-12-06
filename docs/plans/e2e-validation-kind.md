@@ -70,7 +70,8 @@ Out of scope: an agent driving a browser through the Playwright MCP server (defe
 ## 6. Reviewer
 
 - `core/agents/reviewer-contract.md`, under `requirementsCoverage`: a criterion whose check is an e2e test is `met` only when the test exists in the change and an `e2e` validation result recorded after the last code change passed. Otherwise it is `not_verifiable`, with the reason ("e2e not configured" or "e2e not run since the last change").
-- `core/templates/review-brief.md`: give the reviewer the latest `e2e` result and its artifact paths, as it already gets the other validation results.
+- `core/templates/review-brief.md`: give the reviewer the latest `e2e` result and its artifact paths, as it already gets the other validation results. Leave `e2e` out of "Validation commands you may run".
+- Reviewers never run the e2e suite. It starts servers and writes reports, and the orchestrator discards a review that changed the working tree (reviewer contract, rule 1).
 
 ## 7. Documentation
 
