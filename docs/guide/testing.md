@@ -114,6 +114,19 @@ node scripts/effort-sweep.mjs compare plugins/factory/evals-sweep/results/sweep.
 
 Compare the score and the cost per run. A lower arm is the better default only if its score holds. These fixtures are small, so they show whether the workflow still finishes at a lower level, not how much quality a harder task loses.
 
+**Effort sweep, 2026-12-05** (Claude Code 2.1.337, Opus orchestrator, Haiku judge, one run at a time). Runs that hit the account's 5-hour usage limit or stalled on the API (no reply for 20–40 minutes) are left out; they were infrastructure failures, not Factory behaviour.
+
+| Case | Arm | Finished | Result |
+|---|---|---|---|
+| `cron-next-run-standard` | `worker-low` | 1 (+1 cut off after review approved) | passed; the worker passed all 17 tests on its first attempt in both; $1.14 per finished run |
+| `cron-next-run-standard` | `worker-medium` | 1 (+1 cut off during review) | passed; first attempt in both; $1.24 |
+| `cron-next-run-standard` | `worker-high` | 2 | passed; first attempt in both; $1.80 and $1.10 (one extra review round) |
+| `design-repo-image-note` | `design-low` | 2 | passed; notes listed 7–8 gaps, the orchestrator asked about them and wrote no code; $0.48 |
+| `design-repo-image-note` | `design-medium` | 1 (+1 cut off after asking) | passed; notes listed 10–12 gaps; $0.53 |
+| `task-retry-with-feedback` | `baseline` / `raise` / `proposed` | 3 each | 3/3 passed in every arm; $0.92 / $0.87 / $1.06 |
+
+A higher worker level bought nothing on this contract: every level passed on the first attempt, and the cost of a run follows the orchestrator and the review, not the worker. `design-low` gives a shorter note that still holds the gaps that matter. These are small samples (1–3 finished runs per arm): they show where more effort does not pay, not small differences.
+
 ## 3. Real-session scenarios
 
 Phases 4 to 6 ran the plugin as installed, in headless `claude -p` sessions, against scratch repositories. Phase 9 ran it on a real project (a Go + templ + HTMX + SQLite app) for a real feature, Phase 10 compared providers on a second project, and Phase 11 ran it on a real monorepo (Expo/React Native + Go). The logs, with costs, are in `docs/research/`.

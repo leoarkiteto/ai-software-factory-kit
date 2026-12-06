@@ -114,6 +114,19 @@ node scripts/effort-sweep.mjs compare plugins/factory/evals-sweep/results/sweep.
 
 Compare o score e o custo por execução. Um braço mais baixo só é o melhor padrão se o score se mantiver. Estes fixtures são pequenos: mostram se o workflow ainda termina num nível mais baixo, não quanta qualidade uma tarefa mais difícil perde.
 
+**Varredura de effort, 2026-12-05** (Claude Code 2.1.337, orquestrador Opus, juiz Haiku, uma execução por vez). As execuções que bateram no limite de 5 horas da conta ou travaram na API (sem resposta por 20 a 40 minutos) ficam de fora; foram falhas de infraestrutura, não comportamento da Factory.
+
+| Caso | Braço | Concluídas | Resultado |
+|---|---|---|---|
+| `cron-next-run-standard` | `worker-low` | 1 (+1 cortada depois do review aprovado) | passou; o worker passou nos 17 testes na primeira tentativa nas duas; US$ 1,14 por execução concluída |
+| `cron-next-run-standard` | `worker-medium` | 1 (+1 cortada durante o review) | passou; primeira tentativa nas duas; US$ 1,24 |
+| `cron-next-run-standard` | `worker-high` | 2 | passou; primeira tentativa nas duas; US$ 1,80 e US$ 1,10 (uma rodada extra de review) |
+| `design-repo-image-note` | `design-low` | 2 | passou; as notas listaram 7–8 lacunas, o orquestrador perguntou sobre elas e não escreveu código; US$ 0,48 |
+| `design-repo-image-note` | `design-medium` | 1 (+1 cortada depois de perguntar) | passou; as notas listaram 10–12 lacunas; US$ 0,53 |
+| `task-retry-with-feedback` | `baseline` / `raise` / `proposed` | 3 cada | 3/3 em todos os braços; US$ 0,92 / 0,87 / 1,06 |
+
+Um nível maior de worker não rendeu nada neste contrato: todos os níveis passaram na primeira tentativa, e o custo de uma execução acompanha o orquestrador e o review, não o worker. `design-low` gera uma nota mais curta que ainda contém as lacunas que importam. As amostras são pequenas (1 a 3 execuções concluídas por braço): mostram onde mais effort não compensa, não diferenças pequenas.
+
 ## 3. Cenários em sessões reais
 
 As fases 4 a 6 rodaram o plugin instalado, em sessões headless `claude -p`, contra repositórios descartáveis. A fase 9 o rodou em um projeto real (um app Go + templ + HTMX + SQLite) para uma funcionalidade real, a fase 10 comparou provedores em um segundo projeto, e a fase 11 o rodou em um monorepo real (Expo/React Native + Go). Os logs, com custos, estão em `docs/research/` (em inglês).
