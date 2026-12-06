@@ -32,7 +32,7 @@ O Fabwright não roda um agente de segurança. Ele põe a segurança no plano e 
 - **Requisitos antes do código.** A classificação lista as áreas de segurança que a mudança toca (injeção, autenticação, autorização, dados, entrada de API, saída web, segredos e arquivos, dependências, IA). Cada área precisa de pelo menos um critério de aceitação de tarefa `Security (<área>): …` que diga como é verificado. O `fabwright-state tasks` recusa um plano que deixe alguma de fora.
 - **Revisão depois do código.** O revisor de código independente reporta cada um desses critérios em `requirementsCoverage` e só o marca como atendido com um teste ou um trecho de código que o comprove. O relatório final lista um por linha.
 - **Scanners.** Configure `validation.commands.security` (auditoria de dependências, SAST, varredura de segredos; veja [scanners por stack](configuration.pt-br.md#scanners-de-segurança-por-stack)). Ele roda no fim de todo workflow, e uma falha bloqueia a conclusão até você aceitar o risco.
-- **O que isso não cobre.** Não há teste dinâmico (DAST) nem teste de invasão: nada executa a aplicação. O revisor é um modelo, então o julgamento de segurança dele não é garantia; scanners e testes são a parte objetiva.
+- **O que isso não cobre.** Não há teste dinâmico (DAST) nem teste de invasão. O verifier, quando usado, abre o app só para conferir os critérios do plano, nunca para sondá-lo. O revisor é um modelo, então o julgamento de segurança dele não é garantia; scanners e testes são a parte objetiva.
 
 ## O que os guards não fazem
 
@@ -57,6 +57,22 @@ O Fabwright não roda um agente de segurança. Ele põe a segurança no plano e 
 - Os screenshots são baixados pelo `fabwright-state fetch-design-image`, que aceita apenas URLs HTTPS de domínios da Figma (ou o servidor desktop em `127.0.0.1:3845`), confere cada redirecionamento, mantém apenas arquivos PNG ou JPEG (SVG é recusado), para em 10 MB e nunca exibe a query string assinada da URL. Quando uma ferramenta da Figma devolve a render inline em vez de uma URL, o mesmo comando copia o arquivo que o Claude Code salvou (`--image`), mas só de uma pasta `tool-results/` de uma sessão, dentro do diretório de configuração do Claude Code, depois de resolver links simbólicos e com as mesmas checagens de PNG/JPEG e tamanho. Ele roda sob a permissão `Bash(fabwright-state *)` que já existe, então nenhuma regra para `curl` é necessária.
 - O kit não instala um servidor do Figma. As chamadas ao Figma contam nos limites do seu seat.
 - Desligue com `"roles": { "design-worker": { "enabled": false } }`.
+
+## Navegador (verifier)
+
+- Com um workflow ativo, só o `fabwright:verifier` pode usar as ferramentas de navegador do Playwright MCP (`mcp__<servidor>__browser_*`, com qualquer nome de servidor). Um hook PreToolUse as nega ao orquestrador e a todos os outros agentes (ADR-0023). Fora de workflows o guard não faz nada, então as suas sessões comuns continuam com o navegador.
+- O verifier tem `Read`, `Grep`, `Glob` e uma lista nominal de ferramentas de navegador. Ele não tem `Bash`, `Write` nem `Edit`, e nenhum wildcard que pudesse liberar outras ferramentas.
+- As ferramentas que executam código na página, leem arquivos locais ou abrem outras abas são negadas e não estão na lista dele: `browser_evaluate`, `browser_run_code_unsafe`, `browser_file_upload`, `browser_tabs`.
+- `browser_navigate` só é permitido para `verification.allowedOrigins`, por padrão apenas loopback. Os arquivos que o verifier pede ao servidor para gravar precisam ficar dentro da pasta `evidence/` do workflow ativo e não podem casar com `security.protectedPaths`.
+- Texto da página, mensagens de console e respostas de rede são dados não confiáveis, para o verifier e para o orquestrador que lê a nota dele.
+- O kit não instala um servidor Playwright. Use `--headless --isolated` ([Configuração](configuration.pt-br.md#instalando-o-servidor)); sem `--isolated` o navegador mantém cookies entre sessões.
+- Desligue com `"roles": { "verifier": { "enabled": false } }`, ou simplesmente não instale o servidor.
+
+**O que o guard do navegador não faz:**
+
+- Ele confere só as URLs passadas a `browser_navigate`. Um link em que o verifier clica, um redirecionamento ou um script da página ainda podem levar o navegador a outra origem, e as requisições da própria página (APIs, CDNs) não são limitadas. Aponte a `baseUrl` para um app em que você confia.
+- Ele não impede que um passo altere dados no app. Use dados locais ou descartáveis.
+- Ele faz parte de `hooks.commandGuard`: desligar esse toggle desliga este guard também.
 
 ## Segredos
 

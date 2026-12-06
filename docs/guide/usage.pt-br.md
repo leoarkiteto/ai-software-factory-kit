@@ -46,9 +46,11 @@ Por padrão usam Sonnet. Os **revisores** (`fabwright:code-reviewer`, `fabwright
 - **Cite o design no pedido.** Um link do Figma com `node-id`, ou um caminho como `docs/design/orders-filter.png`. O kit não procura designs que você não citou. Uma imagem colada no chat não basta: o workflow pausa e pede que você a salve no repositório.
 - **As lacunas voltam para você.** Um estado que falta (erro, loading, vazio) ou um asset faz o workflow perguntar; uma cor sem token no tema é mapeada ou ganha uma task, nunca fica fixa no código.
 - **Figma.** Instale o plugin da Figma (`claude plugin install figma@claude-plugins-official`) ou adicione o servidor (`claude mcp add --transport http figma https://mcp.figma.com/mcp`). É preciso um seat Dev ou Full em plano pago; com seat View (20 chamadas por mês), exporte PNGs para o repositório. Sem as ferramentas do Figma, o workflow pede os PNGs exportados.
-- **Sem conferência visual.** Nenhum agente roda o app para compará-lo com o design: o relatório final lista essa conferência para você fazer.
+- **Conferência visual.** Com o servidor Playwright MCP instalado e o app rodando, o verifier compara os estados do design com screenshots do app (abaixo). Caso contrário, o relatório final lista essa conferência para você fazer.
 
 Para desligar, defina `"roles": { "design-worker": { "enabled": false } }`; os designs citados passam a ser lidos de PNGs exportados pelo próprio orquestrador.
+
+**Conferindo o app rodando.** Se você tem o servidor Playwright MCP, o orquestrador pode planejar critérios que o `fabwright:verifier` confere no seu app web rodando: estados que nenhum teste cobre, como uma lista vazia ou uma mensagem de erro, e os estados de um design citado. Você não pede; o plano diz quais critérios ele cobre. No fim, o verifier abre o app num navegador headless, segue os passos do plano e salva um snapshot e um screenshot por critério. É a observação de um modelo, não um teste, e o relatório final diz isso. Um critério que ele não observou bloqueia a conclusão até ser corrigido ou você aceitá-lo. O Fabwright nunca inicia o seu app: suba o servidor de desenvolvimento você mesmo, ou o orquestrador vai pedir. Instalação, flags e limites: [Configuração](configuration.pt-br.md#verifier-conferindo-o-app-rodando).
 
 ## Pausar e retomar
 

@@ -46,9 +46,11 @@ They default to Sonnet. **Reviewers** (`fabwright:code-reviewer`, `fabwright:arc
 - **Cite the design in the request.** A Figma link with `node-id`, or a path such as `docs/design/orders-filter.png`. The kit does not look for designs you did not cite. An image pasted into the chat is not enough: the workflow pauses and asks you to save it in the repository.
 - **Gaps come back to you.** A missing state (error, loading, empty) or asset makes the workflow ask; a colour with no theme token is mapped or gets a task, never hard-coded.
 - **Figma.** Install Figma's plugin (`claude plugin install figma@claude-plugins-official`) or add its server (`claude mcp add --transport http figma https://mcp.figma.com/mcp`). It needs a Dev or Full seat on a paid plan; with a View seat (20 calls a month), export PNGs into the repository instead. Without Figma tools, the workflow asks you for PNG exports.
-- **No visual check.** No agent runs the app to compare it with the design: the final report lists that check for you to do.
+- **Visual check.** With the Playwright MCP server installed and the app running, the verifier compares the design's states with screenshots of the app (below). Otherwise the final report lists that check for you to do.
 
 To turn it off, set `"roles": { "design-worker": { "enabled": false } }`; cited designs are then read from PNG exports by the orchestrator itself.
+
+**Checking the running app.** If you have the Playwright MCP server, the orchestrator may plan criteria that `fabwright:verifier` checks in your running web app: states no test covers, such as an empty list or an error message, and the states of a cited design. You do not ask for it; the plan says which criteria it covers. At the end, the verifier opens the app in a headless browser, follows the plan's steps and saves a snapshot and a screenshot per criterion. It is a model's observation, not a test, and the final report says so. A criterion it did not observe blocks completion until it is fixed or you accept it. Fabwright never starts your app: run the dev server yourself, or the orchestrator asks for it. Setup, flags and limits: [Configuration](configuration.md#verifier-checking-the-running-app).
 
 ## Pausing and resuming
 
