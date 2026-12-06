@@ -43,7 +43,7 @@ Follow `fabwright-state guide workflows/review`. Code review and architecture re
 
 ## 7. Integrate and validate against the spec
 
-- `transition integrating`. Run `validation.final` and record the results, with `--artifact` for evidence files (QUICK step 6).
+- `transition integrating`. Run `validation.final` and record the results, with `--artifact` for evidence files (QUICK step 6). When `next` says `verify`, follow `fabwright-state guide workflows/verification`.
 - Walk every `FR`, `NFR`, `AC` and `SC` in the spec and mark it met, partial or not_met, with evidence, in the final report. Unmet items become issues and need the user's decision.
 - Failures that predate the workflow, and issues fixed during it, are handled as in QUICK step 6 (`fabwright-state guide workflows/quick`).
 - Write the final report and `transition completed`.

@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { guardCommand, guardFile, segments, isProtected, findFabwrightRoot, formatCommandFor, extractReport, CONTEXT_LIMIT } from "../plugins/fabwright/lib/hooks.mjs";
+import { guardCommand, guardFile, guardBrowser, browserTool, segments, isProtected, findFabwrightRoot, formatCommandFor, extractReport, CONTEXT_LIMIT } from "../plugins/fabwright/lib/hooks.mjs";
 import { handle } from "../plugins/fabwright/lib/hook-main.mjs";
 import { loadDefaults } from "../plugins/fabwright/lib/contracts.mjs";
 import { createWorkflow, setClassification, setTasks, transition, updateTask } from "../plugins/fabwright/lib/state.mjs";
@@ -467,5 +467,52 @@ test("a submodule whose path contains worktrees/ is not taken for a linked workt
     assert.equal(mayFallBackTo(sub, join(sub, "src")), true);
   } finally {
     rmSync(top, { recursive: true, force: true });
+  }
+});
+
+test("browser guard: only the verifier, allowed origins, evidence files, no excluded tools", async () => {
+  const { originAllowed } = await import("../plugins/fabwright/lib/verification.mjs");
+  const r = "/repo";
+  const g = (tool, input, agentType = "fabwright:verifier") =>
+    guardBrowser(`mcp__playwright__${tool}`, input, config, r, { agentType, workflowId: "wf-1", originAllowed })?.rule ?? null;
+  assert.equal(browserTool("mcp__playwright__browser_click"), "browser_click");
+  assert.equal(browserTool("mcp__plugin_playwright_playwright__browser_snapshot"), "browser_snapshot", "any server name");
+  assert.equal(browserTool("Read"), null);
+  assert.equal(browserTool("mcp__figma__get_screenshot"), null);
+
+  assert.equal(g("browser_navigate", { url: "http://localhost:3000/products" }), null);
+  assert.equal(g("browser_navigate", { url: "http://localhost:3000/" }, null), "browser-agent", "the main session has no agent_type");
+  assert.equal(g("browser_snapshot", {}, "fabwright:frontend-worker"), "browser-agent");
+  assert.equal(g("browser_navigate", { url: "https://example.com/" }), "browser-origin");
+  assert.equal(g("browser_navigate", { url: "http://localhost.evil.com/" }), "browser-origin");
+  assert.equal(g("browser_navigate", {}), "browser-origin", "no URL is not an allowed URL");
+  for (const t of ["browser_evaluate", "browser_run_code_unsafe", "browser_file_upload", "browser_tabs"]) assert.equal(g(t, {}), "browser-tool", t);
+  assert.equal(g("browser_take_screenshot", { filename: ".fabwright/workflows/wf-1/evidence/V1/ac-1.png", scale: "css" }), null);
+  assert.equal(g("browser_snapshot", { filename: "/repo/.fabwright/workflows/wf-1/evidence/V1/ac-1.md" }), null, "absolute inside the repo");
+  assert.equal(g("browser_take_screenshot", { filename: "ac-1.png" }), "browser-file");
+  assert.equal(g("browser_take_screenshot", { filename: ".fabwright/workflows/wf-2/evidence/V1/x.png" }), "browser-file", "another workflow");
+  assert.equal(g("browser_snapshot", { filename: ".fabwright/workflows/wf-1/evidence/../../wf-1/manifest.json" }), "browser-file");
+  assert.equal(g("browser_console_messages", { filename: "../outside.log" }), "browser-file");
+  assert.equal(g("browser_click", { element: "Save", target: "e12" }), null);
+});
+
+test("browser guard runs through the PreToolUse hook only while a workflow is active", async () => {
+  const root = mkdtempSync(join(tmpdir(), "fabwright-hooks-browser-"));
+  try {
+    execFileSync("git", ["init", "-q"], { cwd: root });
+    mkdirSync(join(root, ".fabwright"), { recursive: true });
+    const call = (input) => handle("pre-tool-use", { cwd: root, tool_name: "mcp__playwright__browser_navigate", tool_input: { url: "https://example.com/" }, ...input }, env);
+    assert.equal((await call({})).stdout, "", "no active workflow: ordinary sessions keep their browser");
+    newWorkflow(root);
+    const main = JSON.parse((await call({})).stdout).hookSpecificOutput;
+    assert.equal(main.permissionDecision, "deny");
+    assert.match(main.permissionDecisionReason, /only the fabwright:verifier agent uses the browser/);
+    const off = JSON.parse((await call({ agent_id: "a1", agent_type: "fabwright:verifier" })).stdout).hookSpecificOutput;
+    assert.match(off.permissionDecisionReason, /outside verification.allowedOrigins/);
+    assert.equal((await call({ agent_id: "a1", agent_type: "fabwright:verifier", tool_input: { url: "http://127.0.0.1:5173/" } })).stdout, "");
+    writeFileSync(join(root, ".fabwright/config.json"), JSON.stringify({ schemaVersion: 1, hooks: { commandGuard: false } }));
+    assert.equal((await call({})).stdout, "", "commandGuard off turns the browser guard off too");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });

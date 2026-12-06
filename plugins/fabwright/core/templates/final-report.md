@@ -15,12 +15,20 @@ Workflow: `<id>` · Mode: <QUICK|STANDARD|FULL-SPEC> · Status: <COMPLETED|FAILE
 ## Requirements and acceptance
 | Ref | Status (met / partial / not_met / not_verifiable) | Evidence |
 |---|---|---|
-<QUICK: list the task's acceptance criteria instead. List every `Security (<area>)` criterion as its own row, with the reviewer's status and evidence. A criterion checked by an e2e test is `met` only if the final `e2e` result passed; cite the test and the e2e row below.>
+<QUICK: list the task's acceptance criteria instead. List every `Security (<area>)` criterion as its own row, with the reviewer's status and evidence. A criterion checked by an e2e test is `met` only if the final `e2e` result passed; cite the test and the e2e row below. A criterion checked by the verifier is `met` when the run observed it; cite its evidence and the section below. A criterion checked by a test never takes its status from the verifier.>
 
 ## Validation (actually executed)
 | Kind | Command | Result | Evidence |
 |---|---|---|---|
 <Unconfigured or skipped checks are listed as "skipped: not configured", never as passed. This includes `e2e` and `security` (scanners). Evidence: the paths recorded with `--artifact` (e2e reports, traces), or `—`.>
+
+## Observed in the running app (agent check, not a test)
+<Only when a verifier run was recorded. Otherwise omit the section.>
+Run `V<n>` · Status: <completed | partial | blocked> · Note: `evidence/V<n>.md`
+| Ref | Outcome (observed / not_observed / not_verifiable) | What the verifier saw | Evidence |
+|---|---|---|---|
+- Console errors and failed requests the verifier saw: <list, or "none">. These are leads, not checked findings.
+- <blocked: the reason, and the user's decision to go on without verification>
 
 ## Review
 <Rounds, reviewers, outcomes. State explicitly whether the review was independent. If no review ran, say so and why.>
@@ -30,7 +38,8 @@ Workflow: `<id>` · Mode: <QUICK|STANDARD|FULL-SPEC> · Status: <COMPLETED|FAILE
 - Specification: <provider used / not applicable>
 
 ## Not verified / assumptions
-- <when design notes exist> Visual check pending: compare the running app with `design/D<n>.md` (states: …). No agent ran the app.
+- <when design notes exist and no verifier run observed them> Visual check pending: compare the running app with `design/D<n>.md` (states: …). No agent ran the app.
+- <when a verifier run observed the design states> Visual check by verifier (model judgment): `evidence/V<n>/…`. A human glance is still recommended for pixel-level fidelity.
 - …
 
 ## Open issues and follow-ups

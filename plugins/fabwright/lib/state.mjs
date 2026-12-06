@@ -561,7 +561,8 @@ function designNoteIds(m) {
 
 /**
  * What the verifier owes this workflow (ADR-0023): a run is required when the
- * role is enabled and the plan has verifier criteria or design notes, and
+ * role is enabled and the plan marked criteria "verified by verifier" (the
+ * orchestrator's decision; design states are planned as such criteria), and
  * also once any run was recorded, so a recorded not_observed is never ignored.
  * A run counts only if it was recorded after the workflow last entered integrating.
  */
@@ -570,7 +571,7 @@ export function verificationStatus(m, config) {
   const criteria = verifierCriteria(m);
   const designs = designNoteIds(m);
   const runs = m.verification ?? [];
-  const required = (enabled && (criteria.length > 0 || designs.size > 0)) || runs.length > 0;
+  const required = (enabled && criteria.length > 0) || runs.length > 0;
   const entered = [...m.history].reverse().find((h) => h.to === "integrating")?.at;
   const latest = runs.at(-1) ?? null;
   const current = latest && entered && latest.at >= entered ? latest : null;

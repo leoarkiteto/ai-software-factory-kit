@@ -256,15 +256,16 @@ test("e2e is a validation kind: in final by default, allowed in preReview, recor
   assert.notDeepEqual(reg.validate("test/command-result", { ...result, artifacts: [""] }), []);
 });
 
-test("verification config: the verifier is off by default, and baseUrl must be an allowed origin", () => {
+test("verification config: the verifier is on by default, and baseUrl must be an allowed origin", () => {
   const defaults = loadDefaults();
-  assert.equal(defaults.roles.verifier.enabled, false);
+  assert.equal(defaults.roles.verifier.enabled, true, "the orchestrator decides when to use it");
   assert.equal(defaults.roles.verifier.kind, "researcher");
   assert.deepEqual(defaults.verification.allowedOrigins, ["http://localhost:*", "http://127.0.0.1:*"]);
   const on = (verification) => resolveConfig({ schemaVersion: 1, roles: { verifier: { enabled: true } }, verification });
   assert.deepEqual(on({ baseUrl: "http://localhost:3000/" }).errors, []);
   assert.match(JSON.stringify(on({ baseUrl: "https://staging.example.com/" }).errors), /outside verification.allowedOrigins/);
-  assert.deepEqual(resolveConfig({ schemaVersion: 1, verification: { baseUrl: "https://staging.example.com/" } }).errors, [], "role off: not checked");
+  assert.deepEqual(resolveConfig({ schemaVersion: 1, roles: { verifier: { enabled: false } }, verification: { baseUrl: "https://staging.example.com/" } }).errors, [], "role off: not checked");
+  assert.match(JSON.stringify(resolveConfig({ schemaVersion: 1, verification: { baseUrl: "https://staging.example.com/" } }).errors), /outside/, "on by default: checked");
   assert.deepEqual(on({ baseUrl: "https://staging.example.com/", allowedOrigins: ["https://staging.example.com"] }).errors, []);
   assert.notDeepEqual(resolveConfig({ schemaVersion: 1, verification: { allowedOrigins: ["staging.example.com"] } }).errors, []);
   assert.notDeepEqual(resolveConfig({ schemaVersion: 1, verification: { allowedOrigins: [] } }).errors, []);

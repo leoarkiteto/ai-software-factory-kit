@@ -469,6 +469,7 @@ test("researchers cannot take DAG tasks, and research notes accumulate as a list
 // ------------------------------------------------------------ verifier
 
 const withVerifier = { ...config, roles: { ...config.roles, verifier: { ...config.roles.verifier, enabled: true } } };
+const withoutVerifier = { ...config, roles: { ...config.roles, verifier: { ...config.roles.verifier, enabled: false } } };
 const verifierTask = () => ({ ...task("T1"), acceptanceCriteria: ["works", "AC-2: the list shows three products, verified by verifier: open /products"] });
 const vrun = (id, outcomes, extra = {}) => ({ id, status: "completed", note: `.fabwright/workflows/WF/evidence/${id}.md`, outcomes, ...extra });
 
@@ -485,8 +486,8 @@ test("verifier criteria make next say verify, and completion waits for a run", (
   const { m, fix } = integratingWithVerifierCriteria();
   assert.equal(S.nextAction(m, withVerifier).action, "verify");
   assert.throws(() => go(m, "completed", {}, withVerifier), /verifier has not run/);
-  assert.equal(S.nextAction(m, config).action, "integrate", "role disabled: nothing is owed");
-  assert.equal(go(m, "completed").status, "completed");
+  assert.equal(S.nextAction(m, withoutVerifier).action, "integrate", "role disabled: nothing is owed");
+  assert.equal(go(m, "completed", {}, withoutVerifier).status, "completed");
   const done = S.addVerification(m, fix(vrun("V1", [{ ref: "AC-2", status: "observed", evidence: ev("V1"), detail: "three items" }])));
   assert.equal(S.nextAction(done, withVerifier).action, "integrate");
   assert.deepEqual(done.artifacts.verification, [`.fabwright/workflows/${m.id}/evidence/V1.md`]);
@@ -546,12 +547,12 @@ test("verifier runs are checked: sequence, note path, refs, evidence and fields 
   assert.throws(() => S.addVerification(go(m, "executing", {}, withVerifier), fix(vrun("V1", ok))), /while integrating/);
 });
 
-test("design notes are verifiable states when the role is enabled", () => {
+test("design notes alone do not require a run, but their states are valid refs", () => {
   let m = go(S.setTasks(classified("quick"), [task("T1")]), "executing", {}, withVerifier);
   m = S.setArtifact(m, "design", `.fabwright/workflows/${m.id}/design/D1.md`);
   m = S.setArtifact(m, "design", `.fabwright/workflows/${m.id}/design/D1-3-787.png`);
   m = go(completeAll(m), "integrating", {}, withVerifier);
-  assert.equal(S.nextAction(m, withVerifier).action, "verify");
+  assert.equal(S.nextAction(m, withVerifier).action, "integrate", "only criteria the plan marked are owed");
   const run = { id: "V1", status: "completed", note: `.fabwright/workflows/${m.id}/evidence/V1.md`,
     outcomes: [{ ref: "D1: empty state", status: "observed", evidence: [`.fabwright/workflows/${m.id}/evidence/V1/d1-empty.png`] }] };
   assert.equal(S.nextAction(S.addVerification(m, run), withVerifier).action, "integrate");

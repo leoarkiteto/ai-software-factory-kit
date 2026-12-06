@@ -351,6 +351,56 @@ export function guardFile(toolName, toolInput, config, root, { manifestGuard = t
 }
 
 // ---------------------------------------------------------------------------
+// Browser guard (ADR-0023): Playwright MCP tools during a workflow
+// ---------------------------------------------------------------------------
+
+const BROWSER_TOOL = /^mcp__.+__(browser_[a-z_]+)$/;
+// Tools that run code in the page, read local files, or open tabs the
+// navigation rule cannot see. The verifier's own tool list leaves them out too.
+const BROWSER_EXCLUDED = new Set(["browser_evaluate", "browser_run_code_unsafe", "browser_file_upload", "browser_tabs", "browser_install"]);
+
+/** The browser tool's short name ("browser_navigate"), or null for any other tool. */
+export function browserTool(toolName) {
+  return BROWSER_TOOL.exec(String(toolName ?? ""))?.[1] ?? null;
+}
+
+/**
+ * Decide whether a Playwright MCP call may run while a workflow is active.
+ * Only the verifier may use the browser; it stays on allowed origins, and the
+ * files it names stay in the active workflow's evidence/ folder.
+ * `originAllowed` is injected so this module keeps no import of verification.mjs.
+ */
+export function guardBrowser(toolName, toolInput, config, root, { agentType, workflowId, originAllowed }) {
+  const tool = browserTool(toolName);
+  if (!tool) return null;
+  const verifier = config.roles?.verifier?.agent ?? "fabwright:verifier";
+  if (agentType !== verifier) {
+    return { decision: "deny", rule: "browser-agent", reason: `only the ${verifier} agent uses the browser during a Fabwright workflow; plan a criterion "verified by verifier" instead (fabwright-state guide workflows/decomposition)` };
+  }
+  if (BROWSER_EXCLUDED.has(tool)) {
+    return { decision: "deny", rule: "browser-tool", reason: `${tool} is not available to the verifier: it runs code, reads local files or opens unguarded tabs` };
+  }
+  if (tool === "browser_navigate") {
+    const url = toolInput?.url;
+    if (!originAllowed(url, config.verification?.allowedOrigins ?? [])) {
+      return { decision: "deny", rule: "browser-origin", reason: `${url} is outside verification.allowedOrigins` };
+    }
+  }
+  const filename = toolInput?.filename;
+  if (filename !== undefined) {
+    const rel = relPath(root, filename);
+    const evidence = `.fabwright/workflows/${workflowId}/evidence/`;
+    if (!rel || !rel.startsWith(evidence)) {
+      return { decision: "deny", rule: "browser-file", reason: `${filename} is outside ${evidence}; save evidence there` };
+    }
+    if (isProtected(rel, config)) {
+      return { decision: "deny", rule: "protected-path", reason: `${rel} matches security.protectedPaths` };
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
 // Output builders (Claude Code hook JSON)
 // ---------------------------------------------------------------------------
 

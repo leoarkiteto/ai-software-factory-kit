@@ -58,3 +58,4 @@ Arguments: $ARGUMENTS
    | `discover` | `workflows/discovery` |
    | `specify` | `workflows/specification` |
    | `plan` | `workflows/decomposition` |
+   | `verify` | `workflows/verification` |
