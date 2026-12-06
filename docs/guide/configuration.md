@@ -25,7 +25,7 @@ Check it with `fabwright-state config`. **An invalid config is never partially a
 "validation": {
   "commands": { "format": "npx prettier --write {file}", "lint": "npm run lint", "test": "npm test", "build": null },
   "preReview": ["lint", "typecheck", "test"],
-  "final": ["lint", "typecheck", "test", "build", "security"],
+  "final": ["lint", "typecheck", "test", "build", "e2e", "security"],
   "timeoutSeconds": 600
 }
 ```
@@ -38,6 +38,8 @@ Check it with `fabwright-state config`. **An invalid config is never partially a
   "preReview": ["lint", "test", "security"]
 }
 ```
+
+**End-to-end tests.** `e2e` runs your end-to-end suite, such as Playwright, and records the report it wrote as evidence. It is in `final` by default. The command must start and stop the app itself and run headless. See [End-to-end tests](#end-to-end-tests).
 
 **Models.** A role's `model` can be a tier (`reasoning`, `efficient`, `light`), an alias (`opus`, `sonnet`, `haiku`, `fable`) or `null` (the agent's own default).
 
@@ -222,6 +224,72 @@ Scanners cover what can be checked objectively; criteria and the reviewer cover 
 3. **Keep `.env` out of the secret scan.** Your local `.env` holds real secrets and would fail every workflow. Exclude it, `node_modules/` and build output with a path allowlist in `.gitleaks.toml`.
 4. **Clear the backlog first.** Run `make -k security` once, and fix or baseline what it finds (`gitleaks --baseline-path`, a justified `#nosec`, a higher `--audit-level`). Otherwise an old finding blocks every workflow until you accept the risk again.
 5. **Network and time.** `govulncheck` and `npm audit` query online databases. The command has `validation.timeoutSeconds` (600 by default).
+
+## End-to-end tests
+
+`validation.commands.e2e` runs your end-to-end suite (Playwright, Cypress, Maestro, Detox…) and checks what a user sees and does, not just the code (ADR-0022). Fabwright runs it as one command, records the exit code, and records the evidence files it wrote. An acceptance criterion checked by an e2e test is reported `met` only when that run passed. Without it, the criterion is `not_verifiable`.
+
+### What the command must do
+
+- **Start and stop everything it needs.** Fabwright never starts a dev server, database or simulator, and never leaves one running. Use your tool's own lifecycle: Playwright's `webServer`, Cypress with `start-server-and-test`.
+- **Run headless and never wait for input.** A command that opens a browser window or a report server never returns, and the workflow hangs until the timeout.
+- **Exit non-zero on any failure**, including a server that did not start.
+- **Finish within 10 minutes.** The Bash tool stops a foreground call at 10 minutes, so `validation.timeoutSeconds` above 600 does not help. Scope a longer suite for workflows, for example with `--grep @smoke` or a single project, and run the full suite in CI.
+
+### Playwright
+
+`package.json`:
+
+```json
+"scripts": { "test:e2e": "playwright test" }
+```
+
+`playwright.config.ts`:
+
+```ts
+import { defineConfig } from '@playwright/test';
+
+export default defineConfig({
+  testDir: './tests/e2e',
+  // 'never' matters: the default opens a report server on failure and the command never returns.
+  reporter: [['list'], ['html', { open: 'never' }]],
+  use: { baseURL: 'http://localhost:3000', trace: 'retain-on-failure', screenshot: 'only-on-failure' },
+  webServer: {
+    command: 'npm run dev',
+    url: 'http://localhost:3000',
+    reuseExistingServer: !process.env.CI,
+  },
+});
+```
+
+`.fabwright/config.json`:
+
+```json
+{ "schemaVersion": 1, "validation": { "commands": { "e2e": "npm run test:e2e" } } }
+```
+
+`init` proposes it by itself from a `test:e2e`, `e2e` or `e2e:test` script, or an `e2e` or `test-e2e` Makefile target. It never proposes a script named after the tool (`playwright`, `cypress`).
+
+The orchestrator then records the run with its evidence:
+
+```bash
+fabwright-state validation <id> --kind e2e --command 'npm run test:e2e' --status failed --exit 1 --artifact playwright-report --artifact test-results
+```
+
+The final report lists `playwright-report` and `test-results` next to the e2e row. Open them with `npx playwright show-report` and `npx playwright show-trace`. Keep both folders in `.gitignore`: they are local evidence, and Fabwright does not commit them.
+
+### Other tools
+
+- **Cypress:** `"test:e2e": "start-server-and-test dev http://localhost:3000 'cypress run'"`. `cypress run` is headless by default; record `cypress/screenshots` and `cypress/videos`.
+- **React Native / Expo:** Maestro (`maestro test .maestro/`) or Detox, when the machine has a simulator or emulator running. The command still has to exit on its own, and Fabwright never boots the simulator.
+
+### When to run it
+
+`e2e` is in `final` by default: it runs once, at the end of each workflow. Reviewers never run it, because it starts servers and writes reports. During review, e2e criteria are `not_verifiable`, and the final report marks them `met` when the final run passes. If the suite takes under a minute, add it to `preReview` so the reviewers see the result:
+
+```json
+"validation": { "commands": { "e2e": "npm run test:e2e" }, "preReview": ["lint", "typecheck", "test", "e2e"] }
+```
 
 ## Merge rules
 

@@ -25,7 +25,7 @@ Confira com `fabwright-state config`. **Uma config inválida nunca é aplicada p
 "validation": {
   "commands": { "format": "npx prettier --write {file}", "lint": "npm run lint", "test": "npm test", "build": null },
   "preReview": ["lint", "typecheck", "test"],
-  "final": ["lint", "typecheck", "test", "build", "security"],
+  "final": ["lint", "typecheck", "test", "build", "e2e", "security"],
   "timeoutSeconds": 600
 }
 ```
@@ -38,6 +38,8 @@ Confira com `fabwright-state config`. **Uma config inválida nunca é aplicada p
   "preReview": ["lint", "test", "security"]
 }
 ```
+
+**Testes end-to-end.** `e2e` roda a sua suíte end-to-end, como o Playwright, e registra como evidência o relatório que ela gerou. Ele está no `final` por padrão. O comando precisa subir e derrubar a aplicação sozinho e rodar headless. Veja [Testes end-to-end](#testes-end-to-end).
 
 **Modelos.** O `model` de um papel pode ser um tier (`reasoning`, `efficient`, `light`), um alias (`opus`, `sonnet`, `haiku`, `fable`) ou `null` (o padrão do próprio agente).
 
@@ -222,6 +224,72 @@ Os scanners cobrem o que dá para verificar de forma objetiva; os critérios e o
 3. **Deixe o `.env` fora da varredura de segredos.** O seu `.env` local tem segredos de verdade e faria todo workflow falhar. Exclua-o, junto com `node_modules/` e a saída de build, com uma allowlist de paths no `.gitleaks.toml`.
 4. **Limpe o backlog antes.** Rode `make -k security` uma vez e corrija, ou coloque numa baseline, o que ele encontrar (`gitleaks --baseline-path`, um `#nosec` justificado, um `--audit-level` mais alto). Senão um achado antigo bloqueia todo workflow até você aceitar o risco de novo.
 5. **Rede e tempo.** O `govulncheck` e o `npm audit` consultam bases online. O comando tem `validation.timeoutSeconds` (600 por padrão).
+
+## Testes end-to-end
+
+`validation.commands.e2e` roda a sua suíte end-to-end (Playwright, Cypress, Maestro, Detox…) e verifica o que o usuário vê e faz, não só o código (ADR-0022). O Fabwright a roda como um único comando, registra o código de saída e os arquivos de evidência que ela gerou. Um critério de aceite verificado por um teste e2e só é reportado como `met` quando essa execução passou. Sem ela, o critério fica `not_verifiable`.
+
+### O que o comando precisa fazer
+
+- **Subir e derrubar tudo de que precisa.** O Fabwright nunca sobe servidor de desenvolvimento, banco de dados ou simulador, e nunca deixa um rodando. Use o ciclo de vida da própria ferramenta: o `webServer` do Playwright, o Cypress com `start-server-and-test`.
+- **Rodar headless e nunca esperar entrada.** Um comando que abre uma janela de navegador ou um servidor de relatório nunca retorna, e o workflow fica parado até o timeout.
+- **Sair com código diferente de zero em qualquer falha**, inclusive quando o servidor não sobe.
+- **Terminar em até 10 minutos.** A ferramenta Bash interrompe uma chamada em primeiro plano aos 10 minutos, então `validation.timeoutSeconds` acima de 600 não ajuda. Para uma suíte maior, rode no workflow só uma parte dela, por exemplo com `--grep @smoke` ou um único projeto, e rode a suíte completa no CI.
+
+### Playwright
+
+`package.json`:
+
+```json
+"scripts": { "test:e2e": "playwright test" }
+```
+
+`playwright.config.ts`:
+
+```ts
+import { defineConfig } from '@playwright/test';
+
+export default defineConfig({
+  testDir: './tests/e2e',
+  // 'never' é importante: o padrão abre um servidor de relatório quando algo falha, e o comando nunca retorna.
+  reporter: [['list'], ['html', { open: 'never' }]],
+  use: { baseURL: 'http://localhost:3000', trace: 'retain-on-failure', screenshot: 'only-on-failure' },
+  webServer: {
+    command: 'npm run dev',
+    url: 'http://localhost:3000',
+    reuseExistingServer: !process.env.CI,
+  },
+});
+```
+
+`.fabwright/config.json`:
+
+```json
+{ "schemaVersion": 1, "validation": { "commands": { "e2e": "npm run test:e2e" } } }
+```
+
+O `init` o propõe sozinho a partir de um script `test:e2e`, `e2e` ou `e2e:test`, ou de um alvo `e2e` ou `test-e2e` do Makefile. Ele nunca propõe um script com o nome da ferramenta (`playwright`, `cypress`).
+
+O orquestrador então registra a execução com a evidência:
+
+```bash
+fabwright-state validation <id> --kind e2e --command 'npm run test:e2e' --status failed --exit 1 --artifact playwright-report --artifact test-results
+```
+
+O relatório final lista `playwright-report` e `test-results` ao lado da linha do e2e. Abra-os com `npx playwright show-report` e `npx playwright show-trace`. Mantenha as duas pastas no `.gitignore`: são evidência local, e o Fabwright não as commita.
+
+### Outras ferramentas
+
+- **Cypress:** `"test:e2e": "start-server-and-test dev http://localhost:3000 'cypress run'"`. O `cypress run` é headless por padrão; registre `cypress/screenshots` e `cypress/videos`.
+- **React Native / Expo:** Maestro (`maestro test .maestro/`) ou Detox, quando a máquina tem um simulador ou emulador rodando. O comando continua tendo que terminar sozinho, e o Fabwright nunca inicia o simulador.
+
+### Quando ele roda
+
+O `e2e` está no `final` por padrão: roda uma vez, no fim de cada workflow. Os revisores nunca o rodam, porque ele sobe servidores e grava relatórios. Durante a revisão, os critérios e2e ficam `not_verifiable`, e o relatório final os marca como `met` quando a execução final passa. Se a suíte leva menos de um minuto, acrescente-a ao `preReview` para os revisores verem o resultado:
+
+```json
+"validation": { "commands": { "e2e": "npm run test:e2e" }, "preReview": ["lint", "typecheck", "test", "e2e"] }
+```
 
 ## Regras de mesclagem
 

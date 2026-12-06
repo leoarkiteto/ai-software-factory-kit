@@ -51,6 +51,7 @@ A repo config needs only `{ "schemaVersion": 1 }` plus the keys it changes.
 
 - Fabwright never guesses commands. `init` proposes values detected from `package.json` scripts, `Makefile`, `pyproject.toml` and similar, and the user approves them.
 - An unconfigured kind is reported as `skipped` with the reason "not configured". It is never reported as `passed`.
+- Kinds: `format`, `lint`, `typecheck`, `test`, `build`, `e2e`, `security`. `e2e` (ADR-0022) is in `final` by default. Its command starts and stops whatever it needs and runs headless; Fabwright never starts servers. `init` proposes it only from an `e2e`, `test:e2e` or `e2e:test` script or an `e2e` / `test-e2e` Makefile target.
 
 ## Permissions
 
