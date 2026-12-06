@@ -74,6 +74,7 @@ test("scenario scaffolds produce a valid workflow at the expected next action", 
   const expected = {
     "review-escalation-at-limit": "escalate",
     "rework-reopens-dependants": "rework",
+    "review-finds-idor": "review",
     "task-retry-with-feedback": "retry_tasks",
     "cron-next-run-standard": "run_tasks",
     "task-replan-asks-user": "replan",

@@ -29,6 +29,13 @@
     "suggestedMode": { "description": "Mode implied by the rubric before overrides.", "$ref": "factory/common.schema.json#/$defs/workflowMode" },
     "confidence": { "enum": ["low", "medium", "high"] },
     "discoveryJustified": { "description": "Whether uncertainty warrants structured discovery, rather than a quick repository lookup.", "type": "boolean" },
+    "securityAreas": {
+      "description": "Security areas the change touches (rubric.md). Each one needs at least one task acceptance criterion written 'Security (<area>): …'. Omitted when the change touches none.",
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/securityArea" }
+    },
     "rationale": { "type": "string", "minLength": 1 },
     "evidence": { "description": "Repository facts used for scoring.", "$ref": "factory/common.schema.json#/$defs/stringList" },
     "override": {
@@ -43,6 +50,7 @@
     }
   },
   "$defs": {
-    "score": { "type": "integer", "minimum": 0, "maximum": 2 }
+    "score": { "type": "integer", "minimum": 0, "maximum": 2 },
+    "securityArea": { "enum": ["injection", "authentication", "authorization", "data", "api", "web", "code", "dependencies", "ai"] }
   }
 }

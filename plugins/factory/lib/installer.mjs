@@ -21,7 +21,7 @@ export const DEFAULT_COMPONENTS = ["config", "gitignore-block", "settings-permis
 export const ALLOW_RULES = ["Bash(factory-state *)", "Edit(/.factory/**)"];
 export const DENY_RULES = ["Read(./.env)", "Read(./.env.*)", "Read(./**/*.pem)", "Read(./**/*.key)", "Read(./**/secrets/**)", "Bash(git push *)"];
 const DISCOVERY_SKILL = "domain-modeling";
-const COMMAND_KINDS = ["format", "lint", "typecheck", "test", "build"];
+const COMMAND_KINDS = ["format", "lint", "typecheck", "test", "build", "security"];
 
 const MD_BEGIN = "<!-- factory:begin v1 -->";
 const MD_END = "<!-- factory:end -->";
@@ -91,13 +91,14 @@ export function detectCommands(root) {
       pick("typecheck", ["typecheck", "type-check", "tsc", "check-types"]);
       pick("build", ["build"]);
       pick("format", ["format", "fmt"]);
+      pick("security", ["security", "audit:security", "scan:security"]);
     } catch {
       evidence.push("package.json is not valid JSON; skipped");
     }
   }
   const make = read(root, "Makefile");
   if (make) {
-    for (const [kind, names] of [["test", ["test"]], ["lint", ["lint"]], ["build", ["build"]], ["format", ["format", "fmt"]], ["typecheck", ["typecheck"]]]) {
+    for (const [kind, names] of [["test", ["test"]], ["lint", ["lint"]], ["build", ["build"]], ["format", ["format", "fmt"]], ["typecheck", ["typecheck"]], ["security", ["security"]]]) {
       const name = names.find((n) => new RegExp(`^${n}\\s*:`, "m").test(make));
       if (name) set(kind, `make ${name}`, `Makefile target "${name}"`);
     }

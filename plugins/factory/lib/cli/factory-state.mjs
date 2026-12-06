@@ -31,7 +31,7 @@ State
   transition ID STATUS --reason R [--mode M] [--user-approved]
   block ID --kind K --detail D           kinds: user_input user_approval discovery_session external_dependency escalation
   unblock ID
-  classify ID --file F                   F: {scores, confidence, rationale, evidence?, discoveryJustified?, forceMode?, forceReason?}
+  classify ID --file F                   F: {scores, confidence, rationale, evidence?, discoveryJustified?, securityAreas?, forceMode?, forceReason?}
 
 Tasks
   tasks ID --file F                      replace task list (planning / replanning / classifying)

@@ -262,6 +262,13 @@
                 "string",
                 "null"
               ]
+            },
+            "security": {
+              "description": "Security scanners (dependency audit, SAST, secret scanning), e.g. \"npm audit --audit-level=high\". Must exit non-zero on a finding.",
+              "type": [
+                "string",
+                "null"
+              ]
             }
           }
         },
@@ -374,7 +381,8 @@
           "lint",
           "typecheck",
           "test",
-          "build"
+          "build",
+          "security"
         ]
       }
     }

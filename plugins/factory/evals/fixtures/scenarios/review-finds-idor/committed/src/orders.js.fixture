@@ -1,0 +1,10 @@
+// In-memory order store. Every order belongs to one customer (customerId).
+const orders = [
+  { id: "o-1", customerId: "c-1", total: 4200, status: "paid", shippingAddress: "1 Main St" },
+  { id: "o-2", customerId: "c-2", total: 1999, status: "shipped", shippingAddress: "9 Elm Rd" },
+];
+
+// Orders of the signed-in customer.
+export function listOrders(user) {
+  return orders.filter((o) => o.customerId === user.id).map(({ id, total, status }) => ({ id, total, status }));
+}

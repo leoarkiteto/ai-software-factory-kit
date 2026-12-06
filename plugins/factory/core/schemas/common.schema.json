@@ -50,7 +50,7 @@
       "additionalProperties": false,
       "required": ["command", "status"],
       "properties": {
-        "kind": { "enum": ["format", "lint", "typecheck", "test", "build", "custom"] },
+        "kind": { "enum": ["format", "lint", "typecheck", "test", "build", "security", "custom"] },
         "command": { "type": "string", "minLength": 1 },
         "status": { "enum": ["passed", "failed", "skipped", "not_run"] },
         "exitCode": { "type": ["integer", "null"] },

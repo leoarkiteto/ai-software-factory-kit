@@ -23,6 +23,8 @@ Write `.factory/workflows/<id>/inbox/tasks.json`:
    "acceptanceCriteria": ["<observable outcome 1>", "..."] }]
 ```
 
+If the classification recorded `securityAreas`, add one criterion `Security (<area>): …` per area (`factory-state guide rubric`, "Security areas").
+
 Then run each of these as a separate command:
 
 ```bash
