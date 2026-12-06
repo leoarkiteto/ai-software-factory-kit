@@ -46,4 +46,4 @@ Cada nova sessão também recebe um aviso curto listando os workflows que podem 
 
 Os guards são uma rede de proteção de melhor esforço, não um sandbox. Coloque limites rígidos em `permissions.deny`. Veja `docs/contracts/hooks.md` e o ADR-0011.
 
-Status: pré-release v0.1.0. Os três modos estão implementados e cada um foi exercitado de ponta a ponta em sessões reais. Uma pequena suíte de evals comportamentais fica em `evals/` (veja docs/guide/testing.pt-br.md no kit).
+Status: beta (a release está no README do kit; os critérios para a 1.0 estão em docs/final-report.md). Os três modos estão implementados e cada um foi exercitado de ponta a ponta em sessões reais. Uma pequena suíte de evals comportamentais fica em `evals/` (veja docs/guide/testing.pt-br.md no kit).

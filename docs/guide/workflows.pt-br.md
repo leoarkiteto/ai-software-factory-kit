@@ -27,6 +27,7 @@ flowchart TD
 
 - Os limiares e as dimensões de escalonamento vêm de `classification` na config. Os defaults são os mostrados acima.
 - `--mode quick|standard|full_spec` força um modo, e o modo forçado é registrado com o motivo.
+- A classificação também lista as áreas de segurança que a mudança toca (`securityAreas`: injection, authentication, authorization, data, api, web, code, dependencies, ai). Elas não mudam o modo. Cada uma precisa de um critério de aceitação de tarefa `Security (<área>): …`, ou o `factory-state tasks` recusa o plano (ADR-0020).
 - A incerteza só conta quando o repositório não consegue resolvê-la. Um pedido que explicita suas decisões pontua menos: na fase 9, a mesma funcionalidade pontuou FULL-SPEC 15 quando descrita de forma vaga e STANDARD 10 depois que suas decisões foram explicitadas.
 
 ## 2. QUICK
@@ -163,6 +164,7 @@ flowchart TD
 [Versão interativa](../diagrams/orchestrator-loop.pt-br.html)
 
 - Uma tarefa que falhou é tentada de novo até `execution.maxTaskAttempts` vezes, 2 por padrão. Depois disso suas dependentes ficam bloqueadas e o `next` pede um replanejamento.
+- O rework reabre também as dependentes já concluídas da tarefa (por exemplo, a tarefa de QA que a testou). Elas rodam de novo depois dela, e o brief diz o que mudou (ADR-0019).
 - Um worker que recebe uma negação do "Factory guard" para e reporta `blocked`. Ele nunca contorna a negação.
 
 ## 6. Modelo de status

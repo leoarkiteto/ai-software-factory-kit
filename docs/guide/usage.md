@@ -17,7 +17,8 @@ For worked examples with every command you type, see [use cases](use-cases.md) a
    - QUICK below 5;
    - STANDARD from 5;
    - FULL-SPEC from 12, or whenever `architecturalImpact` scores 2.
-4. You see the mode and its reason. If confidence is low, you are asked to confirm it.
+4. It also records the security areas the change touches. Each one becomes a required `Security (<area>): …` acceptance criterion in the plan, which the code reviewer verifies.
+5. You see the mode and its reason. If confidence is low, you are asked to confirm it.
 
 The slash command must be at the **start** of your message. Otherwise no skill runs.
 

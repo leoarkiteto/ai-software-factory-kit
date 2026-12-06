@@ -64,7 +64,7 @@ The Factory does not run a security agent. It makes security part of the plan an
 - Workers are told never to read or print them.
 - The optional deny rules from `init` enforce the same protection outside workflows. Note that `Read(./.env.*)` also blocks `.env.example`.
 
-## Known limitations (v0.1)
+## Known limitations
 
 - **Parallel workers share one checkout.** Safety comes from non-overlapping file scopes, which the scheduler checks conservatively. Worktree isolation is off (ADR-0007).
 - **Discovery needs you.** `/grill-with-docs` can only be started by you, so FULL-SPEC pauses for it.
