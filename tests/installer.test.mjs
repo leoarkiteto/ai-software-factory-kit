@@ -309,3 +309,31 @@ test("migrate: an edited legacy file is left in place; both directories present 
   assert.match(blocked.blocked, /both \.factory\/ and \.fabwright\/ exist/);
   assert.throws(() => I.applyMigration(repo, blocked), /both/);
 });
+
+test("detects an e2e entry point only from an explicit script or Makefile target", () => {
+  w("package.json", JSON.stringify({ scripts: { test: "vitest", "test:e2e": "playwright test" } }));
+  w("pnpm-lock.yaml", "");
+  assert.equal(I.detectCommands(repo).commands.e2e, "pnpm run test:e2e");
+  w("package.json", JSON.stringify({ scripts: { test: "vitest", playwright: "playwright test", cypress: "cypress run" } }));
+  assert.equal(I.detectCommands(repo).commands.e2e, undefined, "a tool-named script is not guessed to be the e2e suite");
+  rmSync(join(repo, "package.json"));
+  w("Makefile", "test:\n\tgo test ./...\ntest-e2e:\n\tplaywright test\n");
+  assert.equal(I.detectCommands(repo).commands.e2e, "make test-e2e");
+  w("Makefile", "e2e:\n\tmaestro test flows/\n");
+  assert.equal(I.detectCommands(repo).commands.e2e, "make e2e");
+});
+
+test("fabwright-install --e2e sets or clears the e2e command", () => {
+  const cli = join(installed, "fabwright", "bin", "fabwright-install");
+  const env = { ...process.env };
+  delete env.CLAUDE_PROJECT_DIR;
+  const config = (...args) => {
+    const x = spawnSync(cli, ["plan", "--components", "config", ...args, "--json", "--root", repo], { encoding: "utf8", env });
+    assert.equal(x.status, 0, x.stderr);
+    return JSON.stringify(JSON.parse(x.stdout));
+  };
+  w("Makefile", "e2e:\n\tplaywright test\n");
+  assert.match(config(), /\\"e2e\\": \\"make e2e\\"/, "detected");
+  assert.match(config("--e2e", "npm run test:e2e"), /\\"e2e\\": \\"npm run test:e2e\\"/, "given");
+  assert.doesNotMatch(config("--e2e", "none"), /\\"e2e\\"/, "cleared");
+});

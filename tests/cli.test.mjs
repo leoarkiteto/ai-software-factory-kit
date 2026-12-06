@@ -379,3 +379,31 @@ test("from a worktree inside the main checkout, workflows stay in the worktree",
     rmSync(main, { recursive: true, force: true });
   }
 });
+
+test("validation records e2e evidence paths, checked and normalised", () => {
+  const { data: created } = json(["new", "--title", "E2E evidence", "--request", "Record e2e evidence"]);
+  const id = created.id;
+  mkdirSync(join(repo, "playwright-report"), { recursive: true });
+  writeFileSync(join(repo, "playwright-report", "index.html"), "<html></html>");
+  writeFileSync(join(repo, ".env"), "SECRET=x");
+
+  const ok = json(["validation", id, "--kind", "e2e", "--command", "npm run test:e2e", "--status", "failed", "--exit", "1",
+    "--artifact", "./playwright-report/", "--artifact", "playwright-report/index.html", "--artifact", "playwright-report"]);
+  assert.equal(ok.code, 0, ok.err);
+  assert.deepEqual(ok.data.artifacts, ["playwright-report", "playwright-report/index.html"], "normalised and de-duplicated");
+  assert.equal(ok.data.kind, "e2e");
+
+  const run = (artifact, status = "passed") =>
+    fs(["validation", id, "--kind", "e2e", "--command", "npm run test:e2e", "--status", status, "--artifact", artifact]);
+  assert.match(run("missing-report").err, /no such file or folder/);
+  assert.equal(run("../outside").code, 1, "paths outside the repository are rejected");
+  assert.match(run(".env").err, /protectedPaths/);
+  assert.match(run("playwright-report", "not_run").err, /needs --status passed or failed/);
+  assert.match(fs(["validation", id, "--kind", "e2e", "--status", "skipped", "--artifact", "playwright-report"]).err, /needs --status passed or failed/);
+  assert.match(fs(["validation", id, "--kind", "e2e", "--command", "x", "--status", "passed", "--artifact"]).err, /missing --artifact path/);
+
+  const skipped = json(["validation", id, "--kind", "e2e", "--status", "skipped"]);
+  assert.equal(skipped.data.command, "e2e: not configured");
+  assert.equal(skipped.data.artifacts, undefined, "results without evidence stay valid");
+  assert.equal(fs(["validate", id]).code, 0);
+});

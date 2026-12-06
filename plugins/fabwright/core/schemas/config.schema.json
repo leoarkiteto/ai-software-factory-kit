@@ -263,6 +263,13 @@
                 "null"
               ]
             },
+            "e2e": {
+              "description": "End-to-end suite, e.g. \"npm run test:e2e\". Must start and stop whatever it needs (dev server, simulator), run headless, and exit non-zero on any failure. Fabwright never starts servers itself.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "security": {
               "description": "Security scanners (dependency audit, SAST, secret scanning), e.g. \"npm audit --audit-level=high\". Must exit non-zero on a finding.",
               "type": [
@@ -382,6 +389,7 @@
           "typecheck",
           "test",
           "build",
+          "e2e",
           "security"
         ]
       }
