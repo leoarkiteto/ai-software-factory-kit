@@ -164,6 +164,8 @@ The eval sandbox has no Playwright MCP, so the cases cover the paths that need n
 
 ## 8. Real-session check
 
+**Done 2026-12-06.** Three workflows, the fix loop and a guard check: `docs/research/verifier-playwright-probe.md`, "Step 8". `not_observed` appeared where the defects were planted and only there.
+
 On a small fixture web app (a list page with a seed, served by `npm run dev`), run three workflows with the verifier enabled:
 - one where the change is correct;
 - one with a planted wrong empty state;

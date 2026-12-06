@@ -328,7 +328,7 @@ claude mcp add playwright -- npx @playwright/mcp@latest --headless --isolated --
 
 - `--headless`: the browser opens no window on your screen. Without it, a window opens at every check.
 - `--isolated`: the browser profile lives in memory, so no cookies or storage are kept between sessions.
-- `--output-dir`: where the server writes its own files. Without it, each navigation leaves files in `.playwright-mcp/` at the repository root. `init` adds `.fabwright/playwright-mcp/` to `.gitignore`. The path is relative to the folder Claude Code starts the server in. If the files appear somewhere else, give an absolute path.
+- `--output-dir`: where the server writes its own files. Without it, each navigation leaves files in `.playwright-mcp/` at the repository root. `init` adds `.fabwright/playwright-mcp/` to `.gitignore`. A relative path resolves against the folder Claude Code runs in, so start Claude Code in the repository root, or give an absolute path.
 - Keep the name `playwright`. The verifier's tool list names `mcp__playwright__…` tools, so under another name it finds no browser and reports `blocked`.
 - `@latest` follows new server versions. Fabwright was tested with `@playwright/mcp@0.0.86`; pin that version if a newer one misbehaves.
 
