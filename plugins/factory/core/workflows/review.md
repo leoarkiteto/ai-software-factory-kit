@@ -48,6 +48,7 @@ Skip `info` findings, and findings that a later round shows as already fixed. Th
 
 1. `factory-state transition <id> executing --reason "review round <n> NEEDS_CHANGES: <required finding IDs>"`
 2. For each task with required findings: `factory-state task <id> <T> --status pending`. Its next brief carries those findings verbatim in "Previous attempt feedback".
+   - The CLI also reopens the task's completed transitive dependants (for example the integration task that tested it) and prints `reopened dependants: …`. They run again after it, with `reopenedBy` set; brief them as in `execution.md` ("Reopened dependants"). Do not set them back to `completed` without running them.
 3. Required findings that have no `taskId`: if a fix fits inside an existing task's scope, attach the finding to that task. Otherwise, go to replanning and add a fix task.
 4. Continue with `execution.md`. When the tasks complete, a new review round starts. The CLI enforces the limit of `review.maxIterations` rounds (default 3).
 

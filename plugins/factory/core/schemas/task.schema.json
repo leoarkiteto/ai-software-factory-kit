@@ -145,6 +145,10 @@
     "blockedReason": {
       "type": "string"
     },
+    "reopenedBy": {
+      "description": "Set when the task was reopened because a task it depends on (directly or transitively) was reopened; cleared when it completes again.",
+      "$ref": "factory/common.schema.json#/$defs/taskId"
+    },
     "failures": {
       "description": "Attempts that ended in failure. Bounded by execution.maxTaskAttempts; review rework does not count.",
       "type": "integer",

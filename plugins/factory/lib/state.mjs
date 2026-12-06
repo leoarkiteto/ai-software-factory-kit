@@ -331,6 +331,8 @@ export function reviewIndependenceErrors(m, report) {
  * Update one task. patch: { status, result, report, agent, model, effort, blockedReason }
  * Starting a task (-> running) increments attempts and requires its deps completed.
  * A failed task with exhausted attempts blocks its transitive dependants.
+ * Reopening a completed task (-> pending) reopens its completed transitive
+ * dependants too, recording `reopenedBy`; it is refused while one is running.
  */
 export function updateTask(m, taskId, patch, config, now = nowIso()) {
   const next = clone(m);
@@ -353,14 +355,33 @@ export function updateTask(m, taskId, patch, config, now = nowIso()) {
     if (patch.status === "pending" && task.status === "failed" && (task.failures ?? 0) >= maxAttempts) {
       throw new StateError(`task ${taskId} exhausted ${maxAttempts} failed attempts; replan instead`);
     }
-    if (patch.status === "pending" && task.status === "completed" && !["executing", "replanning"].includes(next.status)) {
-      throw new StateError("reopening a completed task requires executing or replanning");
+    if (patch.status === "pending" && task.status === "completed") {
+      if (!["executing", "replanning"].includes(next.status)) {
+        throw new StateError("reopening a completed task requires executing or replanning");
+      }
+      const running = dependantsOf(next.tasks, taskId).filter((id) => next.tasks.find((t) => t.id === id).status === "running");
+      if (running.length) {
+        throw new StateError(`task ${taskId} has running dependants (${running.join(", ")}); record their results before reopening it`);
+      }
     }
     if (patch.status === "blocked" && !patch.blockedReason && !task.blockedReason) {
       throw new StateError(`task ${taskId}: blocking requires a blockedReason`);
     }
+    const reopening = patch.status === "pending" && task.status === "completed";
     task.status = patch.status;
     if (patch.status !== "blocked") delete task.blockedReason;
+    if (patch.status === "completed") delete task.reopenedBy;
+    // Completed dependants were built on the output being reopened: they run
+    // again after it, as a new attempt, so their work is re-checked against it.
+    if (reopening) {
+      for (const id of dependantsOf(next.tasks, taskId)) {
+        const d = next.tasks.find((t) => t.id === id);
+        if (d.status === "completed") {
+          d.status = "pending";
+          d.reopenedBy = taskId;
+        }
+      }
+    }
   }
   if (patch.result !== undefined) task.result = patch.result;
   if (patch.blockedReason !== undefined) task.blockedReason = patch.blockedReason;
@@ -574,7 +595,11 @@ export function nextAction(m, config) {
         return { action: needsReview ? "review" : "integrate", detail: "all tasks completed" };
       }
       const { start, deferred } = schedule(m, config);
-      if (start.length) return { action: "run_tasks", tasks: start, deferred, detail: `start ${start.join(", ")}` };
+      if (start.length) {
+        const reopened = start.map((id) => m.tasks.find((t) => t.id === id)).filter((t) => t.reopenedBy);
+        const note = reopened.map((t) => `; ${t.id} reopened because ${t.reopenedBy} changed: brief it with that change`).join("");
+        return { action: "run_tasks", tasks: start, deferred, detail: `start ${start.join(", ")}${note}` };
+      }
       if (interrupted.length) return { action: "await_tasks", tasks: interrupted.map((t) => t.id), detail: "tasks running (or interrupted: inspect git status before retrying)" };
       const maxAttempts = config?.execution?.maxTaskAttempts ?? 2;
       const retryable = failed.filter((t) => (t.failures ?? 0) < maxAttempts);

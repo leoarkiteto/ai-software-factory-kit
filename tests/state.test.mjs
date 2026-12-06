@@ -219,6 +219,43 @@ test("attempts are counted and bounded; exhausted failure blocks transitive depe
   assert.equal(S.nextAction(m, config).action, "run_tasks", "independent T4 still runs");
 });
 
+test("reopening a completed task reopens its completed transitive dependants", () => {
+  // T1 API, T2 UI on T1, T3 integration on T2, T4 independent, T5 on T1 but never run.
+  let m = standardExecuting([task("T1"), task("T2", ["T1"]), task("T3", ["T2"], ["test/**"], "qa-worker"), task("T4"), task("T5", ["T1"])]);
+  for (const id of ["T1", "T2", "T3", "T4"]) {
+    m = S.updateTask(m, id, { status: "running" }, config);
+    m = S.updateTask(m, id, { status: "completed" }, config);
+  }
+  m = S.updateTask(m, "T5", { status: "running" }, config);
+  assert.throws(() => S.updateTask(m, "T1", { status: "pending" }, config), /running dependants \(T5\)/);
+  m = S.updateTask(m, "T5", { status: "failed", result: "flaky" }, config);
+
+  m = S.updateTask(m, "T1", { status: "pending" }, config);
+  const by = Object.fromEntries(m.tasks.map((t) => [t.id, [t.status, t.reopenedBy]]));
+  assert.deepEqual(by, {
+    T1: ["pending", undefined],
+    T2: ["pending", "T1"],
+    T3: ["pending", "T1"],
+    T4: ["completed", undefined],
+    T5: ["failed", undefined],
+  });
+  assert.deepEqual(S.nextAction(m, config).tasks, ["T1"], "dependants wait for the reopened task");
+
+  // Once T1 is done, next names T2 as reopened.
+  const t1done = S.updateTask(S.updateTask(m, "T1", { status: "running" }, config), "T1", { status: "completed" }, config);
+  assert.match(S.nextAction(t1done, config).detail, /start T2; T2 reopened because T1 changed/);
+
+  // A rework that already set a dependant to pending is a no-op for it.
+  assert.equal(S.updateTask(m, "T3", { status: "pending" }, config).tasks[2].reopenedBy, "T1");
+
+  for (const id of ["T1", "T2", "T3"]) {
+    m = S.updateTask(m, id, { status: "running" }, config);
+    m = S.updateTask(m, id, { status: "completed" }, config);
+  }
+  assert.ok(m.tasks.every((t) => t.reopenedBy === undefined), "cleared on completion");
+  assert.equal(m.tasks[2].attempts, 2);
+});
+
 test("blocking a task requires a reason", () => {
   const m = standardExecuting();
   assert.throws(() => S.updateTask(m, "T1", { status: "blocked" }, config), /blockedReason/);
@@ -247,8 +284,7 @@ test("review rounds are numbered and bounded", () => {
   assert.equal(S.reviewDecision(m, config).action, "rework");
   m = go(m, "executing");
   m = S.updateTask(m, "T1", { status: "pending" }, config);
-  m = S.updateTask(m, "T1", { status: "running" }, config);
-  m = S.updateTask(m, "T1", { status: "completed" }, config);
+  m = completeAll(m); // T2 depends on T1, so it was reopened too
   m = go(m, "reviewing");
   m = S.addReview(m, review(2, "NEEDS_CHANGES"));
   m = go(m, "executing");

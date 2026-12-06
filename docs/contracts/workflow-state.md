@@ -90,6 +90,7 @@ any non-terminal status, or failed → cancelled   (user-approved only; final)
 - Two ready tasks may run in parallel only when `execution.parallel` is true and their `scope.files` globs do not overlap (`globsMayOverlap`, which is conservative). Otherwise they run sequentially (ADR-0007).
 - `isolation: "worktree"` is rejected while `execution.worktreeIsolation` is `never`, which is the v0.1 default (ADR-0007).
 - **Attempts vs. failures:** `attempts` counts every start and numbers the worker reports. `failures` counts attempts that ended `failed`. Only `failures` is bounded by `execution.maxTaskAttempts`, so review rework (completed → pending) never exhausts a task.
+- **Reopening propagation:** setting a `completed` task back to `pending` (review rework, or the orchestrator's small fix) also sets every `completed` transitive dependant to `pending`, with `reopenedBy` naming the reopened task. They run again, as new attempts, after it completes. Reopening is refused while a dependant is `running`. `reopenedBy` is cleared when the dependant completes.
 - **Failure propagation:** when a task's `failures` reach `execution.maxTaskAttempts`, every transitive dependant becomes `blocked`, with `blockedReason` naming the failed task. The workflow moves to `replanning`.
 - Integration checkpoints are explicit tasks (role `qa-worker`, or the orchestrator itself) that depend on the tasks they integrate.
 
