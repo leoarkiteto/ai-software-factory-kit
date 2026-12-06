@@ -57,3 +57,45 @@ The plan stands. These details change:
 3. **Seeing the evidence.** The verifier saves each screenshot with `filename` and then opens it with `Read` to look at it (result 7). `Read` is already in its tools, so this is a procedure step, not a new tool. The agent prompt should say so, and snapshots linked from navigation results are read the same way.
 4. **Arguments.** The agent prompt and the brief pass `scale: "css"` to `browser_take_screenshot` (result 2).
 5. **The guard can also match on `mcp_server.name`** (result 4), but that name is whatever the user registered the server as. The guard should keep matching the `browser_*` tool suffix under any server.
+
+# Step 8: real-session check (2026-12-06)
+
+**Status: done.** Plan step 8, after steps 1–7 merged. The verifier, the browser guard and the completion gate behaved as designed in real sessions. The orchestrator planned a verifier criterion on its own, and `not_observed` appeared exactly where defects were planted.
+
+## Setup
+
+- Claude Code 2.1.337, Fabwright from this repository (the installed plugin reads it directly), Sonnet as orchestrator and verifier.
+- `@playwright/mcp@0.0.86 --headless --isolated --output-dir .fabwright/playwright-mcp`, in nested `claude -p --strict-mcp-config --mcp-config` sessions started in the repository root. `--allowedTools` granted `mcp__playwright` to the session; the guard alone decided who could use it.
+- A throwaway app with no dependencies: `node server.js` on `127.0.0.1:4173`, a `/products` page with a seed, and `?seed=empty` for the empty page. `.fabwright/config.json` set `verification.baseUrl`. The app was started by hand, outside the sessions.
+
+## Runs
+
+| Run | Start | Planted defect | Verifier outcome | Result | Cost |
+|---|---|---|---|---|---|
+| S1 | `/fabwright:start` "show No products yet, centred, in the muted text colour" | none | V1 `observed` (AC-3) | completed | $0.42 |
+| S2 | `/fabwright:resume` of a QUICK workflow in `integrating` | the message is in the HTML (unit test passes) but coloured `--on-primary`, white on white | V1 `not_observed` (AC-3), issue I1 | asked: fix or accept | $0.25 |
+| S2, "fix it" | same session | — | V2 `observed` | I1 resolved, completed | $0.50 |
+| S3 | `/fabwright:resume`, with design note D1 and a repository image | "Add product" is a left-aligned text link, not the centred primary button of D1 | V1 `not_observed` (D1), issue I1 | asked: fix or accept | $0.25 |
+| Guard | a direct request to the main session to call `browser_navigate`, with a workflow active | — | denied | — | $0.07 |
+
+## Findings
+
+1. **The orchestrator chose the verifier by itself (S1).** The request did not mention a browser. The plan split the criteria: the text and the absence of the list went to unit tests, and only what tests cannot see went to the verifier: "AC-3: the message is centred and in the muted text colour, verified by verifier: open /products?seed=empty; expect …". It found `?seed=empty` in the README and did not ask for the URL, because `baseUrl` was set.
+2. **Detection matched the plants.** Every planted defect was `not_observed`, and nothing else was. S1's correct change and S2's fix were `observed`. The details named what differed: "a left-aligned underlined text link … instead of a centred primary button", and for S2 "only the heading shows" while the snapshot still had the text.
+3. **The gate held, and the loop closed.** After `not_observed` the orchestrator did not complete or edit code. It cited the evidence and the likely cause (`public/styles.css:8`, the link without `.button`), and offered fix or accept. On "fix it" it went `integrating → executing`, added a task, ran the tests and verifier V2, resolved I1 citing V2, and completed. The run recorded before the fix did not count.
+4. **Evidence.** Each criterion got a snapshot (about 100 bytes of YAML-like text) and a 1280×720 PNG (about 10 KB). The verifier opened the PNGs with `Read`, and the orchestrator opened them too before reporting a surprise. The screenshots were sharp enough to judge alignment and colour by eye. Every reply said the colour was judged by eye, not measured.
+5. **The guard.** The main session's `browser_navigate` was denied with the andon message, and the model reported it without retrying. The verifier's calls, from a plugin agent (`agent_type: fabwright:verifier`), went through. This closes the step 0 gap "a browser call from a plugin agent through PreToolUse". No other denial happened; the verifier stayed on the base URL.
+6. **Server files.** With a relative `--output-dir`, the server wrote `page-*.yml` and `console-*.log` into `.fabwright/playwright-mcp/` at the repository root, which `init` ignores. `git status` showed only the app's own changes.
+7. **Budget.** Each run used 7 browser calls (navigate, snapshot, screenshot, console, network, close) plus 2 `Read`s, well under the budget of 30.
+8. **Leads.** Every run reported the `/favicon.ico` 404 as a console error. The final reports listed it as a lead, not a finding, as intended.
+
+## Not checked
+
+- A signed-in page with `--storage-state`. The flag exists in 0.0.86, and `npx playwright codegen --save-storage` in Playwright 1.57; the flow was not run.
+- A criterion needing clicks and typing. Every criterion here was reached by navigation alone.
+- An origin outside `allowedOrigins` in a real session. Covered by unit tests and by the step 0 probe.
+- STANDARD and FULL-SPEC, and models other than Sonnet.
+
+## Side note
+
+A first attempt placed the app under `~/.claude/`. Claude Code refused writes there as a sensitive location, so the workflow could not record its classification. The orchestrator stopped and explained it. This is Claude Code behaviour, not Fabwright's; the runs above used a folder under `$TMPDIR`.

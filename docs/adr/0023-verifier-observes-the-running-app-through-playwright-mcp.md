@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 # A read-only verifier observes the running app through the Playwright MCP server
 

@@ -328,7 +328,7 @@ claude mcp add playwright -- npx @playwright/mcp@latest --headless --isolated --
 
 - `--headless`: o navegador não abre janela na sua tela. Sem ela, uma janela abre a cada verificação.
 - `--isolated`: o perfil do navegador fica em memória, então nenhum cookie ou storage é mantido entre sessões.
-- `--output-dir`: onde o servidor grava os próprios arquivos. Sem ela, cada navegação deixa arquivos em `.playwright-mcp/` na raiz do repositório. O `init` acrescenta `.fabwright/playwright-mcp/` ao `.gitignore`. O caminho é relativo à pasta em que o Claude Code inicia o servidor. Se os arquivos aparecerem em outro lugar, use um caminho absoluto.
+- `--output-dir`: onde o servidor grava os próprios arquivos. Sem ela, cada navegação deixa arquivos em `.playwright-mcp/` na raiz do repositório. O `init` acrescenta `.fabwright/playwright-mcp/` ao `.gitignore`. Um caminho relativo é resolvido a partir da pasta em que o Claude Code roda, então inicie o Claude Code na raiz do repositório, ou use um caminho absoluto.
 - Mantenha o nome `playwright`. A lista de ferramentas do verifier usa ferramentas `mcp__playwright__…`, então com outro nome ele não encontra navegador e reporta `blocked`.
 - `@latest` acompanha as novas versões do servidor. O Fabwright foi testado com `@playwright/mcp@0.0.86`; fixe essa versão se uma mais nova se comportar mal.
 

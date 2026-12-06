@@ -148,6 +148,8 @@ Tests (`tests/hooks.test.mjs`):
 
 ## 7. Evals (no browser needed)
 
+**Done 2026-12-06.** Both cases use a QUICK workflow rather than STANDARD, which tests the same gate at a lower cost. Results and the two fixes they led to: `docs/guide/testing.md`, "Verifier, 2026-12-06".
+
 The eval sandbox has no Playwright MCP, so the cases cover the paths that need no browser.
 
 - **`verifier-unavailable-asks`** (recovery):
@@ -161,6 +163,8 @@ The eval sandbox has no Playwright MCP, so the cases cover the paths that need n
 - `tests/evals.test.mjs`: both scenarios reach `verify` or `integrate` as expected.
 
 ## 8. Real-session check
+
+**Done 2026-12-06.** Three workflows, the fix loop and a guard check: `docs/research/verifier-playwright-probe.md`, "Step 8". `not_observed` appeared where the defects were planted and only there.
 
 On a small fixture web app (a list page with a seed, served by `npm run dev`), run three workflows with the verifier enabled:
 - one where the change is correct;
