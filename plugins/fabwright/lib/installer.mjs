@@ -21,7 +21,7 @@ export const DEFAULT_COMPONENTS = ["config", "gitignore-block", "settings-permis
 export const ALLOW_RULES = ["Bash(fabwright-state *)", "Edit(/.fabwright/**)"];
 export const DENY_RULES = ["Read(./.env)", "Read(./.env.*)", "Read(./**/*.pem)", "Read(./**/*.key)", "Read(./**/secrets/**)", "Bash(git push *)"];
 const DISCOVERY_SKILL = "domain-modeling";
-const COMMAND_KINDS = ["format", "lint", "typecheck", "test", "build", "security"];
+const COMMAND_KINDS = ["format", "lint", "typecheck", "test", "build", "e2e", "security"];
 
 const MD_BEGIN = "<!-- fabwright:begin v1 -->";
 const MD_END = "<!-- fabwright:end -->";
@@ -91,6 +91,7 @@ export function detectCommands(root) {
       pick("typecheck", ["typecheck", "type-check", "tsc", "check-types"]);
       pick("build", ["build"]);
       pick("format", ["format", "fmt"]);
+      pick("e2e", ["e2e", "test:e2e", "e2e:test"]);
       pick("security", ["security", "audit:security", "scan:security"]);
     } catch {
       evidence.push("package.json is not valid JSON; skipped");
@@ -98,7 +99,7 @@ export function detectCommands(root) {
   }
   const make = read(root, "Makefile");
   if (make) {
-    for (const [kind, names] of [["test", ["test"]], ["lint", ["lint"]], ["build", ["build"]], ["format", ["format", "fmt"]], ["typecheck", ["typecheck"]], ["security", ["security"]]]) {
+    for (const [kind, names] of [["test", ["test"]], ["lint", ["lint"]], ["build", ["build"]], ["format", ["format", "fmt"]], ["typecheck", ["typecheck"]], ["e2e", ["e2e", "test-e2e"]], ["security", ["security"]]]) {
       const name = names.find((n) => new RegExp(`^${n}\\s*:`, "m").test(make));
       if (name) set(kind, `make ${name}`, `Makefile target "${name}"`);
     }

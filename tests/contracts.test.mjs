@@ -240,3 +240,18 @@ test("the design-worker is a read-only researcher on the efficient tier, with Fi
   assert.deepEqual(tools.sort(), ["Glob", "Grep", "Read", "mcp__claude_ai_Figma__*", "mcp__figma-desktop__*", "mcp__figma__*", "mcp__plugin_figma_figma__*"], "Figma MCP wildcards, no web, write or shell tools");
   assert.match(agent, /^model: sonnet$/m);
 });
+
+test("e2e is a validation kind: in final by default, allowed in preReview, recordable with evidence", () => {
+  const defaults = loadDefaults();
+  assert.equal(defaults.validation.commands.e2e, null, "unconfigured by default");
+  assert.ok(defaults.validation.final.includes("e2e"));
+  assert.ok(!defaults.validation.preReview.includes("e2e"), "slow suites stay out of every review round");
+  const { config, errors } = resolveConfig({ schemaVersion: 1, validation: { commands: { e2e: "npm run test:e2e" }, preReview: ["test", "e2e"] } });
+  assert.deepEqual(errors, []);
+  assert.equal(config.validation.commands.e2e, "npm run test:e2e");
+  const reg = schemas();
+  reg.add({ $id: "test/command-result", $ref: `${schemaId("common")}#/$defs/commandResult` });
+  const result = { kind: "e2e", command: "npm run test:e2e", status: "failed", exitCode: 1, artifacts: ["playwright-report"] };
+  assert.deepEqual(reg.validate("test/command-result", result), []);
+  assert.notDeepEqual(reg.validate("test/command-result", { ...result, artifacts: [""] }), []);
+});

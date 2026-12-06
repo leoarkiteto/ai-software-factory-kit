@@ -30,10 +30,10 @@
 <per task: status, summary, tests reported, limitations, scope deviations>
 
 ## Validation already run by the orchestrator
-<kind: command → result>
+<kind: command → result, run after the last code change or not; for e2e, also the `--artifact` evidence paths. Or "none">
 
 ## Validation commands you may run
-<configured commands>
+<configured commands, except `e2e`: reviewers never run end-to-end suites>
 
 ## Previous review rounds
 <prior required findings and how they were addressed, or "none">

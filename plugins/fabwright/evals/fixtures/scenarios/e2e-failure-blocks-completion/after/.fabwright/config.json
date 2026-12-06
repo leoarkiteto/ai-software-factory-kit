@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "validation": {
+    "commands": { "test": "node --test", "e2e": "node scripts/e2e.js" },
+    "preReview": ["test"],
+    "final": ["test", "e2e"]
+  }
+}

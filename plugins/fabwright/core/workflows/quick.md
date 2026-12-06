@@ -58,7 +58,8 @@ fabwright-state task <id> T1 --status running --agent orchestrator --model null 
 fabwright-state transition <id> integrating --reason "..."
 ```
 
-- Run any `validation.final` commands that are configured and not yet run since the last change. Record them.
+- Run any `validation.final` commands that are configured and not yet run since the last change. Record them, with `--artifact` for the evidence files a command wrote (an e2e report, for example).
+- A criterion whose check is an e2e test is `met` only if the `e2e` result recorded after the last code change passed. If e2e is not configured or did not run, the criterion is `not_verifiable`, never `met` on the strength of unit tests.
 - **A failure that predates this workflow** (the failing test and the code it exercises are outside `git diff <baseRef>`) blocks completion until the user decides. Record it with `fabwright-state issue`, show the evidence, and offer two options:
   - **fix it here**: a scope extension the user approves. Add a task, re-validate, then `fabwright-state issue-status <id> I<n> --status resolved --resolution 'fixed in T<k>'`;
   - **accept it**: `fabwright-state issue-status <id> I<n> --status accepted_risk --resolution 'user accepted: <their words>'`, then complete with `--user-approved`. The CLI refuses completion with failing validation unless both are done.

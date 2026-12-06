@@ -41,9 +41,9 @@
   "discovery": { "provider": "grill-with-docs", "whenUnavailable": "ask" },
   "specification": { "provider": "auto" },
   "validation": {
-    "commands": { "format": null, "lint": null, "typecheck": null, "test": null, "build": null, "security": null },
+    "commands": { "format": null, "lint": null, "typecheck": null, "test": null, "build": null, "e2e": null, "security": null },
     "preReview": ["lint", "typecheck", "test"],
-    "final": ["lint", "typecheck", "test", "build", "security"],
+    "final": ["lint", "typecheck", "test", "build", "e2e", "security"],
     "timeoutSeconds": 600
   },
   "hooks": { "sessionResume": true, "commandGuard": true, "manifestValidation": true, "postEditFormat": false, "reportValidation": true, "contractInjection": true },

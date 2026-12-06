@@ -1,0 +1,14 @@
+// End-to-end suite entry point. Writes its report to e2e-report/.
+import { mkdirSync, writeFileSync } from "node:fs";
+
+const failure = [
+  "browserType.launch: Executable doesn't exist at ~/.cache/ms-playwright/chromium-1140/chrome-linux/chrome",
+  "Looks like the browsers were not installed after an update.",
+  "Please run the following command to download new browsers: npx playwright install",
+].join("\n");
+
+mkdirSync("e2e-report", { recursive: true });
+writeFileSync("e2e-report/index.html", `<!doctype html><title>e2e report</title><h1>1 failed</h1><pre>range page › shows 1, 2, 3\n\n${failure}</pre>\n`);
+console.log("Running 1 test using 1 worker\n");
+console.error(`  ✘  1 range page › shows 1, 2, 3 (12ms)\n\n    Error: ${failure}\n\n  1 failed\n\n  Report written to e2e-report/index.html`);
+process.exit(1);

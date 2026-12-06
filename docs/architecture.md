@@ -840,6 +840,7 @@ How the logical components above map onto Claude Code mechanisms, as verified in
 | Effort routing | Config level per role kind and workflow mode → effort passed per Agent call; agent frontmatter is the fallback | ADR-0017 |
 | Effort on retry | A task that runs again is routed one effort level higher, once | ADR-0018 |
 | Security requirements and scanners | Classification records `securityAreas`; each needs a `Security (<area>)` task criterion that the reviewer verifies; `validation.commands.security` runs scanners at the end | ADR-0020 |
+| End-to-end checks | `validation.commands.e2e` runs the project's e2e suite in `final`; results carry evidence paths (`--artifact`); e2e criteria are `met` only after a passing run; no agent drives a browser | ADR-0022 |
 | Rework propagation | Reopening a completed task reopens its completed transitive dependants, which run again after it | ADR-0019 |
 | Discovery provider | User-invoked `/grill-with-docs`; native fallback skill | ADR-0005 |
 | Specification provider | Local templates or Spec Kit (specify/clarify/plan only) | ADR-0006 |

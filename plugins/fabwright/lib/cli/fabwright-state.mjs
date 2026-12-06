@@ -13,6 +13,7 @@ import { detectGrillWithDocs, detectSpecKit, selectSpecProvider, discoveryEviden
 import { checkLocalSpec, checkSpecKitSpec, checkDiscoverySummary } from "../spec.mjs";
 import { formatErrors } from "../schema.mjs";
 import { checkDesignId, nodeSlug, fetchDesignImage, readSavedDesignImage, writeBytesAtomic } from "../design.mjs";
+import { isProtected } from "../hooks.mjs";
 
 const USAGE = `fabwright-state <command> [args] [--root DIR] [--json]
 
@@ -51,7 +52,9 @@ Discovery and specification
   discovery-evidence ID                  GLOSSARY / ADR changes since the workflow base
   discovery-check ID                     discovery-summary.md completeness (also enforced on discovering -> specifying)
   spec-check ID                          spec completeness (also enforced on specifying -> planning)
-  validation ID --kind K --status S [--command C] [--exit N] [--summary T]   (omit --command only for skipped)
+  validation ID --kind K --status S [--command C] [--exit N] [--summary T] [--artifact PATH]...
+                                         (omit --command only for skipped; --artifact, repeatable, records
+                                         evidence files the command wrote, e.g. playwright-report)
   provider ID discovery|specification [--requested X] [--used X] [--status S] [--version V] [--evidence E] [--note N]
   artifact ID KIND PATH
   fetch-design-image ID DESIGN --node N --url U   download a Figma render (Figma hosts only, PNG/JPEG,
@@ -67,6 +70,9 @@ permission checker refuses JSON in heredocs). For JSON, write the file to
 
 class UsageError extends Error {}
 
+// Flags that may be given more than once; they always parse to an array.
+const REPEATABLE = new Set(["artifact"]);
+
 function parseArgs(argv) {
   const positional = [];
   const flags = {};
@@ -75,9 +81,9 @@ function parseArgs(argv) {
     if (a.startsWith("--")) {
       const key = a.slice(2);
       const next = argv[i + 1];
-      if (next === undefined || next.startsWith("--")) flags[key] = true;
+      if (next === undefined || next.startsWith("--")) flags[key] = REPEATABLE.has(key) ? [...(flags[key] ?? []), true] : true;
       else {
-        flags[key] = next;
+        flags[key] = REPEATABLE.has(key) ? [...(flags[key] ?? []), next] : next;
         i++;
       }
     } else positional.push(a);
@@ -416,6 +422,10 @@ function runCommand(argv, { stdout = process.stdout, stderr = process.stderr } =
         const result = { kind, command, status };
         if (flags.exit !== undefined) result.exitCode = Number(flags.exit);
         if (flags.summary) result.summary = flags.summary;
+        if (flags.artifact) {
+          if (status !== "passed" && status !== "failed") throw new UsageError("--artifact needs --status passed or failed: a check that did not run has no evidence");
+          result.artifacts = evidencePaths(root, flags.artifact, config);
+        }
         const m = save(S.addValidation(load(requireId()), result));
         out(`recorded ${result.kind}: ${result.status}`, m.validation.at(-1));
         return 0;
@@ -505,6 +515,23 @@ function handleError(e, flags, stdout, stderr) {
     return 1;
   }
   throw e;
+}
+
+/**
+ * Normalise evidence paths given to `validation --artifact` to
+ * repository-relative POSIX form. Each must exist inside the repository and
+ * stay clear of security.protectedPaths. Files are recorded, never read.
+ */
+function evidencePaths(root, values, config) {
+  const paths = [];
+  for (const value of values) {
+    if (typeof value !== "string" || !value.trim()) throw new UsageError("missing --artifact path");
+    const rel = store.repoRelative(root, value.trim());
+    if (isProtected(rel, config)) throw new UsageError(`--artifact ${rel}: matches security.protectedPaths`);
+    if (!existsSync(join(root, rel))) throw new UsageError(`--artifact ${rel}: no such file or folder`);
+    if (!paths.includes(rel)) paths.push(rel);
+  }
+  return paths;
 }
 
 function readArtifact(root, rel) {
