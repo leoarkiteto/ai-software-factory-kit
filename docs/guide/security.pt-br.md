@@ -64,7 +64,7 @@ A Factory não roda um agente de segurança. Ela põe a segurança no plano e na
 - Os workers são instruídos a nunca lê-los ou exibi-los.
 - As regras de deny opcionais do `init` aplicam a mesma proteção fora dos workflows. Note que `Read(./.env.*)` também bloqueia `.env.example`.
 
-## Limitações conhecidas (v0.1)
+## Limitações conhecidas
 
 - **Workers em paralelo compartilham um mesmo checkout.** A segurança vem de escopos de arquivos que não se sobrepõem, o que o escalonador verifica de forma conservadora. O isolamento por worktree está desligado (ADR-0007).
 - **O discovery precisa de você.** O `/grill-with-docs` só pode ser iniciado por você, então o FULL-SPEC pausa para isso.

@@ -17,7 +17,8 @@ Para exemplos completos com cada comando que você digita, veja os [casos de uso
    - QUICK abaixo de 5;
    - STANDARD a partir de 5;
    - FULL-SPEC a partir de 12, ou sempre que `architecturalImpact` tiver nota 2.
-4. Você vê o modo e o motivo. Se a confiança for baixa, você é solicitado a confirmá-lo.
+4. Ele também registra as áreas de segurança que a mudança toca. Cada uma vira um critério de aceitação obrigatório `Security (<área>): …` no plano, que o revisor de código verifica.
+5. Você vê o modo e o motivo. Se a confiança for baixa, você é solicitado a confirmá-lo.
 
 O slash command precisa estar no **início** da sua mensagem. Caso contrário, nenhuma skill é executada.
 

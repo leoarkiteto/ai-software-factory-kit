@@ -1,6 +1,6 @@
 # Contract: Workers and Reviewers
 
-Schemas: `task.schema.json` (input), `worker-report.schema.json`, `review-report.schema.json`. Semantic rules: `lib/contracts.mjs`. Decision records: ADR-0003, ADR-0004, ADR-0007, ADR-0013, ADR-0014, ADR-0015 (report check at SubagentStop), ADR-0016 (contract at SubagentStart), ADR-0017 (effort by workflow mode), ADR-0018 (effort raised on retry).
+Schemas: `task.schema.json` (input), `worker-report.schema.json`, `review-report.schema.json`. Semantic rules: `lib/contracts.mjs`. Decision records: ADR-0003, ADR-0004, ADR-0007, ADR-0013, ADR-0014, ADR-0015 (report check at SubagentStop), ADR-0016 (contract at SubagentStart), ADR-0017 (effort by workflow mode), ADR-0018 (effort raised on retry), ADR-0019 (rework reopens completed dependants), ADR-0020 (security criteria and scanners).
 
 ## 1. Roles
 
@@ -86,7 +86,9 @@ Reviewers judge against **the request and acceptance criteria**, not only code q
 | `NEEDS_CHANGES` | at least one `required: true` finding |
 | `BLOCKED` | `blockedReason` set (e.g. spec contradiction, missing access, needs a human decision) |
 
-Every finding has a severity, a category, evidence (`file:line`, command output or a quoted requirement) and a `required` flag. `requirementsCoverage` lists each FR/AC/SC as met, partial, not_met or not_verifiable.
+Every finding has a severity, a category, evidence (`file:line`, command output or a quoted requirement) and a `required` flag. `requirementsCoverage` lists each FR/AC/SC as met, partial, not_met or not_verifiable. Each `Security (<area>): …` acceptance criterion gets its own item, `met` only with a test or code that proves it (ADR-0020).
+
+**Rework:** a task sent back by a review is set to `pending`, and `factory-state` also reopens its completed transitive dependants, recording `reopenedBy`. They run again after it, as new attempts, and their brief says what changed (ADR-0019).
 
 ## 5. Independence
 

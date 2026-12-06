@@ -27,6 +27,7 @@ flowchart TD
 
 - The thresholds and the escalation dimensions come from `classification` in the config. The defaults are shown above.
 - `--mode quick|standard|full_spec` forces a mode, and the forced mode is recorded with its reason.
+- The classification also lists the security areas the change touches (`securityAreas`: injection, authentication, authorization, data, api, web, code, dependencies, ai). They do not change the mode. Each one must get a task acceptance criterion `Security (<area>): …`, or `factory-state tasks` refuses the plan (ADR-0020).
 - Uncertainty counts only when the repository cannot resolve it. A request that states its decisions scores lower: in Phase 9, the same feature scored FULL-SPEC 15 when worded vaguely and STANDARD 10 once its decisions were stated.
 
 ## 2. QUICK
@@ -163,6 +164,7 @@ flowchart TD
 [Interactive version](../diagrams/orchestrator-loop.en.html)
 
 - A failed task is retried up to `execution.maxTaskAttempts` times, 2 by default. After that its dependants are blocked and `next` asks for a replan.
+- Rework reopens a task's completed dependants too (for example the QA task that tested it). They run again after it, and their brief says what changed (ADR-0019).
 - A worker that hits a "Factory guard" denial stops and reports `blocked`. It never works around the denial.
 
 ## 6. Status model

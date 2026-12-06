@@ -46,4 +46,4 @@ Each new session also gets a short notice listing workflows that can be resumed.
 
 The guards are a best-effort safety net, not a sandbox. Put hard limits in `permissions.deny`. See `docs/contracts/hooks.md` and ADR-0011.
 
-Status: v0.1.0 pre-release. All three modes are implemented and have each been exercised end to end in real sessions. A small behavioural eval suite lives in `evals/` (see the kit's docs/guide/testing.md).
+Status: beta (the release is in the kit's README; the 1.0 criteria are in docs/final-report.md). All three modes are implemented and have each been exercised end to end in real sessions. A small behavioural eval suite lives in `evals/` (see the kit's docs/guide/testing.md).
