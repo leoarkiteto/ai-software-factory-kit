@@ -357,9 +357,12 @@ function runCommand(argv, { stdout = process.stdout, stderr = process.stderr } =
         for (const k of Object.keys(patch)) if (patch[k] === undefined || patch[k] === true) delete patch[k];
         if (patch.model === "null") patch.model = null;
         if (patch.effort === "null") patch.effort = null;
-        const m = save(S.updateTask(load(requireId()), taskId, patch, config));
+        const m0 = load(requireId());
+        const m = save(S.updateTask(m0, taskId, patch, config));
         const t = m.tasks.find((x) => x.id === taskId);
-        out(`${taskId} ${t.status} (attempt ${t.attempts ?? 0})`, { task: t, next: S.nextAction(m, config) });
+        const reopened = m.tasks.filter((x) => x.reopenedBy === taskId && m0.tasks.find((y) => y.id === x.id).status === "completed").map((x) => x.id);
+        const note = reopened.length ? `\nreopened dependants: ${reopened.join(", ")} (they depend on ${taskId}; run them again after it)` : "";
+        out(`${taskId} ${t.status} (attempt ${t.attempts ?? 0})${note}`, { task: t, reopened, next: S.nextAction(m, config) });
         return 0;
       }
       case "next": {

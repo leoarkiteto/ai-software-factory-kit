@@ -154,7 +154,7 @@ flowchart TD
     RVS --> CHK{"Árvore inalterada?"}
     CHK -- não --> DISC["Descartar essa revisão<br/>e registrar uma issue"]
     CHK -- sim --> SUB["factory-state review<br/>imprime a decisão"]
-    SUB -- rework --> RW["Tarefas com achados obrigatórios<br/>voltam para pending"]
+    SUB -- rework --> RW["Tarefas com achados obrigatórios<br/>voltam para pending, com suas<br/>dependentes já concluídas"]
     RW --> N
     SUB -- integrate --> IN(["integrating"])
     SUB -- escalate --> ESC[/"⏸ Escalonamento"/]

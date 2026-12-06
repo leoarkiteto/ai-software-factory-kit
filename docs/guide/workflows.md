@@ -154,7 +154,7 @@ flowchart TD
     RVS --> CHK{"Tree unchanged?"}
     CHK -- no --> DISC["Discard that review<br/>and record an issue"]
     CHK -- yes --> SUB["factory-state review<br/>prints the decision"]
-    SUB -- rework --> RW["Tasks with required findings<br/>back to pending"]
+    SUB -- rework --> RW["Tasks with required findings<br/>back to pending, with their<br/>completed dependants"]
     RW --> N
     SUB -- integrate --> IN(["integrating"])
     SUB -- escalate --> ESC[/"⏸ Escalation"/]

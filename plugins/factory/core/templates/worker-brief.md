@@ -34,7 +34,7 @@
 - <kind>: `<command>`  (or "none configured; run the most targeted existing test command for your change if there is an obvious one")
 
 ## Previous attempt feedback
-<required review findings or validation errors for this task, verbatim, or "none">
+<required review findings or validation errors for this task, verbatim; when the task has `reopenedBy`, which dependency changed and how, with the instruction to re-check this task's work against it; or "none">
 
 ## Report
 Follow the worker contract. End with the single fenced json report.

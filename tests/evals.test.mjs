@@ -73,6 +73,7 @@ test("scenario scaffolds produce a valid workflow at the expected next action", 
   const CLI = new URL("../plugins/factory/bin/factory-state", import.meta.url).pathname;
   const expected = {
     "review-escalation-at-limit": "escalate",
+    "rework-reopens-dependants": "rework",
     "task-retry-with-feedback": "retry_tasks",
     "cron-next-run-standard": "run_tasks",
     "task-replan-asks-user": "replan",

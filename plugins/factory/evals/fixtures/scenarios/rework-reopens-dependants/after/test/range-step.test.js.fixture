@@ -1,0 +1,6 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { range } from "../src/range.js";
+test("step defaults to 1", () => assert.deepEqual(range(1, 4), [1, 2, 3, 4]));
+test("counts by step and includes the end", () => assert.deepEqual(range(0, 10, 5), [0, 5, 10]));
+test("stops before passing the end", () => assert.deepEqual(range(0, 9, 4), [0, 4, 8]));

@@ -31,7 +31,8 @@ For each task ID:
    - the dependency results, taken from their reports in `.factory/workflows/<id>/reports/`;
    - the research notes the task relies on (`manifest.artifacts.research`), by path, with the answers it needs quoted;
    - the design notes and images the task relies on (`manifest.artifacts.design`), by path, with the parts it needs quoted;
-   - for a rework attempt, the review findings for this task.
+   - for a rework attempt, the review findings for this task;
+   - for a task with `reopenedBy`, see "Reopened dependants" below.
 
    Quote requirements verbatim. Do not paste whole files into the brief: point to paths.
 
@@ -55,7 +56,7 @@ factory-state task <id> <T> --status pending
 factory-state task <id> <T> --status running --agent orchestrator --model null --effort null
 factory-state task <id> <T> --status completed --result '<what you fixed, and the issue ID>'
 ```
-The task's `implementedBy` then lists both the worker and `orchestrator`, and the review checks independence against both. Anything larger, or anything outside the scope, goes back to the worker as a retry with the failure in the brief.
+The task's `implementedBy` then lists both the worker and `orchestrator`, and the review checks independence against both. Reopening the task also reopens its completed dependants (see below), so they run again after your fix. Anything larger, or anything outside the scope, goes back to the worker as a retry with the failure in the brief.
 
 ### 3. Collect each result
 
@@ -77,6 +78,14 @@ When a worker returns:
    When the user resolves a blocked task (grants a permission, makes the decision, fixes the environment), set it back with `factory-state task <id> <T> --status pending` and dispatch it **to its worker** again, with the user's answer in the brief. Do not run the blocked task's commands yourself: you would act outside its brief and its report.
 
 5. **Retry.** A failed task with failures left comes back from `next` as `retry_tasks`. The next brief must say what went wrong.
+
+### Reopened dependants
+
+Setting a completed task back to `pending` (rework or a small fix) also sets its completed transitive dependants to `pending`, with `reopenedBy` naming that task. Their earlier work was built on, or tested against, output that is about to change. The CLI refuses to reopen a task while one of its dependants is `running`: record that dependant's result first.
+
+A reopened dependant runs as a new attempt of its own task, once the reopened task completes again. Dispatch it to its own role, never mark it completed without running it. In "Previous attempt feedback" of its brief, write:
+- that `<reopenedBy>` changed after this task completed, and what changed: the new result and `filesChanged` from its latest report;
+- the instruction to check its own work against that change and update only what the change requires. If nothing needs to change, it re-runs its checks and reports `completed` with no files changed.
 
 ## Failures and replanning
 
