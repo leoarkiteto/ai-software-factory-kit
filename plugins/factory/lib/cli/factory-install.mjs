@@ -20,10 +20,10 @@ Choices (same for plan and apply):
                                 default: ${I.DEFAULT_COMPONENTS.join(", ")}
   --settings local|shared       .claude/settings.local.json (default) or .claude/settings.json
   --deny                        also add the optional deny rules
-  --format|--lint|--typecheck|--test|--build CMD   validation command ("none" to leave unset)
+  --format|--lint|--typecheck|--test|--build|--security CMD   validation command ("none" to leave unset)
   --no-detect                   do not pre-fill validation commands from the repository`;
 
-const KINDS = ["format", "lint", "typecheck", "test", "build"];
+const KINDS = ["format", "lint", "typecheck", "test", "build", "security"];
 
 function parse(argv) {
   const opts = { _: [] };

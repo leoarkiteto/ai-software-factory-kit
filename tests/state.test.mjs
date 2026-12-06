@@ -156,6 +156,26 @@ test("validatePlan checks roles, worktree policy and FR coverage", () => {
 
 // ----------------------------------------------------------- scheduling
 
+test("each recorded security area needs a 'Security (<area>): …' acceptance criterion", () => {
+  const sec = (areas) => {
+    const c = classify({ scores: scores({ scope: 1, components: 1, risk: 2, testing: 1, complexity: 1 }), confidence: "high", rationale: "r", securityAreas: areas }, config);
+    return go(S.setClassification(wf(), c), "planning");
+  };
+  const withCriteria = (m, ...criteria) => S.setTasks(m, [{ ...task("T1"), acceptanceCriteria: ["works", ...criteria] }]);
+  const msgs = (m) => S.validatePlan(m, config).map((e) => e.message).join("\n");
+
+  const m = sec(["authorization", "injection"]);
+  assert.match(msgs(withCriteria(m)), /security area authorization has no acceptance criterion[\s\S]*security area injection/);
+  assert.match(msgs(withCriteria(m, "Security (authorization): a user cannot read another user's refund (403, test)")), /area injection/);
+  assert.equal(msgs(withCriteria(m, "Security (authorization): 403 for another user's refund", "Security (injection): amount is bound as a query parameter")), "");
+  assert.match(msgs(withCriteria(m, "Security (authorization): x", "Security (injection): y", "Security (xss): z")), /names security area "xss", which the classification does not record/);
+
+  // No areas recorded: plain criteria pass, a Security criterion asks to reclassify.
+  const plain = go(classified("standard"), "planning");
+  assert.equal(msgs(withCriteria(plain)), "");
+  assert.match(msgs(withCriteria(plain, "Security (web): output is escaped")), /does not record \(none\); reclassify/);
+});
+
 test("ready set respects dependencies", () => {
   const m = standardExecuting([task("T1"), task("T2"), task("T3", ["T1", "T2"])]);
   assert.deepEqual(S.readyTasks(m).map((t) => t.id), ["T1", "T2"]);

@@ -25,8 +25,17 @@ Confira com `factory-state config`. **Uma config inválida nunca é aplicada par
 "validation": {
   "commands": { "format": "npx prettier --write {file}", "lint": "npm run lint", "test": "npm test", "build": null },
   "preReview": ["lint", "typecheck", "test"],
-  "final": ["lint", "typecheck", "test", "build"],
+  "final": ["lint", "typecheck", "test", "build", "security"],
   "timeoutSeconds": 600
+}
+```
+
+**Scanners de segurança.** `security` roda os seus scanners: auditoria de dependências, SAST, varredura de segredos. A Factory nunca escolhe um scanner por você, e o `init` só propõe um a partir de um script `security` no `package.json` ou de um alvo do Makefile. O comando precisa sair com código diferente de zero quando encontra algo. Ele está no `final` por padrão, então uma falha bloqueia a conclusão até você aceitar o risco. Acrescente-o ao `preReview` para os revisores receberem a saída dele.
+
+```json
+"validation": {
+  "commands": { "security": "npm audit --audit-level=high && npx --no-install semgrep scan --error --config auto && gitleaks detect --no-banner" },
+  "preReview": ["lint", "test", "security"]
 }
 ```
 

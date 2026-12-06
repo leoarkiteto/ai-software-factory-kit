@@ -159,9 +159,35 @@ export function validatePlan(m, config, { requirementIds = [] } = {}) {
       errors.push({ path: `$.tasks[${i}].isolation`, message: "worktree isolation is disabled by config" });
     }
   }
+  errors.push(...securityCriteriaErrors(m));
   const referenced = new Set(m.tasks.flatMap((t) => t.requirementRefs ?? []));
   for (const r of requirementIds.filter((r) => r.startsWith("FR-"))) {
     if (!referenced.has(r)) errors.push({ path: "$.tasks", message: `${r} is not referenced by any task` });
+  }
+  return errors;
+}
+
+const SECURITY_CRITERION = /^Security \(([^)]*)\):\s*\S/;
+
+/**
+ * Every security area recorded at classification needs at least one task
+ * acceptance criterion "Security (<area>): …", so the reviewers check it and
+ * the final report traces it. Criteria naming an unrecorded area are refused.
+ */
+export function securityCriteriaErrors(m) {
+  const areas = m.classification?.securityAreas ?? [];
+  const covered = new Set();
+  const errors = [];
+  for (const [i, t] of m.tasks.entries()) {
+    for (const c of t.acceptanceCriteria) {
+      const hit = c.match(SECURITY_CRITERION);
+      if (!hit) continue;
+      if (areas.includes(hit[1])) covered.add(hit[1]);
+      else errors.push({ path: `$.tasks[${i}].acceptanceCriteria`, message: `"${c.slice(0, 60)}" names security area "${hit[1]}", which the classification does not record (${areas.join(", ") || "none"}); reclassify or fix the area` });
+    }
+  }
+  for (const a of areas.filter((x) => !covered.has(x))) {
+    errors.push({ path: "$.tasks", message: `security area ${a} has no acceptance criterion "Security (${a}): <testable requirement>"` });
   }
   return errors;
 }

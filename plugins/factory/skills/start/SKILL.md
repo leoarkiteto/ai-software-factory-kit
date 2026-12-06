@@ -43,7 +43,7 @@ Request: $ARGUMENTS
 
 7. **Classify.** Run `factory-state guide rubric` and score each dimension.
    - Write `.factory/workflows/<id>/inbox/classification.json`:
-     `{ "scores": { …all ten dimensions… }, "confidence": "low|medium|high", "rationale": "…", "evidence": ["path: fact", …], "discoveryJustified": false }`
+     `{ "scores": { …all ten dimensions… }, "confidence": "low|medium|high", "rationale": "…", "evidence": ["path: fact", …], "discoveryJustified": false, "securityAreas": ["authorization", …] }` (omit `securityAreas` when the change touches no security area in the rubric)
    - If the user forced a mode, add `"forceMode": "<mode>", "forceReason": "user requested --mode <mode>"`.
    - Run `factory-state classify <id> --file .factory/workflows/<id>/inbox/classification.json`.
    - Write `.factory/workflows/<id>/classification.md`, three to six lines: the mode, the decisive scores, and the evidence. Record it with `factory-state artifact <id> classification .factory/workflows/<id>/classification.md`.

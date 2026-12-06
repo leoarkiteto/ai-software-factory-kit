@@ -25,6 +25,15 @@
    - It refuses illegal transitions: for example, completing without the required independent reviews or with failing validation.
    - It rejects paths outside the repository.
 
+## Security checks in workflows
+
+The Factory does not run a security agent. It makes security part of the plan and of validation:
+
+- **Requirements before code.** The classification lists the security areas the change touches (injection, authentication, authorization, data, API input, web output, secrets and files, dependencies, AI). Each area needs at least one task acceptance criterion `Security (<area>): …` that names how it is verified. `factory-state tasks` refuses a plan that misses one.
+- **Review after code.** The independent code reviewer reports each of those criteria in `requirementsCoverage`, and marks it met only with a test or code that proves it. The final report lists them one per row.
+- **Scanners.** Configure `validation.commands.security` (dependency audit, SAST, secret scanning; see [configuration](configuration.md)). It runs at the end of every workflow, and a failure blocks completion until you accept the risk.
+- **What this does not cover.** No dynamic testing (DAST) and no penetration test: nothing runs the application. The reviewer is a model, so its security judgement is not a guarantee; scanners and tests are the objective part.
+
 ## What the guards do not do
 
 - **They are not a sandbox.** The guard reads the command text. It does not see what a script, an npm script, a Makefile target or `python -c` does. Put hard limits in `permissions.deny`, and use Claude Code's sandboxing if you need isolation.

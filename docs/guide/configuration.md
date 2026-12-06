@@ -25,8 +25,17 @@ Check it with `factory-state config`. **An invalid config is never partially app
 "validation": {
   "commands": { "format": "npx prettier --write {file}", "lint": "npm run lint", "test": "npm test", "build": null },
   "preReview": ["lint", "typecheck", "test"],
-  "final": ["lint", "typecheck", "test", "build"],
+  "final": ["lint", "typecheck", "test", "build", "security"],
   "timeoutSeconds": 600
+}
+```
+
+**Security scanners.** `security` runs your scanners: a dependency audit, SAST, secret scanning. The Factory never picks a scanner for you, and `init` proposes one only from a `security` script in `package.json` or a Makefile target. The command must exit non-zero on a finding. It is in `final` by default, so a failure blocks completion until you accept the risk. Add it to `preReview` to give the reviewers its output.
+
+```json
+"validation": {
+  "commands": { "security": "npm audit --audit-level=high && npx --no-install semgrep scan --error --config auto && gitleaks detect --no-banner" },
+  "preReview": ["lint", "test", "security"]
 }
 ```
 

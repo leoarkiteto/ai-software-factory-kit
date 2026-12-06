@@ -15,12 +15,12 @@ Workflow: `<id>` · Mode: <QUICK|STANDARD|FULL-SPEC> · Status: <COMPLETED|FAILE
 ## Requirements and acceptance
 | Ref | Status (met / partial / not_met / not_verifiable) | Evidence |
 |---|---|---|
-<QUICK: list the task's acceptance criteria instead.>
+<QUICK: list the task's acceptance criteria instead. List every `Security (<area>)` criterion as its own row, with the reviewer's status and evidence.>
 
 ## Validation (actually executed)
 | Kind | Command | Result |
 |---|---|---|
-<Unconfigured or skipped checks are listed as "skipped: not configured", never as passed.>
+<Unconfigured or skipped checks are listed as "skipped: not configured", never as passed. This includes `security` (scanners).>
 
 ## Review
 <Rounds, reviewers, outcomes. State explicitly whether the review was independent. If no review ran, say so and why.>

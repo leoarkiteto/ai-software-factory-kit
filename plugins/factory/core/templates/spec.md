@@ -16,6 +16,7 @@ Workflow: `<id>` · Provider: local · Discovery: <provider used>, see discovery
 
 ## Non-functional requirements
 - **NFR-1:** <performance / security / accessibility / compatibility…>
+<For each of the classification's `securityAreas`, one NFR written "**NFR-n** (security: <area>): …", covered by an AC. Its tasks carry it as a `Security (<area>)` criterion.>
 <or the single line "None identified.">
 
 ## Acceptance criteria

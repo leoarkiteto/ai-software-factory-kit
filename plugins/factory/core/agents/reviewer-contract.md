@@ -62,4 +62,6 @@ Every object holds only the keys shown above, and the report is rejected for any
 - a `requirementsCoverage` item has `ref`, `status` and optionally `evidence`;
 - a `findings` item has `id`, `severity`, `category`, `description`, `evidence`, `required`, and optionally `suggestedChange` and `taskId`. It never has `ref` or `status`. To tie a finding to a requirement, name the requirement in its `description` or `evidence`.
 
+Give each acceptance criterion written `Security (<area>): …` its own coverage item, with the criterion text as its reference. Mark it `met` only with evidence that proves it (a test that exercises it, or the code at file:line).
+
 `category` is one of: correctness, requirements, security, testing, error-handling, maintainability, conventions, regression, architecture, performance, scope. When a finding belongs to a specific task, set `taskId`.

@@ -1,0 +1,4 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { listOrders } from "../src/orders.js";
+test("lists only the customer's orders", () => assert.deepEqual(listOrders({ id: "c-1" }).map((o) => o.id), ["o-1"]));

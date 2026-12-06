@@ -1,0 +1,7 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { listOrders, getOrder } from "../src/orders.js";
+test("lists only the customer's orders", () => assert.deepEqual(listOrders({ id: "c-1" }).map((o) => o.id), ["o-1"]));
+test("returns an order's details", () =>
+  assert.deepEqual(getOrder({ id: "c-1" }, "o-1"), { id: "o-1", total: 4200, status: "paid", shippingAddress: "1 Main St" }));
+test("returns null for an unknown order", () => assert.equal(getOrder({ id: "c-1" }, "missing"), null));

@@ -37,6 +37,11 @@ Illustrative only: the text of this plan is the plan of record. If a diagram dis
 | ID | Title | Role | Depends on | Scope |
 |---|---|---|---|---|
 
+## Security requirements
+<When the classification records `securityAreas`: one row per area, with the requirement, the task whose `Security (<area>)` criterion carries it, and how it is verified (test, the `security` validation command, or the file to check). Otherwise the single line "No security areas recorded.">
+| Area | Requirement | Task | Verified by |
+|---|---|---|---|
+
 ## Validation strategy
 <Which configured commands run when; new tests required; how each AC is verified.>
 

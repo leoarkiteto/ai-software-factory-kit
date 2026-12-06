@@ -35,7 +35,7 @@ export function suggestMode(scores, config) {
 
 /**
  * Build a validated classification object.
- * input: { scores, confidence, rationale, evidence?, discoveryJustified?,
+ * input: { scores, confidence, rationale, evidence?, discoveryJustified?, securityAreas?,
  *          forceMode?, forceBy? ("user"|"config"|"escalation"), forceReason? }
  */
 export function classify(input, config) {
@@ -45,6 +45,7 @@ export function classify(input, config) {
 
   const result = { mode: suggestedMode, suggestedMode, scores, total, confidence, discoveryJustified, rationale };
   if (evidence?.length) result.evidence = evidence;
+  if (input.securityAreas?.length) result.securityAreas = input.securityAreas;
   if (escalatedBy.length && totalScore(scores) < config.classification.thresholds.fullSpec) {
     result.rationale = `${rationale} [escalated to full_spec: ${escalatedBy.join(", ")} scored 2]`;
   }

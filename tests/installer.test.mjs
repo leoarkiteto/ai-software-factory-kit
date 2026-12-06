@@ -29,6 +29,8 @@ test("detects validation command candidates per ecosystem", () => {
   w("package.json", JSON.stringify({ scripts: { test: "vitest", lint: "eslint .", "type-check": "tsc", build: "vite build" } }));
   w("pnpm-lock.yaml", "");
   assert.deepEqual(I.detectCommands(repo).commands, { test: "pnpm test", lint: "pnpm run lint", typecheck: "pnpm run type-check", build: "pnpm run build" });
+  w("package.json", JSON.stringify({ scripts: { test: "vitest", security: "npm audit --audit-level=high && gitleaks detect" } }));
+  assert.equal(I.detectCommands(repo).commands.security, "pnpm run security", "a security script is proposed, never invented");
   rmSync(join(repo, "package.json"));
   w("go.mod", "module x");
   assert.equal(I.detectCommands(repo).commands.test, "go test ./...");

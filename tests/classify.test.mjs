@@ -33,6 +33,12 @@ test("uncertainty alone does not escalate", () => {
   assert.equal(r.discoveryJustified, true);
 });
 
+test("securityAreas are kept when given, omitted when empty, and limited to the rubric's areas", () => {
+  assert.deepEqual(classify({ ...base, scores: scores({ risk: 2 }), securityAreas: ["authentication", "data"] }, config).securityAreas, ["authentication", "data"]);
+  assert.equal("securityAreas" in classify({ ...base, scores: scores(), securityAreas: [] }, config), false);
+  assert.throws(() => classify({ ...base, scores: scores({ risk: 2 }), securityAreas: ["xss"] }, config), ClassificationError);
+});
+
 test("discoveryJustified requires uncertainty = 2", () => {
   assert.throws(() => classify({ ...base, scores: scores({ uncertainty: 1 }), discoveryJustified: true }, config), ClassificationError);
 });
