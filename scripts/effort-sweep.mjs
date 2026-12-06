@@ -33,10 +33,16 @@ export const ARMS = {
     },
     execution: { raiseEffortOnRetry: true },
   },
+  // One role kind at a time, first attempt only (no raise), to see what a level buys.
+  "worker-low": { effort: { worker: { standard: "low" } }, execution: { raiseEffortOnRetry: false } },
+  "worker-medium": { effort: { worker: { standard: "medium" } }, execution: { raiseEffortOnRetry: false } },
+  "worker-high": { effort: { worker: { standard: "high" } }, execution: { raiseEffortOnRetry: false } },
+  "design-low": { roles: { "design-worker": { effort: { quick: "low", standard: "low", full_spec: "low" } } } },
+  "design-medium": { roles: { "design-worker": { effort: { quick: "medium", standard: "medium", full_spec: "medium" } } } },
 };
 
 // Cases where the orchestrator dispatches a subagent, so the effort settings apply.
-export const DEFAULT_CASES = ["task-retry-with-feedback", "design-repo-image-note"];
+export const DEFAULT_CASES = ["task-retry-with-feedback", "design-repo-image-note", "cron-next-run-standard"];
 const SEP = "--";
 
 function list(flag, fallback) {
@@ -114,6 +120,7 @@ export function compare(result) {
       score: mean(ok.map((r) => r.score)),
       passRate: mean(ok.map((r) => (r.score === 1 ? 1 : 0))),
       costUsd: mean(ok.map((r) => r.costUsd ?? 0)),
+      turns: mean(ok.map((r) => r.turns ?? 0)),
     });
   }
   return rows;
@@ -140,10 +147,10 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop()
       process.exit(1);
     }
     const fmt = (v, d) => (v === null ? "-" : v.toFixed(d));
-    console.log("case".padEnd(28) + "arm".padEnd(10) + "ok/runs".padStart(8) + "score".padStart(7) + "pass".padStart(6) + "$/run".padStart(8));
+    console.log("case".padEnd(28) + "arm".padEnd(10) + "ok/runs".padStart(8) + "score".padStart(7) + "pass".padStart(6) + "$/run".padStart(8) + "turns".padStart(7));
     for (const r of rows.sort((x, y) => x.case.localeCompare(y.case) || x.arm.localeCompare(y.arm))) {
       console.log(r.case.padEnd(28) + r.arm.padEnd(10) + `${r.runs - r.errors}/${r.runs}`.padStart(8) +
-        fmt(r.score, 2).padStart(7) + fmt(r.passRate, 2).padStart(6) + fmt(r.costUsd, 3).padStart(8));
+        fmt(r.score, 2).padStart(7) + fmt(r.passRate, 2).padStart(6) + fmt(r.costUsd, 3).padStart(8) + fmt(r.turns, 0).padStart(7));
     }
     if (rows.some((r) => r.errors)) console.log("\nRuns that ended on an error (see their `error` field) are left out of score and cost. Re-run those cases.");
   } else {

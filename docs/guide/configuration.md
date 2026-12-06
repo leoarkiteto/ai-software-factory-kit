@@ -48,6 +48,8 @@ Check it with `factory-state config`. **An invalid config is never partially app
 "roles": { "qa-worker": { "effort": { "standard": "high" } } }
 ```
 
+The `design-worker` is a researcher, but it has its own effort map in the defaults, because reading a design is different work from reading documentation (and runs on a different model). Change it under `roles.design-worker.effort`, not under `effort.researcher`.
+
 A task that runs again, after a failure or a review that asked for changes, gets one level more than its mode's level (`medium` becomes `high`), once. Set `"execution": { "raiseEffortOnRetry": false }` to keep the same level.
 
 The orchestrator itself runs at your session's effort (`/effort`). The `CLAUDE_CODE_EFFORT_LEVEL` environment variable overrides every level above.

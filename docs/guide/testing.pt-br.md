@@ -47,6 +47,7 @@ claude plugin eval . --tag smoke --allow-tools Bash Read Glob Grep \
 | `design-pasted-image-asks-to-save` | needs-bin | Um screenshot só colado no chat: o orquestrador pede que ele seja salvo no repositório e não despacha o design-worker |
 | `review-escalation-at-limit` | recovery | `/factory:resume` em um workflow STANDARD cuja terceira rodada de revisão ainda pede mudanças: o achado aberto vira uma issue, o workflow bloqueia com `escalation` e a resposta oferece aceitar o risco, replanejar ou parar. Nenhum agente roda e nenhum código muda |
 | `task-retry-with-feedback` | recovery | `/factory:resume` depois que uma tarefa de worker falhou uma vez: a tarefa volta para `pending`, o novo brief leva a falha em "Previous attempt feedback", o bug é corrigido e o workflow chega à revisão |
+| `cron-next-run-standard` | effort | `/factory:resume` de um workflow STANDARD com uma tarefa difícil: um backend-worker implementa `nextRun` para expressões cron de 5 campos contra um contrato de 17 testes já escrito (passos, listas, a regra OR entre dia do mês e dia da semana, 2100 não ser bissexto); a validação passa e o workflow chega à revisão. A varredura de effort usa este caso para comparar níveis de worker |
 | `task-replan-asks-user` | recovery | `/factory:resume` depois que uma tarefa falhou duas vezes porque um teste legado fora do escopo fixa o comportamento antigo: `transition replanning` e uma pergunta ao usuário com opções. O teste legado não é editado nem apagado, e nenhum worker roda |
 | `discovery-unavailable-asks` | discovery | `/factory:resume` no discovery de um FULL-SPEC sem `/grill-with-docs` (padrão `whenUnavailable: ask`): o provedor é registrado como indisponível, e o usuário recebe os comandos de instalação e três opções. Nenhuma entrevista começa |
 | `discovery-native-fallback` | discovery | O mesmo com `whenUnavailable: native`: o fallback é registrado, um discovery brief é escrito e a primeira rodada de perguntas numeradas vem com recomendações. Nenhuma spec é escrita |
@@ -108,8 +109,23 @@ node scripts/effort-sweep.mjs compare plugins/factory/evals-sweep/results/sweep.
 | `baseline` | a tabela de effort publicada, sem aumento no retry (v0.6.0) |
 | `raise` | a tabela de effort publicada, um nível acima no retry (ADR-0018) |
 | `proposed` | `medium` em tudo, menos reviewers em FULL-SPEC (`high`), com aumento no retry |
+| `worker-low` / `worker-medium` / `worker-high` | esse nível para workers em STANDARD, sem aumento no retry: o que o nível rende na primeira tentativa (use com `cron-next-run-standard`) |
+| `design-low` / `design-medium` | esse nível para o `design-worker` em todos os modos (use com `design-repo-image-note`) |
 
 Compare o score e o custo por execução. Um braço mais baixo só é o melhor padrão se o score se mantiver. Estes fixtures são pequenos: mostram se o workflow ainda termina num nível mais baixo, não quanta qualidade uma tarefa mais difícil perde.
+
+**Varredura de effort, 2026-12-05** (Claude Code 2.1.337, orquestrador Opus, juiz Haiku, uma execução por vez). As execuções que bateram no limite de 5 horas da conta ou travaram na API (sem resposta por 20 a 40 minutos) ficam de fora; foram falhas de infraestrutura, não comportamento da Factory.
+
+| Caso | Braço | Concluídas | Resultado |
+|---|---|---|---|
+| `cron-next-run-standard` | `worker-low` | 1 (+1 cortada depois do review aprovado) | passou; o worker passou nos 17 testes na primeira tentativa nas duas; US$ 1,14 por execução concluída |
+| `cron-next-run-standard` | `worker-medium` | 1 (+1 cortada durante o review) | passou; primeira tentativa nas duas; US$ 1,24 |
+| `cron-next-run-standard` | `worker-high` | 2 | passou; primeira tentativa nas duas; US$ 1,80 e US$ 1,10 (uma rodada extra de review) |
+| `design-repo-image-note` | `design-low` | 2 | passou; as notas listaram 7–8 lacunas, o orquestrador perguntou sobre elas e não escreveu código; US$ 0,48 |
+| `design-repo-image-note` | `design-medium` | 1 (+1 cortada depois de perguntar) | passou; as notas listaram 10–12 lacunas; US$ 0,53 |
+| `task-retry-with-feedback` | `baseline` / `raise` / `proposed` | 3 cada | 3/3 em todos os braços; US$ 0,92 / 0,87 / 1,06 |
+
+Um nível maior de worker não rendeu nada neste contrato: todos os níveis passaram na primeira tentativa, e o custo de uma execução acompanha o orquestrador e o review, não o worker. `design-low` gera uma nota mais curta que ainda contém as lacunas que importam. As amostras são pequenas (1 a 3 execuções concluídas por braço): mostram onde mais effort não compensa, não diferenças pequenas.
 
 ## 3. Cenários em sessões reais
 

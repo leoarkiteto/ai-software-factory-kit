@@ -227,7 +227,12 @@ test("the research-worker is a read-only researcher on the light tier", () => {
 
 test("the design-worker is a read-only researcher on the efficient tier, with Figma tools only", () => {
   const defaults = loadDefaults();
-  assert.deepEqual(defaults.roles["design-worker"], { agent: "factory:design-worker", kind: "researcher", model: "efficient", enabled: true });
+  assert.deepEqual(defaults.roles["design-worker"], { agent: "factory:design-worker", kind: "researcher", model: "efficient", enabled: true,
+    effort: { quick: "low", standard: "medium", full_spec: "medium" } });
+  // Its own effort map: changing the researcher kind's levels does not move it.
+  const moved = resolveConfig({ schemaVersion: 1, effort: { researcher: { quick: "high" } } }).config;
+  assert.equal(resolveEffort(moved, "design-worker", "quick"), "low");
+  assert.equal(resolveEffort(moved, "research-worker", "quick"), "high");
   assert.equal(resolveModel(defaults, "design-worker"), "sonnet");
 
   const agent = readFileSync(new URL("../plugins/factory/agents/design-worker.md", import.meta.url), "utf8");
