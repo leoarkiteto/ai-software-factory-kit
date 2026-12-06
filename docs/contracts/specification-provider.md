@@ -20,7 +20,7 @@ Whatever provider produces it, the spec must contain the sections below, with st
 | Validation requirements | How each AC will be verified: test type, command, or manual check |
 | Open questions | Must be empty, or each item marked *non-blocking* with a chosen default |
 
-### Completeness check (deterministic: `factory-state spec-check`, enforced on `specifying → planning`)
+### Completeness check (deterministic: `fabwright-state spec-check`, enforced on `specifying → planning`)
 
 The spec **fails** the check when any of the following is true:
 
@@ -39,13 +39,13 @@ The check does not judge *quality*. Quality is judged by the user's approval and
 
 ### 2.1 `local` (always available)
 
-The template lives at `plugins/factory/core/templates/spec.md` (Phase 5). Output goes to `.factory/workflows/<id>/spec.md`. STANDARD workflows use a reduced form: Summary, Scope, FR, AC, Validation.
+The template lives at `plugins/fabwright/core/templates/spec.md` (Phase 5). Output goes to `.fabwright/workflows/<id>/spec.md`. STANDARD workflows use a reduced form: Summary, Scope, FR, AC, Validation.
 
 ### 2.2 `spec-kit` (optional, verified against 1.0.1)
 
 **Detection.** `.specify/init-options.json` exists, its `speckit_version` is ≥ 1.0.0, and `.claude/skills/speckit-specify/SKILL.md` exists. Record `providers.specification.version`.
 
-**Selection.** Spec Kit is used when `specification.provider` is `spec-kit`, or when it is `auto` and Spec Kit is detected. If it is forced but undetected, the Factory reports this and falls back to `local`, never running `specify init` implicitly, since that writes into the repo.
+**Selection.** Spec Kit is used when `specification.provider` is `spec-kit`, or when it is `auto` and Spec Kit is detected. If it is forced but undetected, Fabwright reports this and falls back to `local`, never running `specify init` implicitly, since that writes into the repo.
 
 **Invocation.** The `speckit-*` skills are model-invocable.
 
@@ -53,16 +53,16 @@ The template lives at `plugins/factory/core/templates/spec.md` (Phase 5). Output
 |---|---|---|
 | Specify | `speckit-specify` | Input: request + `discovery-summary.md` content |
 | Clarify | `speckit-clarify` | Only if its spec has unresolved markers |
-| Plan | `speckit-plan` | Used as the *technical plan input*; the Factory still produces its own task DAG |
+| Plan | `speckit-plan` | Used as the *technical plan input*; Fabwright still produces its own task DAG |
 | — | `speckit-tasks`, `speckit-implement`, `speckit-taskstoissues` | **Not used.** Decomposition and execution belong to the orchestrator |
 
-**Mapping** (verified against the 1.0.1 `spec-template.md`). `manifest.artifacts.spec` points to `specs/<feature>/spec.md`. `artifacts.plan` points to the Factory's `plan.md`, which links Spec Kit's `plan.md`. Spec Kit's files are never rewritten.
+**Mapping** (verified against the 1.0.1 `spec-template.md`). `manifest.artifacts.spec` points to `specs/<feature>/spec.md`. `artifacts.plan` points to Fabwright's `plan.md`, which links Spec Kit's `plan.md`. Spec Kit's files are never rewritten.
 
-| Spec Kit section | Factory contract |
+| Spec Kit section | Fabwright contract |
 |---|---|
 | `Functional Requirements` → `FR-001…` | `FR-n`; IDs used as-is |
 | `Success Criteria` → `SC-001…` | Measurable outcomes; referenced directly as `SC-n` and treated as acceptance criteria |
-| `User Story N` → `Acceptance Scenarios` (unnumbered) | The Factory assigns `AC-n` in a mapping table in `plan.md` (`AC-3 = User Story 2, scenario 1`) |
+| `User Story N` → `Acceptance Scenarios` (unnumbered) | Fabwright assigns `AC-n` in a mapping table in `plan.md` (`AC-3 = User Story 2, scenario 1`) |
 | `Edge Cases` | Edge cases |
 | `Assumptions` | Constraints and assumptions |
 | `[NEEDS CLARIFICATION: …]` markers | Open questions; any remaining marker fails the completeness check, so run `speckit-clarify` |

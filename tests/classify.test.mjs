@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { classify, suggestMode, needsConfirmation, reviewRequired, DIMENSIONS, ClassificationError } from "../plugins/factory/lib/classify.mjs";
-import { loadDefaults, resolveConfig } from "../plugins/factory/lib/contracts.mjs";
+import { classify, suggestMode, needsConfirmation, reviewRequired, DIMENSIONS, ClassificationError } from "../plugins/fabwright/lib/classify.mjs";
+import { loadDefaults, resolveConfig } from "../plugins/fabwright/lib/contracts.mjs";
 
 const config = loadDefaults();
 const scores = (over = {}) => Object.fromEntries(DIMENSIONS.map((d) => [d, over[d] ?? 0]));

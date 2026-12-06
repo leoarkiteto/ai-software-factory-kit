@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import * as S from "../plugins/factory/lib/state.mjs";
-import { classify, DIMENSIONS } from "../plugins/factory/lib/classify.mjs";
-import { loadDefaults, resolveConfig } from "../plugins/factory/lib/contracts.mjs";
+import * as S from "../plugins/fabwright/lib/state.mjs";
+import { classify, DIMENSIONS } from "../plugins/fabwright/lib/classify.mjs";
+import { loadDefaults, resolveConfig } from "../plugins/fabwright/lib/contracts.mjs";
 
 const config = loadDefaults();
 const T0 = "2026-11-09T10:00:00.000Z";
@@ -32,7 +32,7 @@ function completeAll(m) {
 }
 
 const review = (attempt, outcome, kind = "code", independent = true) =>
-  ({ attempt, kind, reviewer: `factory:${kind}-reviewer`, outcome, independent, report: `.factory/r/${attempt}-${kind}.json` });
+  ({ attempt, kind, reviewer: `fabwright:${kind}-reviewer`, outcome, independent, report: `.fabwright/r/${attempt}-${kind}.json` });
 
 // ------------------------------------------------------------ creation
 
@@ -87,7 +87,7 @@ test("discovery must be completed before specifying; spec before planning", () =
   m = S.setProvider(m, "discovery", { requested: "grill-with-docs", used: "grill-with-docs", status: "completed", evidence: "GLOSSARY.md changed" });
   m = go(m, "specifying");
   assert.throws(() => go(m, "planning"), /no spec artifact/);
-  m = S.setArtifact(m, "spec", ".factory/workflows/x/spec.md");
+  m = S.setArtifact(m, "spec", ".fabwright/workflows/x/spec.md");
   assert.equal(go(m, "planning").status, "planning");
 });
 
@@ -210,7 +210,7 @@ test("tasks cannot start with unmet dependencies or outside executing", () => {
 
 test("every agent that runs a task is kept in implementedBy, while assignment holds the latest", () => {
   let m = standardExecuting([task("T1")]);
-  m = S.updateTask(m, "T1", { status: "running", agent: "factory:frontend-worker", model: "sonnet" }, config);
+  m = S.updateTask(m, "T1", { status: "running", agent: "fabwright:frontend-worker", model: "sonnet" }, config);
   m = S.updateTask(m, "T1", { status: "completed", result: "ok" }, config);
   // The orchestrator fixes the completed task itself, as a new attempt.
   m = S.updateTask(m, "T1", { status: "pending" }, config);
@@ -219,8 +219,8 @@ test("every agent that runs a task is kept in implementedBy, while assignment ho
   const t = m.tasks.find((x) => x.id === "T1");
   assert.equal(t.attempts, 2);
   assert.deepEqual(t.assignment, { agent: "orchestrator", model: null, effort: null });
-  assert.deepEqual(t.implementedBy, ["factory:frontend-worker", "orchestrator"]);
-  assert.deepEqual(S.taskImplementers({ assignment: { agent: "factory:qa-worker" } }), ["factory:qa-worker"], "older manifests fall back to assignment");
+  assert.deepEqual(t.implementedBy, ["fabwright:frontend-worker", "orchestrator"]);
+  assert.deepEqual(S.taskImplementers({ assignment: { agent: "fabwright:qa-worker" } }), ["fabwright:qa-worker"], "older manifests fall back to assignment");
   assert.deepEqual(S.taskImplementers({}), []);
 });
 
@@ -360,7 +360,7 @@ test("completion requires a final report and no failing validation", () => {
   let m = go(S.setTasks(classified("quick"), [task("T1")]), "executing");
   m = go(completeAll(m), "integrating");
   assert.throws(() => go(m, "completed"), /no final report/);
-  m = S.setArtifact(m, "finalReport", ".factory/workflows/x/final-report.md");
+  m = S.setArtifact(m, "finalReport", ".fabwright/workflows/x/final-report.md");
   m = S.addValidation(m, { kind: "test", command: "npm test", status: "failed", exitCode: 1 });
   assert.throws(() => go(m, "completed"), /validation failing: npm test/);
   m = S.addValidation(m, { kind: "test", command: "npm test", status: "passed", exitCode: 0 });
@@ -373,7 +373,7 @@ test("a pre-existing validation failure can be accepted by the user, recorded as
   // unrelated tests without the user's approval.
   let m = go(S.setTasks(classified("quick"), [task("T1")]), "executing");
   m = go(completeAll(m), "integrating");
-  m = S.setArtifact(m, "finalReport", ".factory/workflows/x/final-report.md");
+  m = S.setArtifact(m, "finalReport", ".fabwright/workflows/x/final-report.md");
   m = S.addValidation(m, { kind: "test", command: "make check", status: "failed", exitCode: 2 });
   assert.throws(() => go(m, "completed"), /validation failing: make check.*--user-approved/);
   assert.throws(() => go(m, "completed", { userApproved: true }), /accepted_risk/);
@@ -398,7 +398,7 @@ test("full FULL-SPEC path end to end", () => {
   let m = go(classified("full_spec"), "discovering");
   m = S.setProvider(m, "discovery", { requested: "grill-with-docs", used: "grill-with-docs", status: "completed", evidence: "docs/adr/0004 added" });
   m = go(m, "specifying");
-  m = S.setArtifact(m, "spec", ".factory/workflows/x/spec.md");
+  m = S.setArtifact(m, "spec", ".fabwright/workflows/x/spec.md");
   m = go(m, "planning");
   m = S.setTasks(m, [task("T1", [], ["src/api/**"]), task("T2", ["T1"], ["web/**"], "frontend-worker"), task("T3", ["T1"], ["tests/**"], "qa-worker")]);
   m = go(m, "executing");
@@ -413,7 +413,7 @@ test("full FULL-SPEC path end to end", () => {
   m = S.addReview(m, review(1, "APPROVED"));
   m = S.addReview(m, review(1, "APPROVED", "architecture"));
   m = go(m, "integrating");
-  m = S.setArtifact(m, "finalReport", ".factory/workflows/x/final-report.md");
+  m = S.setArtifact(m, "finalReport", ".fabwright/workflows/x/final-report.md");
   m = go(m, "completed");
   assert.deepEqual(m.history.map((h) => h.to), ["classifying", "discovering", "specifying", "planning", "executing", "reviewing", "integrating", "completed"]);
   assert.deepEqual(S.validateManifest(m), []);
@@ -460,8 +460,8 @@ test("researchers cannot take DAG tasks, and research notes accumulate as a list
   m = S.setTasks(m, [task("T1", [], ["a/**"], "research-worker")]);
   assert.match(S.validatePlan(m, config).map((e) => e.message).join("\n"), /research-worker is not a worker/);
 
-  m = S.setArtifact(m, "research", ".factory/workflows/x/research/R1.md");
-  m = S.setArtifact(m, "research", ".factory/workflows/x/research/R2.md");
-  m = S.setArtifact(m, "research", ".factory/workflows/x/research/R1.md");
-  assert.deepEqual(m.artifacts.research, [".factory/workflows/x/research/R1.md", ".factory/workflows/x/research/R2.md"]);
+  m = S.setArtifact(m, "research", ".fabwright/workflows/x/research/R1.md");
+  m = S.setArtifact(m, "research", ".fabwright/workflows/x/research/R2.md");
+  m = S.setArtifact(m, "research", ".fabwright/workflows/x/research/R1.md");
+  assert.deepEqual(m.artifacts.research, [".fabwright/workflows/x/research/R1.md", ".fabwright/workflows/x/research/R2.md"]);
 });

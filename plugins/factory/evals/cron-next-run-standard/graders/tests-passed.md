@@ -1,5 +1,0 @@
----
-type: tool_used
-tool: Bash
-input_match: "factory-state\\s+validation\\s+\\S+\\s+--kind\\s+test\\s+--status\\s+passed"
----

@@ -5,25 +5,25 @@
 The kit has two layers (contract: [installation.md](../contracts/installation.md)).
 
 1. **The plugin.** Claude Code's plugin manager installs, updates and removes it. It writes nothing into your repositories.
-2. **The repository integration** (optional, per repository). `/factory:init` adds it, with your approval for each file.
+2. **The repository integration** (optional, per repository). `/fabwright:init` adds it, with your approval for each file.
 
 ## 1. Install the plugin
 
 ```bash
-claude plugin marketplace add leoarkiteto/ai-software-factory-kit             # from GitHub
-# or from a local clone:  claude plugin marketplace add /path/to/ai-software-factory-kit
-claude plugin install factory@ai-software-factory-kit             # add --scope project to share it with the repository
+claude plugin marketplace add leoarkiteto/fabwright             # from GitHub
+# or from a local clone:  claude plugin marketplace add /path/to/fabwright
+claude plugin install fabwright@fabwright             # add --scope project to share it with the repository
 ```
 
 Installing from GitHub uses your git credentials. If the repository is private, each person needs read access to it.
 
-Check it: `claude plugin list` shows `factory`, and `/factory:start` appears in the slash-command menu.
+Check it: `claude plugin list` shows `fabwright`, and `/fabwright:start` appears in the slash-command menu.
 
 **Requirements:**
 - Claude Code ≥ 2.1.319 (the version the kit was verified on). Evals need ≥ 2.1.269.
 - Node.js ≥ 18 on `PATH`. The plugin's `bin/` tools and hooks run with `node`.
 
-The plugin works without `init`: it uses the defaults and creates `.factory/workflows/` on the first workflow.
+The plugin works without `init`: it uses the defaults and creates `.fabwright/workflows/` on the first workflow.
 
 ### Optional integrations
 
@@ -32,16 +32,16 @@ The plugin works without `init`: it uses the defaults and creates `.factory/work
 | `/grill-with-docs` | FULL-SPEC discovery (domain questions, `GLOSSARY.md`, ADRs) | `claude plugin install mattpocock-skills@claude-plugins-official`, or `npx skills add mattpocock/skills` |
 | GitHub Spec Kit 1.x | FULL-SPEC specification (`speckit-specify`, `clarify`, `plan`) | `specify init --here --integration claude` in the repository |
 
-The Factory detects both (`factory-state providers`) and never installs them itself. Without them, FULL-SPEC uses its own discovery fallback and local spec templates.
+Fabwright detects both (`fabwright-state providers`) and never installs them itself. Without them, FULL-SPEC uses its own discovery fallback and local spec templates.
 
-## 2. Set up a repository: `/factory:init`
+## 2. Set up a repository: `/fabwright:init`
 
-Run `/factory:init` inside Claude Code in the target repository. It:
+Run `/fabwright:init` inside Claude Code in the target repository. It:
 
 1. **Inspects** the repository, read-only: git state, validation command candidates from `package.json`, `Makefile`, `pyproject.toml`, `Cargo.toml` and `go.mod`, existing settings and rules, Spec Kit, glossary and ADRs.
 2. **Asks** which components you want and where the permission rules go.
 3. **Shows a plan** with a preview of every change and a plan hash.
-4. **Writes nothing until you approve.** It then applies exactly that plan (`factory-install apply --plan-hash …`, which refuses if anything changed since).
+4. **Writes nothing until you approve.** It then applies exactly that plan (`fabwright-install apply --plan-hash …`, which refuses if anything changed since).
 5. **Verifies:**
    - the config is valid;
    - the settings files parse;
@@ -50,63 +50,74 @@ Run `/factory:init` inside Claude Code in the target repository. It:
 
 | Component | File | Default |
 |---|---|---|
-| `config` | `.factory/config.json`: schema version plus the validation commands you confirmed | recommended |
-| `gitignore-block` | marked block in `.gitignore` ignoring `.factory/workflows/` | recommended |
-| `settings-permissions` | adds `Bash(factory-state *)` and `Edit(/.factory/**)` to `.claude/settings.local.json` (or `.claude/settings.json`) | recommended |
+| `config` | `.fabwright/config.json`: schema version plus the validation commands you confirmed | recommended |
+| `gitignore-block` | marked block in `.gitignore` ignoring `.fabwright/workflows/` | recommended |
+| `settings-permissions` | adds `Bash(fabwright-state *)` and `Edit(/.fabwright/**)` to `.claude/settings.local.json` (or `.claude/settings.json`) | recommended |
 | `settings-permissions` with deny rules | adds `Read(./.env)`, `Read(./.env.*)`, `Read(./**/*.pem)`, `Read(./**/*.key)`, `Read(./**/secrets/**)` and `Bash(git push *)` to `permissions.deny`. They apply in **every** session | optional |
 | `discovery-permissions` | adds `Read(~/.claude/skills/domain-modeling/**)` to the same settings file, so `/grill-with-docs` can read its format files (`GLOSSARY-FORMAT.md`, `ADR-FORMAT.md`) without asking. Read only; writing `GLOSSARY.md` and `docs/adr/` still asks. Skipped when the skill is in the repository (no rule needed) or not in `~/.claude/skills/` | optional; offered when `/grill-with-docs` is installed in user scope |
-| `rules` | `.claude/rules/factory-workflow.md`: short standing instructions | optional |
+| `rules` | `.claude/rules/fabwright-workflow.md`: short standing instructions | optional |
 | `claude-md-block` | marked block in `CLAUDE.md` | optional; prefer `rules` |
 
 **Why the allow rules.** A skill pre-approves its tools only for its own turn, and that approval ends once delegated workers return. Without the two rules, Claude Code asks every time the orchestrator records a result (ADR-0010). Both rules are narrow:
-- `factory-state` only writes validated state under `.factory/`;
-- the edit rule only covers `.factory/`.
+- `fabwright-state` only writes validated state under `.fabwright/`;
+- the edit rule only covers `.fabwright/`.
 
-What `init` records: `.factory/install.json`, a receipt with a hash of every file, block or set of entries it owns.
+What `init` records: `.fabwright/install.json`, a receipt with a hash of every file, block or set of entries it owns.
 
 The same steps work from a shell:
 
 ```bash
-factory-install inspect
-factory-install plan --components config,gitignore-block,settings-permissions --test "npm test"
-factory-install apply --plan-hash <hash> --components config,gitignore-block,settings-permissions --test "npm test"
-factory-install status
+fabwright-install inspect
+fabwright-install plan --components config,gitignore-block,settings-permissions --test "npm test"
+fabwright-install apply --plan-hash <hash> --components config,gitignore-block,settings-permissions --test "npm test"
+fabwright-install status
 ```
 
-(`factory-install` is on the `PATH` inside Claude Code. From a terminal, use `<plugin dir>/bin/factory-install`.)
+(`fabwright-install` is on the `PATH` inside Claude Code. From a terminal, use `<plugin dir>/bin/fabwright-install`.)
 
 ## 3. Team rollout
 
-Commit `.factory/config.json`, plus `.claude/settings.json` and `.claude/rules/factory-workflow.md` if you chose them. To offer the plugin to everyone who opens the repository, add this to `.claude/settings.json`:
+Commit `.fabwright/config.json`, plus `.claude/settings.json` and `.claude/rules/fabwright-workflow.md` if you chose them. To offer the plugin to everyone who opens the repository, add this to `.claude/settings.json`:
 
 ```json
 {
   "extraKnownMarketplaces": {
-    "ai-software-factory-kit": { "source": { "source": "github", "repo": "leoarkiteto/ai-software-factory-kit" } }
+    "fabwright": { "source": { "source": "github", "repo": "leoarkiteto/fabwright" } }
   },
-  "enabledPlugins": { "factory@ai-software-factory-kit": true }
+  "enabledPlugins": { "fabwright@fabwright": true }
 }
 ```
 
 - The marketplace key is the `name` in `.claude-plugin/marketplace.json`.
 - `extraKnownMarketplaces` takes effect after a collaborator accepts the folder trust dialog.
-- Each collaborator still installs the plugin once: `claude plugin install factory@ai-software-factory-kit --scope project`.
+- Each collaborator still installs the plugin once: `claude plugin install fabwright@fabwright --scope project`.
 
 These shapes come from the Claude Code docs as of 2026-11-10. The kit has not exercised a team rollout.
 
 ## 4. Update
 
-- **Plugin:** `claude plugin update factory@ai-software-factory-kit` (or marketplace auto-update).
-- **Repository integration:** run `/factory:init` again.
-  - Unmodified Factory-owned content is updated when the kit's version changed. Missing files are offered for re-creation.
+- **Plugin:** `claude plugin update fabwright@fabwright` (or marketplace auto-update).
+- **Repository integration:** run `/fabwright:init` again.
+  - Unmodified Fabwright-owned content is updated when the kit's version changed. Missing files are offered for re-creation.
   - Anything you edited is reported as `user-modified` and left alone.
+
+### From 0.7 or earlier (AI Software Factory Kit)
+
+Until 0.7.0-beta the kit was called AI Software Factory Kit: plugin `factory`, marketplace `ai-software-factory-kit`, state in `.factory/`. Since 0.8.0-beta it is Fabwright (ADR-0021).
+
+1. Swap the plugin: `claude plugin uninstall factory`, then add the marketplace again and run `claude plugin install fabwright@fabwright` (section 1). GitHub redirects the old repository URL.
+2. In each repository, run `/fabwright:init`. It finds the old `.factory/` and first shows a migration plan (`fabwright-install migrate`). Nothing is written until you approve it.
+   - `.factory/` becomes `.fabwright/`, workflows included. Old paths and `factory:` agent names inside it are rewritten, so a paused workflow resumes with `/fabwright:resume`.
+   - The old `.gitignore` and `CLAUDE.md` blocks, the old rules file and the two old permission rules are removed if you have not edited them. `init` then installs them again under the new names.
+   - Anything you edited is left in place and reported, so you can remove it by hand.
+3. If you shared `.claude/settings.json` or `enabledPlugins` with your team, update the plugin and marketplace names there too.
 
 ## 5. Removal
 
-- `/factory:init --remove` (or `factory-install remove`) shows a removal plan, then deletes only intact Factory content:
-  - whole files the Factory created;
+- `/fabwright:init --remove` (or `fabwright-install remove`) shows a removal plan, then deletes only intact Fabwright content:
+  - whole files Fabwright created;
   - its marked blocks;
   - the permission entries it added.
 
-  Your edits, your own permission entries and `.factory/workflows/` stay.
-- Then `claude plugin uninstall factory`.
+  Your edits, your own permission entries and `.fabwright/workflows/` stay.
+- Then `claude plugin uninstall fabwright`.

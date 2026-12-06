@@ -1,4 +1,4 @@
-// Structural checks for the behavioural eval suite (plugins/factory/evals/).
+// Structural checks for the behavioural eval suite (plugins/fabwright/evals/).
 // The evals themselves run real sessions and cost money: `claude plugin eval`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -6,7 +6,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { expectedScaffolds } from "../scripts/sync-eval-fixtures.mjs";
 
-const EVALS = new URL("../plugins/factory/evals/", import.meta.url).pathname;
+const EVALS = new URL("../plugins/fabwright/evals/", import.meta.url).pathname;
 // From the plugin-evals docs (Claude Code 2.1.321). Unknown keys are load errors.
 const PROMPT_KEYS = new Set(["name", "description", "tags", "plugins", "runs", "expected_outcome", "model", "max_turns",
   "timeout_seconds", "allowed_tools", "append_system_prompt", "env"]);
@@ -59,7 +59,7 @@ test("case.yaml references an in-case scaffold that matches the shared fixture",
 test("slash-command cases start with the command (otherwise no skill runs)", () => {
   for (const c of cases) {
     const { body } = fm(join(EVALS, c, "prompt.md"));
-    if (body.includes("/factory:")) assert.match(body, /^\/factory:/, c);
+    if (body.includes("/fabwright:")) assert.match(body, /^\/fabwright:/, c);
   }
 });
 
@@ -70,7 +70,7 @@ test("scenario scaffolds produce a valid workflow at the expected next action", 
   const { mkdtempSync, rmSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { SCENARIO_CASES } = await import("../scripts/sync-eval-fixtures.mjs");
-  const CLI = new URL("../plugins/factory/bin/factory-state", import.meta.url).pathname;
+  const CLI = new URL("../plugins/fabwright/bin/fabwright-state", import.meta.url).pathname;
   const expected = {
     "review-escalation-at-limit": "escalate",
     "rework-reopens-dependants": "rework",
@@ -83,14 +83,14 @@ test("scenario scaffolds produce a valid workflow at the expected next action", 
   };
   assert.deepEqual([...SCENARIO_CASES].sort(), Object.keys(expected).sort());
   for (const c of SCENARIO_CASES) {
-    const dir = mkdtempSync(join(tmpdir(), "factory-scenario-"));
+    const dir = mkdtempSync(join(tmpdir(), "fabwright-scenario-"));
     try {
       execFileSync("bash", [join(EVALS, c, "scaffold.sh")], { cwd: dir, stdio: "pipe" });
       execFileSync(process.execPath, [CLI, "validate"], { cwd: dir, stdio: "pipe" });
       const id = JSON.parse(execFileSync(process.execPath, [CLI, "list", "--json"], { cwd: dir, encoding: "utf8" })).workflows[0]?.id;
       const next = JSON.parse(execFileSync(process.execPath, [CLI, "next", id, "--json"], { cwd: dir, encoding: "utf8" }));
       assert.equal(next.action, expected[c], c);
-      const m = JSON.parse(readFileSync(join(dir, ".factory/workflows", id, "manifest.json"), "utf8"));
+      const m = JSON.parse(readFileSync(join(dir, ".fabwright/workflows", id, "manifest.json"), "utf8"));
       const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8" }).trim();
       if (m.baseRef) assert.equal(m.baseRef, head, `${c}: baseRef is the fixture's initial commit`);
     } finally {
@@ -101,10 +101,10 @@ test("scenario scaffolds produce a valid workflow at the expected next action", 
 
 test("effort-sweep arms are valid configs and its default cases exist", async () => {
   const { ARMS, DEFAULT_CASES, configBlock } = await import("../scripts/effort-sweep.mjs");
-  const { resolveConfig } = await import("../plugins/factory/lib/contracts.mjs");
+  const { resolveConfig } = await import("../plugins/fabwright/lib/contracts.mjs");
   for (const [arm, settings] of Object.entries(ARMS)) {
     assert.deepEqual(resolveConfig({ schemaVersion: 1, ...settings }).errors, [], `arm ${arm}`);
-    assert.match(configBlock(arm, settings), /\.factory\/config\.json/);
+    assert.match(configBlock(arm, settings), /\.fabwright\/config\.json/);
   }
   for (const c of DEFAULT_CASES) assert.ok(cases.includes(c), `sweep case ${c}`);
 });

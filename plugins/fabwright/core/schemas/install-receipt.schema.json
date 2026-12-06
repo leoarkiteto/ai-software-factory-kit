@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "fabwright/install-receipt.schema.json",
+  "title": "Installation receipt",
+  "description": "Written by the init skill to .fabwright/install.json. Lists every repository file Fabwright created or edited, so updates and removal touch only what Fabwright owns and the user has not modified.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "kitVersion", "installedAt", "updatedAt", "entries"],
+  "properties": {
+    "schemaVersion": { "$ref": "fabwright/common.schema.json#/$defs/schemaVersion" },
+    "kitVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$" },
+    "installedAt": { "$ref": "fabwright/common.schema.json#/$defs/timestamp" },
+    "updatedAt": { "$ref": "fabwright/common.schema.json#/$defs/timestamp" },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "component", "ownership", "sha256"],
+        "properties": {
+          "path": { "$ref": "fabwright/common.schema.json#/$defs/relativePath" },
+          "component": { "enum": ["config", "rules", "claude-md-block", "gitignore-block", "settings-permissions", "discovery-permissions"] },
+          "ownership": {
+            "description": "file: Fabwright created the whole file. block: Fabwright owns only a marked block inside a user file. entries: Fabwright added specific JSON array entries.",
+            "enum": ["file", "block", "entries"]
+          },
+          "sha256": { "description": "Hash of the Fabwright-owned content at install time (whole file, block body, or sorted entries).", "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "addedEntries": { "$ref": "fabwright/common.schema.json#/$defs/stringList" }
+        }
+      }
+    }
+  }
+}

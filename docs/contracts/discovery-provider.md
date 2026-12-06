@@ -10,7 +10,7 @@ After classification selects `full_spec` **and** the orchestrator has inspected 
 
 ## 2. Inputs: `discovery-brief.md`
 
-Written by the Factory before handing over:
+Written by Fabwright before handing over:
 
 | Section | Content |
 |---|---|
@@ -33,27 +33,27 @@ Written by the Factory before handing over:
 
 Detection also checks that its dependency skills `grilling` and `domain-modeling` resolve in the same scope, and reports a partial install as unavailable.
 
-**Invocation.** The skill declares `disable-model-invocation: true`, so the Factory **cannot** invoke it. The Factory:
+**Invocation.** The skill declares `disable-model-invocation: true`, so the Fabwright **cannot** invoke it. The Fabwright:
 
 1. Writes `discovery-brief.md`.
 2. Sets `providers.discovery = { requested: "grill-with-docs", used: null, status: "pending" }` and `blockedOn = { kind: "discovery_session", ... }`.
-3. Tells the user exactly what to type, for example `/grill-with-docs` followed by `@.factory/workflows/<id>/discovery-brief.md`. Hands control back.
-   *To verify in Phase 5:* the skill has no `$ARGUMENTS` placeholder, so Claude Code appends `ARGUMENTS: <text>`. Whether an `@file` mention in that position attaches the brief must be confirmed. If it does not, the brief is already in the session context, because the Factory wrote it in the same conversation.
+3. Tells the user exactly what to type, for example `/grill-with-docs` followed by `@.fabwright/workflows/<id>/discovery-brief.md`. Hands control back.
+   *To verify in Phase 5:* the skill has no `$ARGUMENTS` placeholder, so Claude Code appends `ARGUMENTS: <text>`. Whether an `@file` mention in that position attaches the brief must be confirmed. If it does not, the brief is already in the session context, because Fabwright wrote it in the same conversation.
 
-**Running.** The grilling session is owned entirely by the skill: rounds of questions, the user's answers, inline `GLOSSARY.md` and ADR writes. The Factory does not interleave its own questions.
+**Running.** The grilling session is owned entirely by the skill: rounds of questions, the user's answers, inline `GLOSSARY.md` and ADR writes. Fabwright does not interleave its own questions.
 
 **Completion criteria.** All must hold:
 
 1. The skill reported that its design-tree frontier is empty, **and** the user confirmed shared understanding (the skill's own completion rule).
-2. The user resumes the Factory (for example `/factory:resume`).
-3. The Factory has written `discovery-summary.md` (§4).
+2. The user resumes the Fabwright (for example `/fabwright:resume`).
+3. Fabwright has written `discovery-summary.md` (§4).
 4. No item in the summary's *Blocking open questions* remains. Otherwise the workflow stays in `discovering`.
 
-The Factory then records `used: "grill-with-docs"`, `status: "completed"`, and an `evidence` string citing what changed (from `git diff --stat` on `GLOSSARY*.md` and `docs/adr/`). If nothing changed and the user did not confirm a session took place, the Factory must not record `used: "grill-with-docs"`.
+Fabwright then records `used: "grill-with-docs"`, `status: "completed"`, and an `evidence` string citing what changed (from `git diff --stat` on `GLOSSARY*.md` and `docs/adr/`). If nothing changed and the user did not confirm a session took place, Fabwright must not record `used: "grill-with-docs"`.
 
 ### 3.2 `native` (fallback)
 
-A procedure the orchestrator runs inline (`plugins/factory/core/workflows/discovery.md` §3). It is not a separate skill, because it needs no separate entry point. It follows the same contract:
+A procedure the orchestrator runs inline (`plugins/fabwright/core/workflows/discovery.md` §3). It is not a separate skill, because it needs no separate entry point. It follows the same contract:
 
 - Progressive rounds of numbered questions, each with a recommended answer.
 - Facts are looked up in the repository, never asked of the user.
@@ -63,7 +63,7 @@ It is deliberately simpler than `grill-with-docs` and is recorded as `used: "nat
 
 ## 4. Output: `discovery-summary.md`
 
-Written by the Factory after any provider finishes. It is the **only** discovery input the specification stage consumes, alongside the referenced docs.
+Written by Fabwright after any provider finishes. It is the **only** discovery input the specification stage consumes, alongside the referenced docs.
 
 | Section | Content |
 |---|---|

@@ -1,0 +1,10 @@
+#!/usr/bin/env node
+// Thin launcher; logic lives in lib/cli/fabwright-state.mjs.
+// Uses only dynamic import() so it runs whether Node treats this
+// extensionless file as CommonJS (installed plugin) or ESM (dev repo).
+import("../lib/cli/fabwright-state.mjs").then(({ run }) => {
+  // run returns a Promise only for commands that touch the network.
+  return Promise.resolve(run(process.argv.slice(2))).then((code) => {
+    process.exitCode = code;
+  });
+});

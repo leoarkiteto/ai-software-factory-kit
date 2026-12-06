@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "kind": "code",
-  "reviewer": "factory:code-reviewer",
+  "reviewer": "fabwright:code-reviewer",
   "attempt": 1,
   "outcome": "NEEDS_CHANGES",
-  "independence": { "independent": true, "implementedBy": ["factory:backend-worker", "factory:frontend-worker"] },
+  "independence": { "independent": true, "implementedBy": ["fabwright:backend-worker", "fabwright:frontend-worker"] },
   "subject": { "taskIds": ["T1", "T2"], "baseRef": "a1b2c3d" },
   "requirementsCoverage": [ { "ref": "FR-1", "status": "met" }, { "ref": "AC-3", "status": "not_met", "evidence": "No check for concurrent refunds" } ],
   "findings": [

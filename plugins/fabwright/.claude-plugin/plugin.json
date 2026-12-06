@@ -1,0 +1,8 @@
+{
+  "name": "fabwright",
+  "version": "0.8.0-beta",
+  "description": "Fabwright: task classification, QUICK / STANDARD / FULL-SPEC workflows, dependency-aware orchestration and independent review, with deterministic state in .fabwright/.",
+  "author": { "name": "Leo Franca" },
+  "engines": { "claude-code": ">=2.1.323" },
+  "keywords": ["workflow", "orchestration", "spec-driven", "code-review", "subagents"]
+}

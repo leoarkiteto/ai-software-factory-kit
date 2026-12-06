@@ -21,8 +21,8 @@ my-project/
 ### A1. Instale o plugin (uma vez por máquina)
 
 ```bash
-claude plugin marketplace add leoarkiteto/ai-software-factory-kit
-claude plugin install factory@ai-software-factory-kit
+claude plugin marketplace add leoarkiteto/fabwright
+claude plugin install fabwright@fabwright
 ```
 
 Requer Claude Code ≥ 2.1.319 e Node ≥ 18.
@@ -64,7 +64,7 @@ Cada tipo guarda um comando, então com essa estrutura o `test` cobre apenas `ap
 Abra o Claude Code na raiz do monorepo:
 
 ```text
-/factory:init
+/fabwright:init
 ```
 
 | Pergunta | Resposta sugerida |
@@ -74,13 +74,13 @@ Abra o Claude Code na raiz do monorepo:
 | Regras de deny | Opcionais. Elas valem para **todas** as sessões, não só para workflows |
 | Comandos de validação | Confirme `make test`, `make lint`, `make typecheck`, `make build` |
 
-Confira se o plano mostra `Bash(factory-state *)` e `Edit(/.factory/**)` e então aprove-o.
+Confira se o plano mostra `Bash(fabwright-state *)` e `Edit(/.fabwright/**)` e então aprove-o.
 
-**Alternativa manual:** adicione as duas regras a `permissions.allow` em `.claude/settings.local.json` e crie `.factory/config.json` como no A4.
+**Alternativa manual:** adicione as duas regras a `permissions.allow` em `.claude/settings.local.json` e crie `.fabwright/config.json` como no A4.
 
 ### A4. Ajuste a config para mobile e autenticação
 
-Edite `.factory/config.json`. Um hook o valida ao salvar.
+Edite `.fabwright/config.json`. Um hook o valida ao salvar.
 
 ```json
 {
@@ -126,8 +126,8 @@ O Spec Kit é opcional. Sem ele, o kit usa seu próprio template de spec, o que 
 ### A7. Faça commit da configuração
 
 ```bash
-git add .factory/config.json .gitignore Makefile CLAUDE.md   # mais .claude/settings.json se for compartilhado
-git commit -m "Configure AI Software Factory"
+git add .fabwright/config.json .gitignore Makefile CLAUDE.md   # mais .claude/settings.json se for compartilhado
+git commit -m "Configure Fabwright"
 ```
 
 ---
@@ -139,7 +139,7 @@ git commit -m "Configure AI Software Factory"
 Descreva o objetivo e o que você já sabe. Decisões em aberto são resolvidas no discovery.
 
 ```text
-/factory:start Adicionar autenticação e autorização SSO. O app mobile (React Native) deve permitir que os usuários entrem pelo IdP da empresa (OIDC, provavelmente Azure AD / Entra ID). A API Go deve validar tokens e aplicar autorização baseada em papéis (admin, manager, user) nos endpoints existentes. Hoje não há autenticação.
+/fabwright:start Adicionar autenticação e autorização SSO. O app mobile (React Native) deve permitir que os usuários entrem pelo IdP da empresa (OIDC, provavelmente Azure AD / Entra ID). A API Go deve validar tokens e aplicar autorização baseada em papéis (admin, manager, user) nos endpoints existentes. Hoje não há autenticação.
 ```
 
 O comando precisa estar no **início** da mensagem.
@@ -162,7 +162,7 @@ O orquestrador inspeciona `api/` e `mobile/` e pontua a rubrica. Para SSO, esper
 O orquestrador escreve um brief e diz exatamente o que digitar, por exemplo:
 
 ```text
-/grill-with-docs @.factory/workflows/wf-20261111-sso-auth/discovery-brief.md
+/grill-with-docs @.fabwright/workflows/wf-20261111-sso-auth/discovery-brief.md
 ```
 
 Só você pode iniciar o `/grill-with-docs`. Ele entrevista você, uma pergunta por vez, até não restar nenhuma decisão em aberto. Perguntas típicas para SSO:
@@ -178,10 +178,10 @@ Só você pode iniciar o `/grill-with-docs`. Ele entrevista você, uma pergunta 
 O resultado é um `GLOSSARY.md` e ADRs em `docs/adr/` (por exemplo "Usar OIDC Authorization Code + PKCE no mobile"). Depois:
 
 ```text
-/factory:resume
+/fabwright:resume
 ```
 
-A Factory confere as evidências:
+O Fabwright confere as evidências:
 - mudanças no glossário ou nos ADRs;
 - um `discovery-summary.md` sem perguntas bloqueantes.
 
@@ -202,11 +202,11 @@ AC-1  (FR-1) Entrar com uma conta válida leva à tela inicial; cancelar volta p
 AC-2  (FR-2) GET /orders sem Authorization → 401.
 ```
 
-O `factory-state spec-check` garante que cada FR esteja coberto por um critério de aceite. O workflow então pausa e mostra o escopo, os FR e os AC:
+O `fabwright-state spec-check` garante que cada FR esteja coberto por um critério de aceite. O workflow então pausa e mostra o escopo, os FR e os AC:
 
 ```text
-/factory:resume sim, aprovado
-/factory:resume mudar FR-4: novos usuários ficam pendentes até um admin aprová-los
+/fabwright:resume sim, aprovado
+/fabwright:resume mudar FR-4: novos usuários ficam pendentes até um admin aprová-los
 ```
 
 ### B5. Plano e tarefas (você aprova)
@@ -225,7 +225,7 @@ O orquestrador escreve o `plan.md`, com os contratos definidos **primeiro** para
 Antes de perguntar a você, o `architecture-reviewer` (Opus) revisa o plano. Depois:
 
 ```text
-/factory:resume aprovado
+/fabwright:resume aprovado
 ```
 
 ### B6. Execução (nenhuma entrada necessária)
@@ -234,7 +234,7 @@ Antes de perguntar a você, o `architecture-reviewer` (Opus) revisa o plano. Dep
 - Depois **T2, T3, T4 e T6 rodam em paralelo**, até 3 por vez por padrão, porque seus arquivos não se sobrepõem.
 - T5 (QA) roda por último.
 
-Cada worker (Sonnet) recebe apenas seus arquivos, os AC e os comandos de validação. Seu relatório é validado pelo `factory-state`.
+Cada worker (Sonnet) recebe apenas seus arquivos, os AC e os comandos de validação. Seu relatório é validado pelo `fabwright-state`.
 
 O que protege você enquanto o workflow roda:
 - Os workers **não conseguem ler o `.env`** nem os keystores. As configurações do IdP ficam em variáveis de ambiente documentadas (`.env.example`).
@@ -252,14 +252,14 @@ Uma tarefa que falhou é tentada de novo (no máximo 2 tentativas no total) ou r
 
 ### B8. Integração e relatório final
 
-`make build` roda. Depois o orquestrador percorre **cada** FR, NFR e AC da spec, marcando cada um como atendido, parcial ou não atendido, com evidências. O resultado é `.factory/workflows/wf-20261111-sso-auth/final-report.md`, que cobre:
+`make build` roda. Depois o orquestrador percorre **cada** FR, NFR e AC da spec, marcando cada um como atendido, parcial ou não atendido, com evidências. O resultado é `.fabwright/workflows/wf-20261111-sso-auth/final-report.md`, que cobre:
 - os arquivos alterados;
 - os resultados de validação: um comando que não rodou aparece como "skipped", nunca como "passed";
 - as revisões;
 - as issues em aberto;
 - qualquer coisa que o orquestrador fez por conta própria.
 
-**A Factory não faz commit nem push.** Você revisa o diff e então:
+**O Fabwright não faz commit nem push.** Você revisa o diff e então:
 
 ```bash
 git checkout -b feature/sso-auth
@@ -271,7 +271,7 @@ git push -u origin feature/sso-auth
 
 ## Dicas
 
-- **Interrupções.** O `/factory:resume` continua a partir de `.factory/`, mesmo em uma nova sessão. O `factory-state show` exibe o estado.
+- **Interrupções.** O `/fabwright:resume` continua a partir de `.fabwright/`, mesmo em uma nova sessão. O `fabwright-state show` exibe o estado.
 - **Custo.** Uma funcionalidade FULL-SPEC deste tamanho custa dezenas de dólares; o cenário de teste menor custou cerca de US$ 17. Modelos mais baratos para os workers: `roles.<name>.model` na config. Mantenha os revisores no Opus.
 - **Fatias menores.** Dividir a funcionalidade (por exemplo "apenas o middleware da API") pode torná-la STANDARD: mais barata e mais rápida.
 - **Segredos do IdP.** Nunca os coloque no pedido ou no chat. Um client ID público pode ficar no código; qualquer coisa sensível vai no `.env`, que os workers não conseguem ler.
