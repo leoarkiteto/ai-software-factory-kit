@@ -43,7 +43,7 @@ Illustrative only: the text of this plan is the plan of record. If a diagram dis
 |---|---|---|---|
 
 ## Validation strategy
-<Which configured commands run when; new tests required; how each AC is verified.>
+<Which configured commands run when; new tests required; how each AC is verified. If criteria are `verified by verifier`, list them and say that the app must be running at `verification.baseUrl` when the workflow reaches integrating.>
 
 ## Risks
 | Risk | Mitigation |

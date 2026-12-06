@@ -57,7 +57,8 @@ Do not go looking for designs the user did not cite, even if the repository has 
 - **Tasks.** Add the note and its images to the affected tasks' `scope.readOnly`, and put the decisions in `constraints` (for example `"Selected chip uses theme.colors.primary and the existing Chip 'selected' variant, per design/D1.md; no hex literals"`).
 - **Worker brief.** Under *Constraints and conventions*, point to the note and image paths and quote the parts the task needs.
 - **Review brief.** List the note and image paths, so reviewers check the change against the same design.
-- **Final report.** Under *Not verified / assumptions*, always add: `Visual check pending: compare the running app with design/D<n>.md (states: …)`. No agent runs the app to compare it with the design.
+- **Verifier.** When the verifier can run (`workflows/verification`, "When the plan uses it"), plan one criterion per note for the states the change implements, `verified by verifier`, so a browser check compares the running app with the note.
+- **Final report.** Under *Not verified / assumptions*, add `Visual check pending: compare the running app with design/D<n>.md (states: …)` unless a verifier run observed those states. Then write `Visual check by verifier (model judgment): evidence/V<n>/…` instead, and still recommend a human glance for pixel-level fidelity.
 
 ## Limits
 

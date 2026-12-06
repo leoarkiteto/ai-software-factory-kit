@@ -191,6 +191,6 @@ Record the outcomes, the evidence quality, the guard denials, the cost and the s
 
 ## Open questions
 
-- **A user who asks mid-workflow to "check it with Playwright".** The ADR triggers the verifier only from the plan, and step 4 tells the orchestrator never to use browser tools itself. As written, the orchestrator would explain that and offer to add verifier criteria to the plan. Decide whether that is the wanted behaviour before step 4.
+- **A user who asks mid-workflow to "check it with Playwright".** Decided on 2026-12-06: the user does not ask for browser checks; using the verifier is the orchestrator's decision while planning. The role is therefore **on by default** (`enabled: true`), and installing the MCP server is the real opt-in. Only criteria the plan marked require a run; design notes alone do not (their states are planned as criteria). The guard denies the browser to the orchestrator as planned.
 - **Visual comparison with design notes.** The verifier reads screenshots, but its judgment of "matches the design" is the weakest part. Step 8 should show whether it is reliable enough to replace "Visual check pending", or should only add evidence next to it.
 - **Snapshot cost.** Large pages produce large accessibility trees. If step 8 shows high token use, use the snapshot's `depth`, or `--snapshot-mode none` with an explicit snapshot per criterion.

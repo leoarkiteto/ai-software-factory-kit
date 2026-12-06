@@ -22,7 +22,7 @@
     "research-worker":       { "agent": "fabwright:research-worker",       "kind": "researcher", "model": "light",   "enabled": true },
     "design-worker":         { "agent": "fabwright:design-worker",         "kind": "researcher", "model": "efficient", "enabled": true,
                                "effort": { "quick": "low", "standard": "medium", "full_spec": "medium" } },
-    "verifier":              { "agent": "fabwright:verifier",              "kind": "researcher", "model": "efficient", "enabled": false,
+    "verifier":              { "agent": "fabwright:verifier",              "kind": "researcher", "model": "efficient", "enabled": true,
                                "effort": { "quick": "medium", "standard": "medium", "full_spec": "medium" } },
     "code-reviewer":         { "agent": "fabwright:code-reviewer",         "kind": "reviewer", "model": "reasoning", "enabled": true },
     "architecture-reviewer": { "agent": "fabwright:architecture-reviewer", "kind": "reviewer", "model": "reasoning", "enabled": true }

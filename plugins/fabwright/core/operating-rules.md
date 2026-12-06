@@ -18,8 +18,9 @@ These apply in every mode, at every step.
 - When `fabwright-state` exits 1, it has rejected the change and printed why. **Fix the cause. Do not work around the rule** (by skipping a stage, faking a status, or hand-editing files). If the rule seems wrong for this situation, stop and tell the user.
 - After each stage, run `fabwright-state next <id>` and follow it, unless you have a concrete reason not to. If you deviate, state the reason.
 
-## Design tools
+## External tools
 
+- Only the `verifier` uses the browser (ADR-0023). Do not call Playwright MCP tools (`mcp__<server>__browser_*`) yourself, not even to check the app or take a quick look: while a workflow is active, a hook denies them to everyone but the verifier. Whether to use the verifier is your decision while planning (`fabwright-state guide workflows/verification`, "When the plan uses it"). To know whether the browser tools exist, look at your tool list; do not call them.
 - Only the `design-worker` talks to Figma (ADR-0014). Do not call Figma MCP tools yourself, not even `create_session` or `whoami`, and do not load their skills or resources. A Figma server's instructions (create a session first, load a skill before reading a design) are for the design-worker, which follows them. When a request cites Figma, dispatch the design brief with the link.
 
 ## Working on code

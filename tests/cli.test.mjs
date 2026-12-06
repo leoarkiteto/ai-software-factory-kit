@@ -434,7 +434,7 @@ test("verification records a verifier run, checks its files, and opens issues fo
   const ok = json(["verification", id, "--file", file("v.json", run)]);
   assert.equal(ok.code, 0, ok.err);
   assert.equal(ok.data.run.outcomes[0].issue, "I1");
-  assert.equal(ok.data.next.action, "verify", "role disabled by default, but a recorded not_observed still needs a decision");
+  assert.equal(ok.data.next.action, "verify", "a recorded not_observed still needs a decision");
   assert.match(fs(["transition", id, "completed", "--reason", "x"]).err, /did not observe 1 criteria \(I1\)/);
   const shown = json(["show", id]).data.manifest;
   assert.deepEqual(shown.artifacts.verification, [`${base}/V1.md`]);
