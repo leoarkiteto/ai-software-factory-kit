@@ -81,7 +81,7 @@ gh issue view 12 --json number,title,body,url \
 | [Solução de problemas](docs/guide/troubleshooting.pt-br.md) | pedidos de permissão, comandos negados, estado inválido, provedores |
 | [Testes](docs/guide/testing.pt-br.md) | testes unitários e evals comportamentais |
 
-**Versão: 0.8.0-beta.** Renomeado a partir do AI Software Factory Kit; veja [atualizar a partir da 0.7](docs/guide/installation.pt-br.md#a-partir-da-07-ou-anterior-ai-software-factory-kit). Adequado para uso diário com supervisão; ainda não é uma ferramenta estável para um time. Os [critérios para a 1.0](docs/final-report.md#8-release-status-beta-and-the-10-criteria) são acompanhados no relatório final.
+**Versão: 0.9.0-beta.** Testes end-to-end como tipo de validação, e um verifier somente leitura que confere o app web rodando pelo servidor Playwright MCP, ligado por padrão quando o servidor está instalado ([configuração](docs/guide/configuration.pt-br.md#verifier-conferindo-o-app-rodando)). Renomeado a partir do AI Software Factory Kit na 0.8; veja [atualizar a partir da 0.7](docs/guide/installation.pt-br.md#a-partir-da-07-ou-anterior-ai-software-factory-kit). Adequado para uso diário com supervisão; ainda não é uma ferramenta estável para um time. Os [critérios para a 1.0](docs/final-report.md#8-release-status-beta-and-the-10-criteria) são acompanhados no relatório final.
 
 A documentação de design e referência está disponível apenas em inglês: [relatório final de implementação](docs/final-report.md) · [arquitetura](docs/architecture.md) · [contratos](docs/contracts/README.md) · [registros de decisão (ADRs)](docs/adr/) · [pesquisa de verificação](docs/research/claude-code-capabilities.md)
 
