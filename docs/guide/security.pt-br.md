@@ -31,7 +31,7 @@ A Factory não roda um agente de segurança. Ela põe a segurança no plano e na
 
 - **Requisitos antes do código.** A classificação lista as áreas de segurança que a mudança toca (injeção, autenticação, autorização, dados, entrada de API, saída web, segredos e arquivos, dependências, IA). Cada área precisa de pelo menos um critério de aceitação de tarefa `Security (<área>): …` que diga como é verificado. O `factory-state tasks` recusa um plano que deixe alguma de fora.
 - **Revisão depois do código.** O revisor de código independente reporta cada um desses critérios em `requirementsCoverage` e só o marca como atendido com um teste ou um trecho de código que o comprove. O relatório final lista um por linha.
-- **Scanners.** Configure `validation.commands.security` (auditoria de dependências, SAST, varredura de segredos; veja [configuração](configuration.pt-br.md)). Ele roda no fim de todo workflow, e uma falha bloqueia a conclusão até você aceitar o risco.
+- **Scanners.** Configure `validation.commands.security` (auditoria de dependências, SAST, varredura de segredos; veja [scanners por stack](configuration.pt-br.md#scanners-de-segurança-por-stack)). Ele roda no fim de todo workflow, e uma falha bloqueia a conclusão até você aceitar o risco.
 - **O que isso não cobre.** Não há teste dinâmico (DAST) nem teste de invasão: nada executa a aplicação. O revisor é um modelo, então o julgamento de segurança dele não é garantia; scanners e testes são a parte objetiva.
 
 ## O que os guards não fazem

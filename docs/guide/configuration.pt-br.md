@@ -30,7 +30,7 @@ Confira com `factory-state config`. **Uma config inválida nunca é aplicada par
 }
 ```
 
-**Scanners de segurança.** `security` roda os seus scanners: auditoria de dependências, SAST, varredura de segredos. A Factory nunca escolhe um scanner por você, e o `init` só propõe um a partir de um script `security` no `package.json` ou de um alvo do Makefile. O comando precisa sair com código diferente de zero quando encontra algo. Ele está no `final` por padrão, então uma falha bloqueia a conclusão até você aceitar o risco. Acrescente-o ao `preReview` para os revisores receberem a saída dele.
+**Scanners de segurança.** `security` roda os seus scanners: auditoria de dependências, SAST, varredura de segredos. A Factory nunca escolhe um scanner por você, e o `init` só propõe um a partir de um script `security` no `package.json` ou de um alvo do Makefile. O comando precisa sair com código diferente de zero quando encontra algo. Ele está no `final` por padrão, então uma falha bloqueia a conclusão até você aceitar o risco. Acrescente-o ao `preReview` para os revisores receberem a saída dele. Exemplos completos para React + Go e GoTTH: [Scanners de segurança por stack](#scanners-de-segurança-por-stack).
 
 ```json
 "validation": {
@@ -130,6 +130,98 @@ Veja [segurança](security.pt-br.md) e o [contrato de hooks](../contracts/hooks.
 ```
 
 Com `false`, o `init` propõe ignorar `.factory/workflows/` no `.gitignore`.
+
+## Scanners de segurança por stack
+
+`validation.commands.security` é um único comando. A Factory o roda uma vez no fim de cada workflow (e antes de cada revisão, se estiver em `preReview`). Qualquer código de saída diferente de 0 conta como falha. Esta seção mostra como montar esse comando para dois stacks comuns.
+
+### Um único ponto de entrada: um alvo `make security`
+
+Aponte a config para um único alvo, em vez de uma cadeia de comandos:
+
+```json
+{ "schemaVersion": 1, "validation": { "commands": { "security": "make -k security" } } }
+```
+
+- **Uma só permissão.** O Claude Code avalia cada parte de um comando composto (`a && b`) separadamente, então uma cadeia pede várias permissões. Libere `Bash(make -k security)` uma vez.
+- **Detectado pelo `init`.** O `/factory:init` propõe um alvo `security` do Makefile (ou um script do `package.json`) como esse comando.
+- **Todos os resultados.** O `make -k` roda todos os sub-alvos mesmo quando um falha, e ainda assim sai com código diferente de zero. O relatório final, e os revisores quando ele está em `preReview`, veem todos os problemas, não só o primeiro.
+
+### React + Go
+
+O layout suposto aqui é um módulo Go na raiz e o React em `web/`. As receitas do Makefile são indentadas com tab.
+
+```make
+.PHONY: security sec-go-vuln sec-go-sast sec-web-deps sec-secrets
+
+security: sec-go-vuln sec-go-sast sec-web-deps sec-secrets
+
+sec-go-vuln:   # dependências Go e stdlib: só vulnerabilidades que o seu código alcança
+	go tool govulncheck ./...
+
+sec-go-sast:   # SAST Go: injeção de SQL e de comando, path traversal, SSRF, open redirect…
+	go tool gosec -quiet -exclude-generated -severity medium ./...
+
+sec-web-deps:  # dependências npm que vão para produção, só high e critical
+	cd web && npm audit --audit-level=high --omit=dev
+
+sec-secrets:   # chaves, tokens e senhas no working tree
+	gitleaks dir . --no-banner --redact
+```
+
+| Ferramenta | Cobre | Por que assim |
+|---|---|---|
+| `govulncheck` | vulnerabilidades conhecidas em módulos Go e na biblioteca padrão | Segue o call graph e só reporta o que o seu código consegue alcançar, então fica em silêncio sobre código não usado |
+| `gosec` | SAST Go | Sai com 1 quando há um achado não suprimido. Uma supressão `#nosec G… -- motivo` aparece no diff, onde o revisor a vê |
+| `npm audit` | vulnerabilidades conhecidas nas dependências do app React | `--omit=dev` ignora o tooling de build, que nunca vai para produção |
+| `gitleaks` | segredos | Sai com 1 quando encontra um; `--redact` mantém o segredo fora da saída e, portanto, fora da transcrição |
+
+Opcional: `semgrep scan --error --metrics=off --config p/react web/src` acrescenta padrões de React como `dangerouslySetInnerHTML` e URLs `javascript:`. Ele precisa de Python e baixa as regras.
+
+### GoTTH (Go, templ, Tailwind CSS, HTMX)
+
+```make
+.PHONY: security sec-go-vuln sec-go-sast sec-templ-escapes sec-secrets
+
+security: sec-go-vuln sec-go-sast sec-templ-escapes sec-secrets
+
+sec-go-vuln:
+	go tool govulncheck ./...
+
+sec-go-sast:
+	templ generate
+	go tool gosec -quiet -exclude-generated -severity medium ./...
+
+sec-templ-escapes:  # heurística: os pontos onde o escape do templ é desligado
+	@if grep -rn --include='*.templ' -e 'templ.Raw' -e 'templ.SafeURL' . ; then \
+	  echo "escape do templ desligado acima: justifique cada uso ou remova"; exit 1; fi
+
+sec-secrets:
+	gitleaks dir . --no-banner --redact
+```
+
+- **templ** escapa a saída por padrão, então o risco de XSS está nas portas de saída explícitas (`templ.Raw`, `templ.SafeURL`). Nenhum scanner pronto lê arquivos `.templ`, por isso o `grep`. Se você as usa de propósito, troque o alvo por uma lista de arquivos permitidos, ou deixe a verificação para o revisor.
+- **`-exclude-generated`** faz o gosec ignorar os `*_templ.go`, que trazem o cabeçalho "Code generated … DO NOT EDIT". O `templ generate` antes mantém o pacote compilando quando os arquivos gerados não são versionados.
+- **Tailwind CSS** não tem código de runtime para auditar. Como CLI standalone não há o que varrer; via npm, é uma dependência de dev.
+- **HTMX:** um `htmx.min.js` vendorizado é invisível para todos os scanners daqui. Fixe a versão e acompanhe os advisories dele, ou instale via npm para o `npm audit` cobri-lo.
+
+### O que os scanners não veem: áreas de segurança
+
+Um scanner conhece pacotes e padrões de código, não as suas regras: quem pode ler um pedido, quais requisições precisam de token CSRF. Essa parte vai para o plano. A classificação registra as áreas de segurança que a mudança toca, e cada uma precisa de um critério de tarefa `Security (<área>): …` que o revisor de código verifica ([contrato de classificação](../contracts/classification.md)). Para uma mudança GoTTH, por exemplo:
+
+- `Security (web): requisições hx-post, hx-put e hx-delete levam o token CSRF, verificado por um teste que recebe 403 sem ele`
+- `Security (authorization): o handler do fragmento /orders/{id} verifica se o pedido pertence à sessão, verificado por um teste com outro usuário`. Endpoints de fragmento costumam esquecer o check que a página inteira faz.
+- `Security (web): nenhum hx-on ou atributo inline monta JavaScript a partir de dados do usuário`
+
+Os scanners cobrem o que dá para verificar de forma objetiva; os critérios e o revisor cobrem a lógica da própria aplicação.
+
+### Antes de ligar
+
+1. **Fixe as ferramentas Go no módulo** (Go 1.24 ou superior): `go get -tool golang.org/x/vuln/cmd/govulncheck` e `go get -tool github.com/securego/gosec/v2/cmd/gosec`. Assim o `go tool …` roda as versões fixadas, sem instalação global. O gitleaks é um binário à parte.
+2. **Use `gitleaks dir`, não `gitleaks git`.** Os workers não fazem commit, então as mudanças de um workflow só existem no working tree.
+3. **Deixe o `.env` fora da varredura de segredos.** O seu `.env` local tem segredos de verdade e faria todo workflow falhar. Exclua-o, junto com `node_modules/` e a saída de build, com uma allowlist de paths no `.gitleaks.toml`.
+4. **Limpe o backlog antes.** Rode `make -k security` uma vez e corrija, ou coloque numa baseline, o que ele encontrar (`gitleaks --baseline-path`, um `#nosec` justificado, um `--audit-level` mais alto). Senão um achado antigo bloqueia todo workflow até você aceitar o risco de novo.
+5. **Rede e tempo.** O `govulncheck` e o `npm audit` consultam bases online. O comando tem `validation.timeoutSeconds` (600 por padrão).
 
 ## Regras de mesclagem
 
