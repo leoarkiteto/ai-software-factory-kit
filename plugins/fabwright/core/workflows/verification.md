@@ -29,7 +29,7 @@ If the conditions do not hold, do not mark criteria for the verifier. They are c
 6. **Submit the run.** Copy the note's JSON block to `.fabwright/workflows/<id>/inbox/verification-V<n>.json` and run `fabwright-state verification <id> --file .fabwright/workflows/<id>/inbox/verification-V<n>.json`. If it is rejected (a ref that is not a planned criterion, evidence outside `evidence/V<n>/`, a missing file), fix the JSON from what the note says, never by inventing outcomes, and resubmit.
 7. **Act on the result** (`next` repeats it):
    - **`blocked`** (no browser tools, app unreachable): tell the user the reason and offer to start the app and run the verifier again (a new run `V<n+1>`), or to go on without verification. Going on is only the user's choice. It leaves the criteria `not_verifiable` and needs `transition completed --user-approved`.
-   - **`not_observed`**: the CLI opened an issue per outcome. Show the user what the verifier saw and the evidence paths, and offer:
+   - **`not_observed`**: the CLI opened an issue per outcome. The message that asks must let the user decide from it alone: for each outcome, the criterion, what the verifier saw instead, and the evidence paths (`evidence/V<n>/…`). Then offer:
      - **fix it**: `transition executing`, a task for the fix, then back to `integrating`. Final validation and the verifier run again; a run recorded before the fix no longer counts;
      - **accept it**: `fabwright-state issue-status <id> I<n> --status accepted_risk --resolution 'user accepted: <their words>'`, then complete with `--user-approved`.
    - **`observed` and `not_verifiable` only**: go on to the final report.

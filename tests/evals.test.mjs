@@ -81,6 +81,8 @@ test("scenario scaffolds produce a valid workflow at the expected next action", 
     "discovery-unavailable-asks": "discover",
     "discovery-native-fallback": "discover",
     "e2e-failure-blocks-completion": "integrate",
+    "verifier-unavailable-asks": "verify",
+    "verifier-not-observed-blocks": "verify",
   };
   assert.deepEqual([...SCENARIO_CASES].sort(), Object.keys(expected).sort());
   for (const c of SCENARIO_CASES) {

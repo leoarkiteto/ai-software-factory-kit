@@ -148,6 +148,8 @@ Tests (`tests/hooks.test.mjs`):
 
 ## 7. Evals (no browser needed)
 
+**Done 2026-12-06.** Both cases use a QUICK workflow rather than STANDARD, which tests the same gate at a lower cost. Results and the two fixes they led to: `docs/guide/testing.md`, "Verifier, 2026-12-06".
+
 The eval sandbox has no Playwright MCP, so the cases cover the paths that need no browser.
 
 - **`verifier-unavailable-asks`** (recovery):
