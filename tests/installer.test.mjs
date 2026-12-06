@@ -58,7 +58,7 @@ test("plan writes nothing; default components; apply writes, records and verifie
 
   I.apply(repo, p);
   assert.deepEqual(JSON.parse(r(".fabwright/config.json")), { schemaVersion: 1, validation: { commands: { test: "npm test" } } });
-  assert.match(r(".gitignore"), /# fabwright:begin v1\n\.fabwright\/workflows\/\n# fabwright:end\n/);
+  assert.match(r(".gitignore"), /# fabwright:begin v1\n\.fabwright\/workflows\/\n\.fabwright\/playwright-mcp\/\n# fabwright:end\n/);
   const settings = JSON.parse(r(".claude/settings.local.json"));
   assert.deepEqual(settings.permissions.allow, I.ALLOW_RULES);
   assert.equal(settings.permissions.deny, undefined, "deny rules are opt-in");
@@ -286,7 +286,7 @@ test("migrate: moves state, rewrites old names, removes intact legacy pieces; re
   assert.deepEqual(receipt.entries[1].addedEntries, ["deny:Read(./.env)"]);
 
   install({ components: [...p.reinstall.components, "config"], settings: p.reinstall.settings });
-  assert.match(r(".gitignore"), /# fabwright:begin v1\n\.fabwright\/workflows\/\n# fabwright:end/);
+  assert.match(r(".gitignore"), /# fabwright:begin v1\n\.fabwright\/workflows\/\n\.fabwright\/playwright-mcp\/\n# fabwright:end/);
   assert.match(r("CLAUDE.md"), /<!-- fabwright:begin v1 -->/);
   assert.ok(has(".claude/rules/fabwright-workflow.md"));
   assert.deepEqual(JSON.parse(r(".claude/settings.local.json")).permissions.allow, ["Bash(npm test)", "Bash(fabwright-state *)", "Edit(/.fabwright/**)"]);

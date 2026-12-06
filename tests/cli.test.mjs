@@ -407,3 +407,37 @@ test("validation records e2e evidence paths, checked and normalised", () => {
   assert.equal(skipped.data.artifacts, undefined, "results without evidence stay valid");
   assert.equal(fs(["validate", id]).code, 0);
 });
+
+test("verification records a verifier run, checks its files, and opens issues for not_observed", () => {
+  const { data: created } = json(["new", "--title", "Products page", "--request", "Products list page"]);
+  const id = created.id;
+  assert.equal(json(["classify", id, "--file", file("cq.json", { scores: scores(), confidence: "high", rationale: "one page" })]).data.classification.mode, "quick");
+  const criterion = "AC-1: the list shows three products, verified by verifier: open /products";
+  const tasks = [{ id: "T1", title: "page", role: "frontend-worker", dependsOn: [], status: "pending", scope: { files: ["web/**"] }, acceptanceCriteria: [criterion] }];
+  assert.equal(fs(["tasks", id, "--file", file("tv.json", tasks)]).code, 0);
+  assert.equal(fs(["transition", id, "executing", "--reason", "classified QUICK"]).code, 0);
+  assert.equal(fs(["task", id, "T1", "--status", "running", "--agent", "orchestrator"]).code, 0);
+  assert.equal(fs(["task", id, "T1", "--status", "completed", "--result", "ok"]).code, 0);
+  assert.equal(fs(["transition", id, "integrating", "--reason", "T1 done"]).code, 0);
+
+  const base = `.fabwright/workflows/${id}/evidence`;
+  const run = { id: "V1", status: "completed", note: `${base}/V1.md`,
+    outcomes: [{ ref: "AC-1", status: "not_observed", evidence: [`${base}/V1/ac-1.md`, `${base}/V1/ac-1.png`], detail: "the list is empty" }],
+    consoleErrors: ["TypeError: products is undefined"] };
+  const missing = fs(["verification", id, "--file", file("v.json", run)]);
+  assert.equal(missing.code, 1);
+  assert.match(missing.err, /V1\.md: no such file/);
+
+  mkdirSync(join(repo, base, "V1"), { recursive: true });
+  for (const p of [`${base}/V1.md`, `${base}/V1/ac-1.md`, `${base}/V1/ac-1.png`]) writeFileSync(join(repo, p), "x");
+  assert.equal(fs(["verification", id, "--file", file("v.json", { ...run, outcomes: [{ ...run.outcomes[0], ref: "AC-9" }] })]).code, 1);
+  const ok = json(["verification", id, "--file", file("v.json", run)]);
+  assert.equal(ok.code, 0, ok.err);
+  assert.equal(ok.data.run.outcomes[0].issue, "I1");
+  assert.equal(ok.data.next.action, "verify", "role disabled by default, but a recorded not_observed still needs a decision");
+  assert.match(fs(["transition", id, "completed", "--reason", "x"]).err, /did not observe 1 criteria \(I1\)/);
+  const shown = json(["show", id]).data.manifest;
+  assert.deepEqual(shown.artifacts.verification, [`${base}/V1.md`]);
+  assert.equal(shown.issues[0].source, "verifier V1");
+  assert.equal(fs(["validate", id]).code, 0);
+});

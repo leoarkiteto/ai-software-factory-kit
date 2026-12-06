@@ -319,7 +319,7 @@ test("subagent-start gives workers and reviewers their contract during a workflo
     const reviewer = JSON.parse((await start("fabwright:architecture-reviewer")).stdout).hookSpecificOutput;
     assert.match(reviewer.additionalContext, /# Reviewer Contract/);
 
-    for (const agent of ["fabwright:research-worker", "fabwright:design-worker", "Explore", "fabwright:unknown"]) {
+    for (const agent of ["fabwright:research-worker", "fabwright:design-worker", "fabwright:verifier", "Explore", "fabwright:unknown"]) {
       assert.equal((await start(agent)).stdout, "", agent);
     }
     writeFileSync(join(root, ".fabwright/config.json"), JSON.stringify({ schemaVersion: 1, hooks: { contractInjection: false } }));

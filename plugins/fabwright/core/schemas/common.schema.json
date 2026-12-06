@@ -45,6 +45,33 @@
       "enum": ["reasoning", "efficient", "light", "opus", "sonnet", "haiku", "fable", null]
     },
     "roleName": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,40}$" },
+    "verificationOutcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref", "status"],
+      "properties": {
+        "ref": { "description": "A verifier criterion (its text, or its label before the first colon), or a design-note state \"D<n>: <state>\".", "type": "string", "minLength": 1 },
+        "status": { "enum": ["observed", "not_observed", "not_verifiable"] },
+        "evidence": { "type": "array", "maxItems": 20, "uniqueItems": true, "items": { "$ref": "#/$defs/relativePath" } },
+        "detail": { "description": "What the verifier saw, or why it could not check.", "type": "string" },
+        "issue": { "description": "Set by fabwright-state: the issue opened for a not_observed outcome.", "type": "string", "pattern": "^I[0-9]{1,4}$" }
+      }
+    },
+    "verificationRun": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "status", "note", "outcomes"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^V[1-9][0-9]{0,2}$" },
+        "status": { "description": "completed: every criterion has an outcome. partial: some could not be reached. blocked: no browser tools, or the app was unreachable.", "enum": ["completed", "partial", "blocked"] },
+        "note": { "$ref": "#/$defs/relativePath" },
+        "blockedReason": { "type": "string", "minLength": 1 },
+        "outcomes": { "type": "array", "items": { "$ref": "#/$defs/verificationOutcome" } },
+        "consoleErrors": { "type": "array", "maxItems": 50, "items": { "type": "string" } },
+        "failedRequests": { "type": "array", "maxItems": 50, "items": { "type": "string" } },
+        "at": { "$ref": "#/$defs/timestamp" }
+      }
+    },
     "commandResult": {
       "type": "object",
       "additionalProperties": false,

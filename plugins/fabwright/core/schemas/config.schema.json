@@ -292,6 +292,31 @@
         }
       }
     },
+    "verification": {
+      "description": "The verifier (ADR-0023): observes the running app through the Playwright MCP server. Fabwright never starts the app.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "baseUrl": {
+          "description": "Where the app is already running, e.g. \"http://localhost:3000/\". Must match allowedOrigins.",
+          "type": ["string", "null"],
+          "pattern": "^https?://"
+        },
+        "allowedOrigins": {
+          "description": "Origins the verifier may open, e.g. \"http://localhost:*\". Enforced by the Fabwright hook: the server's own --allowed-origins is not a security boundary.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^https?://([A-Za-z0-9.-]+|\\[[0-9A-Fa-f:]+\\])(:([0-9]{1,5}|\\*))?$" }
+        },
+        "callBudget": {
+          "description": "About how many browser calls one verifier brief may use.",
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 200
+        }
+      }
+    },
     "hooks": {
       "description": "Toggles for plugin hooks. All hooks are inert outside an active Fabwright workflow regardless of these values.",
       "type": "object",

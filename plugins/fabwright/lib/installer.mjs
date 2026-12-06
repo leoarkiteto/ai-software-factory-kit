@@ -221,7 +221,7 @@ export function configContent(commands = {}) {
 const template = (name) => readFileSync(join(PLUGIN_ROOT, "core", "templates", name), "utf8");
 export const rulesContent = () => template("rules-fabwright-workflow.md");
 const claudeMdBody = () => template("claude-md-block.md").trimEnd();
-const gitignoreBody = () => ".fabwright/workflows/";
+const gitignoreBody = () => ".fabwright/workflows/\n.fabwright/playwright-mcp/";
 
 /** Find a marked block. Returns { start, end, body } (end exclusive, after the end marker line) or null. */
 export function findBlock(text, begin, end) {

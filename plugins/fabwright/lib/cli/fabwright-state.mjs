@@ -6,7 +6,7 @@ import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as S from "../state.mjs";
 import * as store from "../store.mjs";
-import { loadConfig, checkReviewReport, checkWorkerReport, resolveModel, resolveEffort } from "../contracts.mjs";
+import { loadConfig, checkReviewReport, checkWorkerReport, resolveModel, resolveEffort, schemas, schemaId } from "../contracts.mjs";
 import { execFileSync } from "node:child_process";
 import { classify, needsConfirmation, ClassificationError } from "../classify.mjs";
 import { detectGrillWithDocs, detectSpecKit, selectSpecProvider, discoveryEvidence } from "../providers.mjs";
@@ -46,6 +46,8 @@ Tasks
 Review, validation, records
   review ID --file F                     validate + store a review report, print the decision
   plan-review ID --file F                validate + store the FULL-SPEC architecture review of the plan
+  verification ID --file F               record a verifier run (evidence/V<n>.md and evidence/V<n>/ must exist);
+                                         each not_observed outcome opens an issue
 
 Discovery and specification
   providers                              detect /grill-with-docs and Spec Kit; selected spec provider
@@ -406,6 +408,21 @@ function runCommand(argv, { stdout = process.stdout, stderr = process.stderr } =
         save(m);
         const decision = S.reviewDecision(m, config);
         out(`${report.kind} review attempt ${report.attempt}: ${report.outcome}\ndecision: ${decision.action} — ${decision.detail}`, { path: rel, decision });
+        return 0;
+      }
+      case "verification": {
+        const m0 = load(requireId());
+        const run = readInput(need(flags, "file"));
+        const errors = schemas().validate(schemaId("verification-run"), run);
+        if (errors.length) throw new S.StateError("verifier run rejected", errors);
+        const missing = [run.note, ...run.outcomes.flatMap((o) => o.evidence ?? [])].filter((p) => !existsSync(join(root, p)));
+        if (missing.length) throw new S.StateError("verifier run rejected", missing.map((p) => ({ path: "$", message: `${p}: no such file` })));
+        const m = save(S.addVerification(m0, run));
+        const rec = m.verification.at(-1);
+        const counts = ["observed", "not_observed", "not_verifiable"].map((s) => `${rec.outcomes.filter((o) => o.status === s).length} ${s}`).join(", ");
+        const issues = rec.outcomes.filter((o) => o.issue).map((o) => o.issue);
+        const next = S.nextAction(m, config);
+        out(`recorded ${rec.id}: ${rec.status} (${counts})${issues.length ? `; opened ${issues.join(", ")}` : ""}\nnext: ${next.action} — ${next.detail}`, { run: rec, next });
         return 0;
       }
       case "validation": {
