@@ -2,9 +2,9 @@
 
 <p align="center">
   <img
-    src="assets/brand/fabwright-logo.png"
+    src="assets/brand/logo.png"
     alt="Fabwright - Software Factory for Claude Code"
-    width="500"
+    width="800"
   />
 </p>
 
