@@ -1,6 +1,19 @@
 **English** · [Português (Brasil)](README.pt-br.md)
 
-# Fabwright
+<p align="center">
+  <img
+    src="assets/brand/fabwright-logo.png"
+    alt="Fabwright - Software Factory for Claude Code"
+    width="500"
+  />
+</p>
+
+<h1 align="center">Fabwright</h1>
+
+<p align="center">
+  Software Factory for Claude Code
+</p>
+
 
 A Claude Code plugin that runs development requests through a workflow sized to the task:
 
@@ -18,7 +31,7 @@ Fabwright borrows two words from lean manufacturing. The **takt** is the pace a 
 
 ```bash
 # 1. Add the marketplace (this repository) and install the plugin
-claude plugin marketplace add leoarkiteto/fabwright           # or a local clone: /path/to/fabwright
+claude plugin marketplace add leoarkiteto/fabwright # or a local clone: /path/to/fabwright
 claude plugin install fabwright@fabwright
 ```
 
