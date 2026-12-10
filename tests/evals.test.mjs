@@ -1,4 +1,4 @@
-// Structural checks for the behavioural eval suite (plugins/factory/evals/).
+// Structural checks for the behavioural eval suite (plugins/fabwright/evals/).
 // The evals themselves run real sessions and cost money: `claude plugin eval`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -6,7 +6,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { expectedScaffolds } from "../scripts/sync-eval-fixtures.mjs";
 
-const EVALS = new URL("../plugins/factory/evals/", import.meta.url).pathname;
+const EVALS = new URL("../plugins/fabwright/evals/", import.meta.url).pathname;
 // From the plugin-evals docs (Claude Code 2.1.321). Unknown keys are load errors.
 const PROMPT_KEYS = new Set(["name", "description", "tags", "plugins", "runs", "expected_outcome", "model", "max_turns",
   "timeout_seconds", "allowed_tools", "append_system_prompt", "env"]);
@@ -59,7 +59,7 @@ test("case.yaml references an in-case scaffold that matches the shared fixture",
 test("slash-command cases start with the command (otherwise no skill runs)", () => {
   for (const c of cases) {
     const { body } = fm(join(EVALS, c, "prompt.md"));
-    if (body.includes("/factory:")) assert.match(body, /^\/factory:/, c);
+    if (body.includes("/fabwright:")) assert.match(body, /^\/fabwright:/, c);
   }
 });
 
@@ -70,28 +70,58 @@ test("scenario scaffolds produce a valid workflow at the expected next action", 
   const { mkdtempSync, rmSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { SCENARIO_CASES } = await import("../scripts/sync-eval-fixtures.mjs");
-  const CLI = new URL("../plugins/factory/bin/factory-state", import.meta.url).pathname;
+  const CLI = new URL("../plugins/fabwright/bin/fabwright-state", import.meta.url).pathname;
   const expected = {
     "review-escalation-at-limit": "escalate",
+    "rework-reopens-dependants": "rework",
+    "review-finds-idor": "review",
     "task-retry-with-feedback": "retry_tasks",
+    "cron-next-run-standard": "run_tasks",
     "task-replan-asks-user": "replan",
     "discovery-unavailable-asks": "discover",
     "discovery-native-fallback": "discover",
+    "e2e-failure-blocks-completion": "integrate",
+    "verifier-unavailable-asks": "verify",
+    "verifier-not-observed-blocks": "verify",
   };
   assert.deepEqual([...SCENARIO_CASES].sort(), Object.keys(expected).sort());
   for (const c of SCENARIO_CASES) {
-    const dir = mkdtempSync(join(tmpdir(), "factory-scenario-"));
+    const dir = mkdtempSync(join(tmpdir(), "fabwright-scenario-"));
     try {
       execFileSync("bash", [join(EVALS, c, "scaffold.sh")], { cwd: dir, stdio: "pipe" });
       execFileSync(process.execPath, [CLI, "validate"], { cwd: dir, stdio: "pipe" });
       const id = JSON.parse(execFileSync(process.execPath, [CLI, "list", "--json"], { cwd: dir, encoding: "utf8" })).workflows[0]?.id;
       const next = JSON.parse(execFileSync(process.execPath, [CLI, "next", id, "--json"], { cwd: dir, encoding: "utf8" }));
       assert.equal(next.action, expected[c], c);
-      const m = JSON.parse(readFileSync(join(dir, ".factory/workflows", id, "manifest.json"), "utf8"));
+      const m = JSON.parse(readFileSync(join(dir, ".fabwright/workflows", id, "manifest.json"), "utf8"));
       const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8" }).trim();
       if (m.baseRef) assert.equal(m.baseRef, head, `${c}: baseRef is the fixture's initial commit`);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   }
+});
+
+test("effort-sweep arms are valid configs and its default cases exist", async () => {
+  const { ARMS, DEFAULT_CASES, configBlock } = await import("../scripts/effort-sweep.mjs");
+  const { resolveConfig } = await import("../plugins/fabwright/lib/contracts.mjs");
+  for (const [arm, settings] of Object.entries(ARMS)) {
+    assert.deepEqual(resolveConfig({ schemaVersion: 1, ...settings }).errors, [], `arm ${arm}`);
+    assert.match(configBlock(arm, settings), /\.fabwright\/config\.json/);
+  }
+  for (const c of DEFAULT_CASES) assert.ok(cases.includes(c), `sweep case ${c}`);
+});
+
+test("effort-sweep compare reads per-run results and leaves out runs that errored", async () => {
+  const { compare } = await import("../scripts/effort-sweep.mjs");
+  const rows = compare({ schemaVersion: 1, cases: [
+    { name: "a--baseline", arms: { with: [{ score: 1, costUsd: 0.5 }, { score: 0.5, costUsd: 0.7 }, { score: 0, costUsd: 0.2, error: "exit 1: limit" }] } },
+    { name: "a--raise", arms: { with: [{ score: 0, costUsd: 0, error: "exit 1: limit" }] } },
+    { name: "not-a-sweep-case", arms: { with: [{ score: 1, costUsd: 1 }] } },
+  ] });
+  assert.equal(rows.length, 2);
+  const [b, r] = rows;
+  assert.deepEqual([b.case, b.arm, b.runs, b.errors, b.score, b.passRate], ["a", "baseline", 3, 1, 0.75, 0.5]);
+  assert.equal(b.costUsd.toFixed(2), "0.60");
+  assert.deepEqual([r.errors, r.score, r.costUsd], [1, null, null]);
 });

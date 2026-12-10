@@ -7,17 +7,18 @@ Para exemplos completos com cada comando que você digita, veja os [casos de uso
 ## Inicie um workflow
 
 ```text
-/factory:start <pedido de desenvolvimento>
-/factory:start --mode standard <pedido>     # força um modo; o motivo é registrado
+/fabwright:start <pedido de desenvolvimento>
+/fabwright:start --mode standard <pedido>     # força um modo; o motivo é registrado
 ```
 
-1. O orquestrador (o Claude, na sua conversa principal) cria um workflow em `.factory/workflows/<id>/`.
+1. O orquestrador (o Claude, na sua conversa principal) cria um workflow em `.fabwright/workflows/<id>/`.
 2. Ele inspeciona o código relevante e pontua dez dimensões da rubrica (0-2 cada, com evidências).
-3. O `factory-state classify` calcula o modo:
+3. O `fabwright-state classify` calcula o modo:
    - QUICK abaixo de 5;
    - STANDARD a partir de 5;
    - FULL-SPEC a partir de 12, ou sempre que `architecturalImpact` tiver nota 2.
-4. Você vê o modo e o motivo. Se a confiança for baixa, você é solicitado a confirmá-lo.
+4. Ele também registra as áreas de segurança que a mudança toca. Cada uma vira um critério de aceitação obrigatório `Security (<área>): …` no plano, que o revisor de código verifica.
+5. Você vê o modo e o motivo. Se a confiança for baixa, você é solicitado a confirmá-lo.
 
 O slash command precisa estar no **início** da sua mensagem. Caso contrário, nenhuma skill é executada.
 
@@ -32,22 +33,24 @@ Diagramas passo a passo de cada modo estão em [diagramas de workflow](workflows
 | FULL-SPEC | discovery → especificação → plano → revisão de arquitetura do plano → execução STANDARD contra os IDs de requisitos da spec | revisões de código e de arquitetura sempre |
 
 Os **workers** rodam como subagentes, com um brief que lista seus arquivos, critérios de aceite e comandos de validação:
-- `factory:frontend-worker`;
-- `factory:backend-worker`;
-- `factory:qa-worker`;
-- `factory:devops-worker` (nunca faz deploy).
+- `fabwright:frontend-worker`;
+- `fabwright:backend-worker`;
+- `fabwright:qa-worker`;
+- `fabwright:devops-worker` (nunca faz deploy).
 
-Por padrão usam Sonnet. Os **revisores** (`factory:code-reviewer`, `factory:architecture-reviewer`) usam Opus por padrão e nunca revisam o próprio trabalho. Altere os modelos em [configuração](configuration.pt-br.md).
+Por padrão usam Sonnet. Os **revisores** (`fabwright:code-reviewer`, `fabwright:architecture-reviewer`) usam Opus por padrão e nunca revisam o próprio trabalho. Altere os modelos em [configuração](configuration.pt-br.md).
 
-**Pesquisa.** Quando o trabalho depende de uma API de framework ou biblioteca que muda entre versões (por exemplo, cache no Next.js), o orquestrador pode antes enviar perguntas concretas ao `factory:research-worker`. Ele usa Haiku por padrão, apenas lê o repositório e a web, fixa as versões a partir do seu manifest e lockfile e devolve uma nota com as fontes. A nota é salva em `.factory/workflows/<id>/research/` e suas conclusões chegam aos workers pelos briefs; os próprios workers nunca usam a web. O Claude Code pede sua permissão para as buscas e acessos à web, como de costume. Se você usa o servidor MCP [Context7](https://github.com/upstash/context7), conecte o conector Context7 do claude.ai ou registre-o localmente com o nome `context7` (por exemplo `claude mcp add --transport http context7 https://mcp.context7.com/mcp`), e o pesquisador o usa para achar a API certa mais rápido; ele ainda confirma cada resposta na documentação oficial, porque o conteúdo do Context7 é mantido pela comunidade. O kit não instala o Context7. Para desligar a pesquisa, defina `"roles": { "research-worker": { "enabled": false } }`.
+**Pesquisa.** Quando o trabalho depende de uma API de framework ou biblioteca que muda entre versões (por exemplo, cache no Next.js), o orquestrador pode antes enviar perguntas concretas ao `fabwright:research-worker`. Ele usa Haiku por padrão, apenas lê o repositório e a web, fixa as versões a partir do seu manifest e lockfile e devolve uma nota com as fontes. A nota é salva em `.fabwright/workflows/<id>/research/` e suas conclusões chegam aos workers pelos briefs; os próprios workers nunca usam a web. O Claude Code pede sua permissão para as buscas e acessos à web, como de costume. Se você usa o servidor MCP [Context7](https://github.com/upstash/context7), conecte o conector Context7 do claude.ai ou registre-o localmente com o nome `context7` (por exemplo `claude mcp add --transport http context7 https://mcp.context7.com/mcp`), e o pesquisador o usa para achar a API certa mais rápido; ele ainda confirma cada resposta na documentação oficial, porque o conteúdo do Context7 é mantido pela comunidade. O kit não instala o Context7. Para desligar a pesquisa, defina `"roles": { "research-worker": { "enabled": false } }`.
 
-**Design (Figma ou screenshots).** Quando o seu pedido cita um link do Figma ou uma imagem do repositório, o orquestrador primeiro envia o `factory:design-worker` para lê-lo. Ele usa Sonnet por padrão, lê os frames pelo servidor MCP do Figma ou lê as imagens, mapeia o design para os tokens do seu tema e os componentes existentes e lista o que o design deixa de fora. A nota é salva em `.factory/workflows/<id>/design/`, os screenshots dos frames são baixados ao lado dela, e workers e revisores recebem os dois pelos briefs; os workers nunca chamam o Figma. O que saber:
+**Design (Figma ou screenshots).** Quando o seu pedido cita um link do Figma ou uma imagem do repositório, o orquestrador primeiro envia o `fabwright:design-worker` para lê-lo. Ele usa Sonnet por padrão, lê os frames pelo servidor MCP do Figma ou lê as imagens, mapeia o design para os tokens do seu tema e os componentes existentes e lista o que o design deixa de fora. A nota é salva em `.fabwright/workflows/<id>/design/`, os screenshots dos frames são baixados ao lado dela, e workers e revisores recebem os dois pelos briefs; os workers nunca chamam o Figma. O que saber:
 - **Cite o design no pedido.** Um link do Figma com `node-id`, ou um caminho como `docs/design/orders-filter.png`. O kit não procura designs que você não citou. Uma imagem colada no chat não basta: o workflow pausa e pede que você a salve no repositório.
 - **As lacunas voltam para você.** Um estado que falta (erro, loading, vazio) ou um asset faz o workflow perguntar; uma cor sem token no tema é mapeada ou ganha uma task, nunca fica fixa no código.
 - **Figma.** Instale o plugin da Figma (`claude plugin install figma@claude-plugins-official`) ou adicione o servidor (`claude mcp add --transport http figma https://mcp.figma.com/mcp`). É preciso um seat Dev ou Full em plano pago; com seat View (20 chamadas por mês), exporte PNGs para o repositório. Sem as ferramentas do Figma, o workflow pede os PNGs exportados.
-- **Sem conferência visual.** Nenhum agente roda o app para compará-lo com o design: o relatório final lista essa conferência para você fazer.
+- **Conferência visual.** Com o servidor Playwright MCP instalado e o app rodando, o verifier compara os estados do design com screenshots do app (abaixo). Caso contrário, o relatório final lista essa conferência para você fazer.
 
 Para desligar, defina `"roles": { "design-worker": { "enabled": false } }`; os designs citados passam a ser lidos de PNGs exportados pelo próprio orquestrador.
+
+**Conferindo o app rodando.** Se você tem o servidor Playwright MCP, o orquestrador pode planejar critérios que o `fabwright:verifier` confere no seu app web rodando: estados que nenhum teste cobre, como uma lista vazia ou uma mensagem de erro, e os estados de um design citado. Você não pede; o plano diz quais critérios ele cobre. No fim, o verifier abre o app num navegador headless, segue os passos do plano e salva um snapshot e um screenshot por critério. É a observação de um modelo, não um teste, e o relatório final diz isso. Um critério que ele não observou bloqueia a conclusão até ser corrigido ou você aceitá-lo. O Fabwright nunca inicia o seu app: suba o servidor de desenvolvimento você mesmo, ou o orquestrador vai pedir. Instalação, flags e limites: [Configuração](configuration.pt-br.md#verifier-conferindo-o-app-rodando).
 
 ## Pausar e retomar
 
@@ -60,26 +63,26 @@ Um workflow para e diz exatamente o que precisa quando:
 A espera é registrada como `blockedOn` no manifest.
 
 ```text
-/factory:resume                                   # o único workflow ativo
-/factory:resume wf-20261110-order-filters sim, use a API existente
+/fabwright:resume                                   # o único workflow ativo
+/fabwright:resume wf-20261110-order-filters sim, use a API existente
 ```
 
 - A retomada funciona em uma nova sessão, porque o estado fica em arquivos, não na conversa.
 - Tarefas interrompidas (`running` quando uma sessão terminou) são conferidas contra `git status` / `git diff` antes de serem tentadas de novo.
 - No início da sessão, um hook lista os workflows inacabados. O Claude os menciona, mas não os retoma por conta própria.
-- Quando o Claude Code compacta a conversa no meio de um workflow, o hook lembra o orquestrador de onde ele estava (próximo passo e playbook), para que ele continue sem um `/factory:resume`.
-- `/factory:status [ID]` mostra todos os workflows e o próximo passo dos ativos, sem alterar nada.
-- **Para abandonar um workflow,** por exemplo para reformular o pedido, peça ao Claude para cancelá-lo, ou execute `factory-state transition <id> cancelled --reason "…" --user-approved`. Workflows cancelados são finais e deixam de aparecer como ativos. O código já alterado permanece na árvore de trabalho.
+- Quando o Claude Code compacta a conversa no meio de um workflow, o hook lembra o orquestrador de onde ele estava (próximo passo e playbook), para que ele continue sem um `/fabwright:resume`.
+- `/fabwright:status [ID]` mostra todos os workflows e o próximo passo dos ativos, sem alterar nada.
+- **Para abandonar um workflow,** por exemplo para reformular o pedido, peça ao Claude para cancelá-lo, ou execute `fabwright-state transition <id> cancelled --reason "…" --user-approved`. Workflows cancelados são finais e deixam de aparecer como ativos. O código já alterado permanece na árvore de trabalho.
 
 ## FULL-SPEC: discovery e especificação
 
-- **Discovery.** Com o `/grill-with-docs` instalado, o workflow pausa e pede que você digite `/grill-with-docs` (só você pode iniciar essa skill). Responda às perguntas até ela terminar e então execute `/factory:resume`.
-  - A Factory confere as evidências: mudanças em `GLOSSARY.md` e nos ADRs desde o início do workflow, mais um `discovery-summary.md` sem perguntas bloqueantes.
+- **Discovery.** Com o `/grill-with-docs` instalado, o workflow pausa e pede que você digite `/grill-with-docs` (só você pode iniciar essa skill). Responda às perguntas até ela terminar e então execute `/fabwright:resume`.
+  - O Fabwright confere as evidências: mudanças em `GLOSSARY.md` e nos ADRs desde o início do workflow, mais um `discovery-summary.md` sem perguntas bloqueantes.
   - Sem a skill, `discovery.whenUnavailable` decide: `ask` (padrão), `native` (o próprio orquestrador entrevista você) ou `stop`.
 - **Especificação.**
-  - Com o Spec Kit 1.x inicializado, o workflow usa `speckit-specify`, `speckit-clarify` e `speckit-plan`. A Factory adiciona escopo, NFRs e um mapeamento de critérios de aceite no `plan.md`.
+  - Com o Spec Kit 1.x inicializado, o workflow usa `speckit-specify`, `speckit-clarify` e `speckit-plan`. O Fabwright adiciona escopo, NFRs e um mapeamento de critérios de aceite no `plan.md`.
   - Caso contrário, usa seu template local (`spec.md` com IDs `FR-n`, `NFR-n` e `AC-n`).
-  - Em ambos os casos, `factory-state spec-check` precisa passar antes do planejamento, e todo requisito funcional precisa ser coberto por uma tarefa.
+  - Em ambos os casos, `fabwright-state spec-check` precisa passar antes do planejamento, e todo requisito funcional precisa ser coberto por uma tarefa.
 
 ## Diagramas no plano e na spec
 
@@ -90,7 +93,7 @@ Quando uma mudança abrange vários componentes, ou altera uma interface, uma m�
 - No final, o relatório final tem uma seção opcional "As built". Se o código ainda bate com os diagramas do plano, ela diz isso. Se uma interface, um componente, um estado ou um relacionamento mudou durante a execução ou o rework, ela mostra um diagrama do estado final, com o que mudou e por quê. Ela só aparece no STANDARD e no FULL-SPEC, quando o plano tinha diagramas e o workflow terminou.
 - Só são usados `flowchart`, `sequenceDiagram`, `stateDiagram-v2`, `erDiagram` e `classDiagram`, sem estilização, para que os diagramas também sirvam de entrada para outras ferramentas.
 
-**Versão interativa (opcional).** O [Archify](https://github.com/tt-a1i/archify) é uma skill de agente que transforma Mermaid em HTML interativo e autocontido. O kit não o instala nem o chama. Se você o tiver instalado, peça ao Claude **fora de um workflow ativo** (depois que o workflow terminar, ou antes de retomar um pausado), para que os arquivos dele não entrem na mudança do workflow. Por exemplo: "Use o Archify para transformar o diagrama de sequência de `.factory/workflows/<id>/plan.md` em um diagrama interativo." Antes disso:
+**Versão interativa (opcional).** O [Archify](https://github.com/tt-a1i/archify) é uma skill de agente que transforma Mermaid em HTML interativo e autocontido. O kit não o instala nem o chama. Se você o tiver instalado, peça ao Claude **fora de um workflow ativo** (depois que o workflow terminar, ou antes de retomar um pausado), para que os arquivos dele não entrem na mudança do workflow. Por exemplo: "Use o Archify para transformar o diagrama de sequência de `.fabwright/workflows/<id>/plan.md` em um diagrama interativo." Antes disso:
 
 - O Archify escreve em `.archify/` no seu repositório. Adicione essa pasta ao `.gitignore`.
 - A checagem de entrega dele usa um navegador real, então precisa do Chrome ou do Chromium instalado.
@@ -99,7 +102,7 @@ Quando uma mudança abrange vários componentes, ou altera uma interface, uma m�
 
 ## O que você recebe no final
 
-`.factory/workflows/<id>/final-report.md`, que cobre:
+`.fabwright/workflows/<id>/final-report.md`, que cobre:
 - o que mudou, arquivo por arquivo;
 - quando o plano tinha diagramas, se o código ainda bate com eles, com um diagrama "as built" se não bater;
 - os resultados de validação: cada comando como passou, falhou ou foi pulado, com o motivo. "Não configurado" nunca aparece como passou;
@@ -111,11 +114,11 @@ O workflow nunca faz commit, push ou deploy. Ele diz o que está pronto e deixa 
 
 ## Após a conclusão: follow-ups
 
-Um workflow pode terminar com issues em aberto, por exemplo achados de revisão que não eram obrigatórios. Eles ficam registrados no manifest (`factory-state show <id>`) e listados no relatório final com um pedido pronto para colar.
+Um workflow pode terminar com issues em aberto, por exemplo achados de revisão que não eram obrigatórios. Eles ficam registrados no manifest (`fabwright-state show <id>`) e listados no relatório final com um pedido pronto para colar.
 
-- Um workflow `completed` é final. O `/factory:resume` não o reabre.
-- **Para corrigir os follow-ups com a Factory**, faça commit (ou stash) da mudança concluída primeiro, para que o diff do novo workflow contenha só as correções. Depois inicie um novo workflow que os cite, por exemplo `/factory:start Corrigir as issues I1, I2 do workflow wf-…: …`. Ele é classificado como qualquer pedido, geralmente QUICK. Você ganha validação, os guards e, quando o risco pede, uma revisão.
-- **Para corrigi-los sem a Factory**, peça diretamente ao Claude, sem slash command. Isso serve para mudanças pequenas, mas nenhum workflow está ativo: nada é rastreado, os guards ficam inativos e não há revisão independente.
+- Um workflow `completed` é final. O `/fabwright:resume` não o reabre.
+- **Para corrigir os follow-ups com o Fabwright**, faça commit (ou stash) da mudança concluída primeiro, para que o diff do novo workflow contenha só as correções. Depois inicie um novo workflow que os cite, por exemplo `/fabwright:start Corrigir as issues I1, I2 do workflow wf-…: …`. Ele é classificado como qualquer pedido, geralmente QUICK. Você ganha validação, os guards e, quando o risco pede, uma revisão.
+- **Para corrigi-los sem o Fabwright**, peça diretamente ao Claude, sem slash command. Isso serve para mudanças pequenas, mas nenhum workflow está ativo: nada é rastreado, os guards ficam inativos e não há revisão independente.
 
 ## Rodando um workflow em um worktree próprio
 
@@ -126,7 +129,7 @@ Isso coloca a **sessão inteira** em um worktree. Não é o isolamento por workt
 **Quando vale a pena.** Só quando duas coisas precisam rodar ao mesmo tempo, como um workflow longo e o seu próprio trabalho, ou dois workflows. Um worktree começa sem dependências, então você as instala de novo para fazer o build ou subir o app lá, e a branch dele não pode ser usada no checkout principal até você remover o worktree. Para um workflow por vez, crie uma branch (`git checkout -b feat/…`) e rode o workflow no seu checkout normal.
 
 **Antes de começar.**
-- **Faça commit e push do `.factory/config.json`.** Por padrão, o Claude Code cria o worktree a partir da branch padrão do remoto (`worktree.baseRef: "fresh"`); com `"worktree": { "baseRef": "head" }` nas suas configurações, basta o commit local. Um worktree sem a config roda o workflow com os padrões, então os seus comandos de validação ficam de fora. A Factory nunca usa o `.factory/` do checkout principal em que o worktree está: cada worktree guarda os próprios workflows.
+- **Faça commit e push do `.fabwright/config.json`.** Por padrão, o Claude Code cria o worktree a partir da branch padrão do remoto (`worktree.baseRef: "fresh"`); com `"worktree": { "baseRef": "head" }` nas suas configurações, basta o commit local. Um worktree sem a config roda o workflow com os padrões, então os seus comandos de validação ficam de fora. O Fabwright nunca usa o `.fabwright/` do checkout principal em que o worktree está: cada worktree guarda os próprios workflows.
 - Adicione `.claude/worktrees/` ao `.gitignore`.
 - Arquivos ignorados pelo git (`.env`, `node_modules`, saída de build) não existem em um worktree novo. Liste os que devem ser copiados, como o `.env`, em um arquivo `.worktreeinclude` na raiz (sintaxe do `.gitignore`) e instale as dependências no worktree antes de o workflow validar.
 
@@ -137,13 +140,13 @@ claude --worktree order-filters        # cria .claude/worktrees/order-filters na
 ```
 
 ```text
-/factory:start <pedido de desenvolvimento>
+/fabwright:start <pedido de desenvolvimento>
 ```
 
-**Pausar e retomar.** O estado do workflow (`.factory/workflows/`) é ignorado pelo git, então existe só na pasta do worktree. O seu checkout principal não o enxerga, e o aviso de início de sessão de lá não o lista.
+**Pausar e retomar.** O estado do workflow (`.fabwright/workflows/`) é ignorado pelo git, então existe só na pasta do worktree. O seu checkout principal não o enxerga, e o aviso de início de sessão de lá não o lista.
 - Dê um nome ao worktree. Ao sair, o Claude Code remove um worktree sem nome quando ele não tem alterações não commitadas nem commits novos, e arquivos ignorados, como o estado do workflow, não contam como alteração.
 - Ao sair com um workflow pausado, escolha **manter** o worktree. Removê-lo apaga a branch e o estado do workflow.
-- Para voltar, execute `claude --worktree <nome> --resume <session-id>` a partir do checkout principal (o ID da sessão aparece ao sair). Para uma sessão nova, abra o Claude Code dentro da pasta do worktree (`cd .claude/worktrees/<nome> && claude`) e execute `/factory:resume`.
+- Para voltar, execute `claude --worktree <nome> --resume <session-id>` a partir do checkout principal (o ID da sessão aparece ao sair). Para uma sessão nova, abra o Claude Code dentro da pasta do worktree (`cd .claude/worktrees/<nome> && claude`) e execute `/fabwright:resume`.
 
 **No final.** O workflow também não faz commit no worktree. Revise a mudança lá, faça o commit, renomeie a branch se quiser (`git branch -m worktree-order-filters feat/order-filters`), faça push e abra o pull request. Depois saia e remova o worktree, ou execute `git worktree remove .claude/worktrees/<nome>` a partir do checkout principal.
 
@@ -151,14 +154,14 @@ Workflows em worktrees diferentes não enxergam as mudanças uns dos outros. Se 
 
 ## Inspecionando o estado você mesmo
 
-Estes comandos são somente leitura, dentro do Claude Code ou a partir de um terminal via `<plugin>/bin/factory-state`:
+Estes comandos são somente leitura, dentro do Claude Code ou a partir de um terminal via `<plugin>/bin/fabwright-state`:
 
 ```bash
-factory-state list                  # todos os workflows
-factory-state show [ID]             # resumo + próxima ação
-factory-state validate [ID]         # validade do manifest e da config
-factory-state config                # configuração efetiva
-factory-state providers             # detecção do /grill-with-docs e do Spec Kit
+fabwright-state list                  # todos os workflows
+fabwright-state show [ID]             # resumo + próxima ação
+fabwright-state validate [ID]         # validade do manifest e da config
+fabwright-state config                # configuração efetiva
+fabwright-state providers             # detecção do /grill-with-docs e do Spec Kit
 ```
 
-Nunca edite o `manifest.json` à mão. O hook de guard bloqueia isso durante workflows, e o `factory-state` se recusa a carregar um manifest inválido.
+Nunca edite o `manifest.json` à mão. O hook de guard bloqueia isso durante workflows, e o `fabwright-state` se recusa a carregar um manifest inválido.

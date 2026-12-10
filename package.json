@@ -1,8 +1,9 @@
 {
-  "name": "ai-software-factory-kit",
-  "version": "0.6.0-beta",
+  "name": "fabwright",
+  "version": "0.9.0-beta",
   "private": true,
-  "description": "Development tooling for the AI Software Factory Kit (Claude Code plugin). No runtime dependencies.",
+  "license": "MIT",
+  "description": "Development tooling for the Fabwright (Claude Code plugin). No runtime dependencies.",
   "type": "module",
   "engines": { "node": ">=18" },
   "scripts": {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { matchesAny, globsMayOverlap } from "../plugins/factory/lib/glob.mjs";
+import { matchesAny, globsMayOverlap } from "../plugins/fabwright/lib/glob.mjs";
 
 test("glob matching", () => {
   assert.ok(matchesAny("src/api/refunds/routes.ts", ["src/api/refunds/**"]));

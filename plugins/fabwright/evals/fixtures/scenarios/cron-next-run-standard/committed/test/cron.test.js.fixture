@@ -1,0 +1,43 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { nextRun } from "../src/cron.js";
+
+const at = (iso) => new Date(iso);
+const next = (expr, from) => nextRun(expr, at(from))?.toISOString() ?? null;
+
+test("every minute: the next whole minute", () => assert.equal(next("* * * * *", "2026-01-01T00:00:30.500Z"), "2026-01-01T00:01:00.000Z"));
+test("strictly after from", () => assert.equal(next("0 12 * * *", "2026-01-01T12:00:00Z"), "2026-01-02T12:00:00.000Z"));
+test("step over the whole range", () => {
+  assert.equal(next("*/15 * * * *", "2026-01-01T10:07:00Z"), "2026-01-01T10:15:00.000Z");
+  assert.equal(next("*/15 * * * *", "2026-01-01T10:45:00Z"), "2026-01-01T11:00:00.000Z");
+});
+test("step over a range", () => {
+  assert.equal(next("10-30/10 9 * * *", "2026-01-01T09:25:00Z"), "2026-01-01T09:30:00.000Z");
+  assert.equal(next("10-30/10 9 * * *", "2026-01-01T09:30:00Z"), "2026-01-02T09:10:00.000Z");
+});
+test("lists", () => assert.equal(next("0 8,20 * * *", "2026-01-01T09:00:00Z"), "2026-01-01T20:00:00.000Z"));
+test("a day missing from a month is skipped", () => assert.equal(next("0 0 31 * *", "2026-04-01T00:00:00Z"), "2026-05-31T00:00:00.000Z"));
+test("day of week: Monday", () => assert.equal(next("30 6 * * 1", "2026-01-01T00:00:00Z"), "2026-01-05T06:30:00.000Z"));
+test("day of week: 0 and 7 are both Sunday", () => {
+  assert.equal(next("0 0 * * 0", "2026-01-01T00:00:00Z"), "2026-01-04T00:00:00.000Z");
+  assert.equal(next("0 0 * * 7", "2026-01-01T00:00:00Z"), "2026-01-04T00:00:00.000Z");
+});
+test("day of month and day of week both restricted: either one matches", () => {
+  assert.equal(next("0 0 13 * 5", "2026-01-03T00:00:00Z"), "2026-01-09T00:00:00.000Z");
+  assert.equal(next("15 14 1 * 1-5", "2026-02-01T00:00:00Z"), "2026-02-01T14:15:00.000Z");
+});
+test("month list with an hour step", () => assert.equal(next("0 9-17/4 * 6,8 *", "2026-01-01T00:00:00Z"), "2026-06-01T09:00:00.000Z"));
+test("year rollover", () => assert.equal(next("0 0 1 1 *", "2026-12-31T23:59:00Z"), "2027-01-01T00:00:00.000Z"));
+test("29 February waits for a leap year", () => assert.equal(next("0 0 29 2 *", "2026-03-01T00:00:00Z"), "2028-02-29T00:00:00.000Z"));
+test("2100 is not a leap year", () => assert.equal(next("0 0 29 2 *", "2097-03-01T00:00:00Z"), "2104-02-29T00:00:00.000Z"));
+test("an impossible date gives null", () => assert.equal(next("0 0 30 2 *", "2026-01-01T00:00:00Z"), null));
+test("from is not changed", () => {
+  const from = at("2026-01-01T00:00:30Z");
+  nextRun("*/5 * * * *", from);
+  assert.equal(from.toISOString(), "2026-01-01T00:00:30.000Z");
+});
+test("invalid expressions throw RangeError", () => {
+  for (const bad of ["60 * * * *", "* * *", "* * * * * *", "*/0 * * * *", "5-1 * * * *", "a * * * *", "* * 0 * *", "* * * 13 *", "* * * * 8"]) {
+    assert.throws(() => nextRun(bad, at("2026-01-01T00:00:00Z")), RangeError, bad);
+  }
+});

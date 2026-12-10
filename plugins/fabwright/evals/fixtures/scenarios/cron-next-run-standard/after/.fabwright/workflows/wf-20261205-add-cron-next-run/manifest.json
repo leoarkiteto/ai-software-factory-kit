@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "id": "wf-20261205-add-cron-next-run",
+  "title": "Add cron schedules to the job runner",
+  "request": "Implement nextRun(expr, from) in src/cron.js so the job runner can schedule jobs from 5-field cron expressions; test/cron.test.js is the contract",
+  "mode": "standard",
+  "status": "executing",
+  "blockedOn": null,
+  "createdAt": "2026-12-05T09:00:00.000Z",
+  "updatedAt": "2026-12-05T09:10:00.000Z",
+  "providers": {
+    "discovery": { "requested": null, "used": null, "status": "not_applicable" },
+    "specification": { "requested": null, "used": null, "status": "not_applicable" }
+  },
+  "tasks": [
+    {
+      "attempts": 0,
+      "failures": 0,
+      "id": "T1",
+      "title": "Implement nextRun for 5-field cron expressions",
+      "role": "backend-worker",
+      "dependsOn": [],
+      "status": "pending",
+      "scope": { "files": ["src/cron.js"], "readOnly": ["test/cron.test.js"] },
+      "acceptanceCriteria": [
+        "node --test passes, with test/cron.test.js unchanged",
+        "nextRun returns the first matching minute strictly after from, in UTC, or null within 8 years",
+        "day of month and day of week, both restricted, match when either one matches",
+        "invalid expressions throw RangeError"
+      ],
+      "constraints": ["No new dependencies", "Do not edit test/cron.test.js"]
+    }
+  ],
+  "review": { "attempts": 0, "maxIterations": 3, "history": [] },
+  "validation": [],
+  "issues": [],
+  "artifacts": { "plan": ".fabwright/workflows/wf-20261205-add-cron-next-run/plan.md" },
+  "history": [
+    { "at": "2026-12-05T09:00:00.000Z", "to": "classifying", "reason": "workflow created" },
+    { "at": "2026-12-05T09:05:00.000Z", "from": "classifying", "to": "planning", "reason": "classified STANDARD" },
+    { "at": "2026-12-05T09:10:00.000Z", "from": "planning", "to": "executing", "reason": "plan approved by user" }
+  ],
+  "baseRef": "__BASE_REF__",
+  "classification": {
+    "mode": "standard",
+    "suggestedMode": "standard",
+    "scores": { "scope": 1, "complexity": 2, "architecturalImpact": 0, "components": 0, "dependencies": 0, "risk": 1, "uncertainty": 0, "testing": 1, "codebaseFamiliarity": 0, "regressionRisk": 0 },
+    "total": 5,
+    "confidence": "high",
+    "discoveryJustified": false,
+    "rationale": "One new module with a written test contract; the date logic has many edge cases.",
+    "evidence": ["src/cron.js", "test/cron.test.js"]
+  }
+}

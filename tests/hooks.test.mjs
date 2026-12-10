@@ -4,14 +4,14 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { guardCommand, guardFile, segments, isProtected, findFactoryRoot, formatCommandFor, extractReport, CONTEXT_LIMIT } from "../plugins/factory/lib/hooks.mjs";
-import { handle } from "../plugins/factory/lib/hook-main.mjs";
-import { loadDefaults } from "../plugins/factory/lib/contracts.mjs";
-import { createWorkflow, setClassification, setTasks, transition, updateTask } from "../plugins/factory/lib/state.mjs";
-import { classify, DIMENSIONS } from "../plugins/factory/lib/classify.mjs";
-import { saveManifest } from "../plugins/factory/lib/store.mjs";
+import { guardCommand, guardFile, guardBrowser, browserTool, segments, isProtected, findFabwrightRoot, formatCommandFor, extractReport, CONTEXT_LIMIT } from "../plugins/fabwright/lib/hooks.mjs";
+import { handle } from "../plugins/fabwright/lib/hook-main.mjs";
+import { loadDefaults } from "../plugins/fabwright/lib/contracts.mjs";
+import { createWorkflow, setClassification, setTasks, transition, updateTask } from "../plugins/fabwright/lib/state.mjs";
+import { classify, DIMENSIONS } from "../plugins/fabwright/lib/classify.mjs";
+import { saveManifest } from "../plugins/fabwright/lib/store.mjs";
 
-const PLUGIN = new URL("../plugins/factory/", import.meta.url).pathname;
+const PLUGIN = new URL("../plugins/fabwright/", import.meta.url).pathname;
 const config = loadDefaults();
 const denied = (cmd, cfg = config, root) => guardCommand(cmd, cfg, { root })?.decision === "deny";
 
@@ -25,11 +25,11 @@ function newWorkflow(root, title = "Demo") {
 }
 
 before(() => {
-  repo = mkdtempSync(join(tmpdir(), "factory-hooks-repo-"));
+  repo = mkdtempSync(join(tmpdir(), "fabwright-hooks-repo-"));
   execFileSync("git", ["init", "-q"], { cwd: repo });
-  plain = mkdtempSync(join(tmpdir(), "factory-hooks-plain-"));
-  installed = mkdtempSync(join(tmpdir(), "factory-hooks-plugin-"));
-  cpSync(PLUGIN, join(installed, "factory"), { recursive: true });
+  plain = mkdtempSync(join(tmpdir(), "fabwright-hooks-plain-"));
+  installed = mkdtempSync(join(tmpdir(), "fabwright-hooks-plugin-"));
+  cpSync(PLUGIN, join(installed, "fabwright"), { recursive: true });
 });
 after(() => {
   for (const d of [repo, plain, installed]) rmSync(d, { recursive: true, force: true });
@@ -42,7 +42,7 @@ test("command guard blocks destructive, publishing and deployment commands", () 
     "git push", "git push origin main", "git -C ../x push", "git -c core.x=y push --force",
     "git reset --hard HEAD~1", "git clean -fd", "git clean -xfd", "git checkout -- .", "git checkout .", "git restore .",
     "git branch -D feature", "git stash drop", "git stash clear", "git filter-branch --all",
-    "rm -rf /", "rm -rf ~", "rm -rf $HOME", "rm -rf ..", "rm -rf .", "rm -rf *", "rm -rf .git", "rm -r .factory/workflows",
+    "rm -rf /", "rm -rf ~", "rm -rf $HOME", "rm -rf ..", "rm -rf .", "rm -rf *", "rm -rf .git", "rm -r .fabwright/workflows",
     "sudo apt-get install x", "npm publish", "pnpm publish --access public", "cargo publish", "twine upload dist/*",
     "docker push org/app:1", "kubectl apply -f deploy.yaml", "kubectl -n prod delete pod x", "helm upgrade app ./chart",
     "terraform apply -auto-approve", "terraform destroy", "pulumi up", "vercel --prod", "vercel deploy", "netlify deploy --prod",
@@ -99,7 +99,7 @@ test("command guard allows ordinary development commands and quoted mentions", (
     'git commit -m "do not git push or rm -rf /"', "git checkout -b phase-x", "git checkout main", "git restore --staged src/a.ts",
     "git branch -d merged", "git stash", "git stash pop", "rm -rf node_modules", "rm -rf dist build", "rm src/old.ts",
     "kubectl get pods", "terraform plan", "helm template ./chart", "docker build -t app .", "aws s3 ls", "gcloud config list",
-    "echo 'kubectl apply'", "grep -rn 'git push' docs", "factory-state show", "factory-state tasks wf-1 --file .factory/workflows/wf-1/inbox/tasks.json",
+    "echo 'kubectl apply'", "grep -rn 'git push' docs", "fabwright-state show", "fabwright-state tasks wf-1 --file .fabwright/workflows/wf-1/inbox/tasks.json",
     "cat .env.example", "ls -la", "",
   ]) assert.ok(!denied(cmd, config, repo), `expected allow: ${cmd}`);
 });
@@ -126,11 +126,11 @@ test("Bash access to protected paths and direct manifest writes are denied", () 
     assert.ok(denied(cmd, config, repo), `expected deny: ${cmd}`);
   }
   for (const cmd of [
-    "echo {} > .factory/workflows/wf-1/manifest.json", "sed -i '' s/a/b/ .factory/workflows/wf-1/manifest.json",
-    "cp /tmp/m.json .factory/workflows/wf-1/manifest.json", "jq . x > ./.factory/workflows/wf-1/manifest.json",
+    "echo {} > .fabwright/workflows/wf-1/manifest.json", "sed -i '' s/a/b/ .fabwright/workflows/wf-1/manifest.json",
+    "cp /tmp/m.json .fabwright/workflows/wf-1/manifest.json", "jq . x > ./.fabwright/workflows/wf-1/manifest.json",
   ]) assert.ok(denied(cmd, config, repo), `expected deny: ${cmd}`);
-  assert.ok(!denied("cat .factory/workflows/wf-1/manifest.json", config, repo));
-  assert.ok(!denied("git diff .factory/workflows/wf-1/manifest.json", config, repo));
+  assert.ok(!denied("cat .fabwright/workflows/wf-1/manifest.json", config, repo));
+  assert.ok(!denied("git diff .fabwright/workflows/wf-1/manifest.json", config, repo));
 });
 
 test("segments splits on operators outside quotes only", () => {
@@ -146,12 +146,12 @@ test("file guard: protected paths for reads and writes, manifests for writes", (
   assert.equal(guardFile("Write", { file_path: "/repo/deploy/tls.pem" }, config, r)?.rule, "protected-path");
   assert.equal(guardFile("Edit", { file_path: "/repo/.claude/worktrees/agent-1/.env.local" }, config, r)?.rule, "protected-path");
   assert.equal(guardFile("Read", { file_path: "/repo/.env.example" }, config, r), null);
-  assert.equal(guardFile("Edit", { file_path: "/repo/.factory/workflows/wf-1/manifest.json" }, config, r)?.rule, "manifest-write");
-  assert.equal(guardFile("Read", { file_path: "/repo/.factory/workflows/wf-1/manifest.json" }, config, r), null);
-  assert.equal(guardFile("Write", { file_path: "/repo/.factory/workflows/wf-1/inbox/tasks.json" }, config, r), null);
+  assert.equal(guardFile("Edit", { file_path: "/repo/.fabwright/workflows/wf-1/manifest.json" }, config, r)?.rule, "manifest-write");
+  assert.equal(guardFile("Read", { file_path: "/repo/.fabwright/workflows/wf-1/manifest.json" }, config, r), null);
+  assert.equal(guardFile("Write", { file_path: "/repo/.fabwright/workflows/wf-1/inbox/tasks.json" }, config, r), null);
   assert.equal(guardFile("Write", { file_path: "/repo/src/a.ts" }, config, r), null);
   assert.equal(guardFile("Read", { file_path: "/elsewhere/.env" }, config, r), null, "outside the repo is left to permissions");
-  assert.equal(guardFile("Edit", { file_path: "/repo/.factory/workflows/wf-1/manifest.json" }, config, r, { manifestGuard: false }), null);
+  assert.equal(guardFile("Edit", { file_path: "/repo/.fabwright/workflows/wf-1/manifest.json" }, config, r, { manifestGuard: false }), null);
   assert.ok(isProtected("a/b/secrets/x.yml", config));
 });
 
@@ -163,8 +163,8 @@ test("formatCommandFor substitutes a quoted {file}", () => {
 
 // --- dispatcher: inert outside workflows ------------------------------------
 
-test("every hook is silent in a repository without .factory/", async () => {
-  assert.equal(findFactoryRoot(plain), null);
+test("every hook is silent in a repository without .fabwright/", async () => {
+  assert.equal(findFabwrightRoot(plain), null);
   for (const [event, input] of [
     ["session-start", { cwd: plain, source: "startup" }],
     ["pre-tool-use", { cwd: plain, tool_name: "Bash", tool_input: { command: "git push --force" } }],
@@ -175,8 +175,17 @@ test("every hook is silent in a repository without .factory/", async () => {
   }
 });
 
-test("guards are inert when .factory/ exists but no workflow is active", async () => {
-  mkdirSync(join(repo, ".factory"), { recursive: true });
+test("a repository on the pre-0.8 .factory/ layout gets a one-line migration hint, and guards stay inert", async () => {
+  mkdirSync(join(repo, ".factory", "workflows"), { recursive: true });
+  const notice = await handle("session-start", { cwd: repo, source: "startup" }, env);
+  assert.match(notice.stdout, /pre-0\.8 \.factory\//);
+  assert.match(notice.stdout, /\/fabwright:init/);
+  assert.equal((await handle("session-start", { cwd: repo, agent_id: "a1" }, env)).stdout, "", "subagents get no hint");
+  assert.equal((await handle("pre-tool-use", { cwd: repo, tool_name: "Bash", tool_input: { command: "git push" } }, env)).stdout, "");
+});
+
+test("guards are inert when .fabwright/ exists but no workflow is active", async () => {
+  mkdirSync(join(repo, ".fabwright"), { recursive: true });
   const r = await handle("pre-tool-use", { cwd: repo, tool_name: "Bash", tool_input: { command: "git push" } }, env);
   assert.equal(r.stdout, "");
   assert.equal((await handle("session-start", { cwd: repo }, env)).stdout, "");
@@ -186,21 +195,21 @@ test("with an active workflow: resume notice, denials and allowed calls", async 
   const m = newWorkflow(repo);
   const notice = await handle("session-start", { cwd: repo, source: "startup" }, env);
   assert.match(notice.stdout, new RegExp(m.id));
-  assert.match(notice.stdout, /\/factory:resume/);
+  assert.match(notice.stdout, /\/fabwright:resume/);
   assert.match(notice.stdout, /Do not resume automatically/);
 
-  const push = await handle("pre-tool-use", { cwd: repo, tool_name: "Bash", tool_input: { command: "git push" }, agent_id: "a1", agent_type: "factory:backend-worker" }, env);
+  const push = await handle("pre-tool-use", { cwd: repo, tool_name: "Bash", tool_input: { command: "git push" }, agent_id: "a1", agent_type: "fabwright:backend-worker" }, env);
   const out = JSON.parse(push.stdout);
   assert.equal(push.exitCode, 0);
   assert.equal(out.hookSpecificOutput.hookEventName, "PreToolUse");
   assert.equal(out.hookSpecificOutput.permissionDecision, "deny");
   assert.match(out.hookSpecificOutput.permissionDecisionReason, /git push/);
 
-  const fromSubdir = await handle("pre-tool-use", { cwd: join(repo, ".factory"), tool_name: "Bash", tool_input: { command: "git push" } }, env);
-  assert.match(fromSubdir.stdout, /deny/, "the .factory root is found by walking up from cwd");
+  const fromSubdir = await handle("pre-tool-use", { cwd: join(repo, ".fabwright"), tool_name: "Bash", tool_input: { command: "git push" } }, env);
+  assert.match(fromSubdir.stdout, /deny/, "the .fabwright root is found by walking up from cwd");
 
-  const write = await handle("pre-tool-use", { cwd: repo, tool_name: "Write", tool_input: { file_path: join(repo, ".factory/workflows", m.id, "manifest.json") } }, env);
-  assert.match(write.stdout, /factory-state/);
+  const write = await handle("pre-tool-use", { cwd: repo, tool_name: "Write", tool_input: { file_path: join(repo, ".fabwright/workflows", m.id, "manifest.json") } }, env);
+  assert.match(write.stdout, /fabwright-state/);
 
   for (const input of [
     { tool_name: "Bash", tool_input: { command: "npm test" } },
@@ -213,8 +222,8 @@ test("after compaction the orchestrator gets its place back; subagents get nothi
   const compacted = await handle("session-start", { cwd: repo, source: "compact" }, env);
   assert.match(compacted.stdout, /conversation was compacted/);
   assert.match(compacted.stdout, /next: \S+/);
-  assert.match(compacted.stdout, /playbook: factory-state guide workflows\/(quick|standard|full-spec)/);
-  assert.match(compacted.stdout, /carry on without waiting for \/factory:resume/);
+  assert.match(compacted.stdout, /playbook: fabwright-state guide workflows\/(quick|standard|full-spec)/);
+  assert.match(compacted.stdout, /carry on without waiting for \/fabwright:resume/);
   assert.match(compacted.stdout, /If you were not running any of them, do not start one/);
   assert.doesNotMatch(compacted.stdout, /Do not resume automatically/);
 
@@ -222,24 +231,24 @@ test("after compaction the orchestrator gets its place back; subagents get nothi
     assert.match((await handle("session-start", { cwd: repo, source }, env)).stdout, /Do not resume automatically/, source);
   }
   for (const source of ["startup", "compact"]) {
-    const sub = await handle("session-start", { cwd: repo, source, agent_id: "a1", agent_type: "factory:backend-worker" }, env);
+    const sub = await handle("session-start", { cwd: repo, source, agent_id: "a1", agent_type: "fabwright:backend-worker" }, env);
     assert.equal(sub.stdout, "", `subagent ${source}`);
   }
 });
 
 test("hook toggles switch individual hooks off", async () => {
-  writeFileSync(join(repo, ".factory/config.json"), JSON.stringify({ schemaVersion: 1, hooks: { sessionResume: false, commandGuard: false, manifestValidation: false } }));
+  writeFileSync(join(repo, ".fabwright/config.json"), JSON.stringify({ schemaVersion: 1, hooks: { sessionResume: false, commandGuard: false, manifestValidation: false } }));
   try {
     assert.equal((await handle("session-start", { cwd: repo }, env)).stdout, "");
     assert.equal((await handle("pre-tool-use", { cwd: repo, tool_name: "Bash", tool_input: { command: "git push" } }, env)).stdout, "");
     assert.equal((await handle("pre-tool-use", { cwd: repo, tool_name: "Read", tool_input: { file_path: join(repo, ".env") } }, env)).stdout, "");
   } finally {
-    rmSync(join(repo, ".factory/config.json"));
+    rmSync(join(repo, ".fabwright/config.json"));
   }
 });
 
-test("post-tool-use validates the Factory config and manifests", async () => {
-  const cfgPath = join(repo, ".factory/config.json");
+test("post-tool-use validates the Fabwright config and manifests", async () => {
+  const cfgPath = join(repo, ".fabwright/config.json");
   writeFileSync(cfgPath, JSON.stringify({ schemaVersion: 1, bogus: true }));
   const bad = JSON.parse((await handle("post-tool-use", { cwd: repo, tool_name: "Write", tool_input: { file_path: cfgPath } }, env)).stdout);
   assert.equal(bad.decision, "block");
@@ -249,12 +258,12 @@ test("post-tool-use validates the Factory config and manifests", async () => {
   rmSync(cfgPath);
 
   const m = newWorkflow(repo, "Broken one");
-  const mp = join(repo, ".factory/workflows", m.id, "manifest.json");
+  const mp = join(repo, ".fabwright/workflows", m.id, "manifest.json");
   const original = readFileSync(mp, "utf8");
   writeFileSync(mp, JSON.stringify({ ...JSON.parse(original), status: "dancing" }));
   const broken = JSON.parse((await handle("post-tool-use", { cwd: repo, tool_name: "Edit", tool_input: { file_path: mp } }, env)).stdout);
   assert.equal(broken.decision, "block");
-  assert.match(broken.reason, /factory-state/);
+  assert.match(broken.reason, /fabwright-state/);
   const notice = await handle("session-start", { cwd: repo }, env);
   assert.match(notice.stdout, new RegExp(`${m.id}: manifest invalid`));
   writeFileSync(mp, original);
@@ -262,7 +271,7 @@ test("post-tool-use validates the Factory config and manifests", async () => {
 });
 
 test("post-edit format runs only when enabled and reports failures as context", async () => {
-  const cfgPath = join(repo, ".factory/config.json");
+  const cfgPath = join(repo, ".fabwright/config.json");
   const target = join(repo, "src.txt");
   writeFileSync(target, "x");
   const input = { cwd: repo, tool_name: "Write", tool_input: { file_path: target } };
@@ -294,34 +303,34 @@ test("contracts fit in one SubagentStart context without being moved to a file",
 });
 
 test("subagent-start gives workers and reviewers their contract during a workflow", async () => {
-  const root = mkdtempSync(join(tmpdir(), "factory-hooks-start-"));
+  const root = mkdtempSync(join(tmpdir(), "fabwright-hooks-start-"));
   try {
     const start = (agent_type) => handle("subagent-start", { cwd: root, hook_event_name: "SubagentStart", agent_id: "a1", agent_type }, env);
-    mkdirSync(join(root, ".factory"), { recursive: true });
-    assert.equal((await start("factory:backend-worker")).stdout, "", "no active workflow");
+    mkdirSync(join(root, ".fabwright"), { recursive: true });
+    assert.equal((await start("fabwright:backend-worker")).stdout, "", "no active workflow");
     newWorkflow(root, "Contract injection");
 
-    const worker = JSON.parse((await start("factory:backend-worker")).stdout).hookSpecificOutput;
+    const worker = JSON.parse((await start("fabwright:backend-worker")).stdout).hookSpecificOutput;
     assert.equal(worker.hookEventName, "SubagentStart");
-    assert.match(worker.additionalContext, /^AI Software Factory: your worker contract follows/);
+    assert.match(worker.additionalContext, /^Fabwright: your worker contract follows/);
     assert.match(worker.additionalContext, /# Worker Contract[\s\S]*## Report/);
     assert.ok(worker.additionalContext.length < CONTEXT_LIMIT);
 
-    const reviewer = JSON.parse((await start("factory:architecture-reviewer")).stdout).hookSpecificOutput;
+    const reviewer = JSON.parse((await start("fabwright:architecture-reviewer")).stdout).hookSpecificOutput;
     assert.match(reviewer.additionalContext, /# Reviewer Contract/);
 
-    for (const agent of ["factory:research-worker", "factory:design-worker", "Explore", "factory:unknown"]) {
+    for (const agent of ["fabwright:research-worker", "fabwright:design-worker", "fabwright:verifier", "Explore", "fabwright:unknown"]) {
       assert.equal((await start(agent)).stdout, "", agent);
     }
-    writeFileSync(join(root, ".factory/config.json"), JSON.stringify({ schemaVersion: 1, hooks: { contractInjection: false } }));
-    assert.equal((await start("factory:backend-worker")).stdout, "", "toggle off");
+    writeFileSync(join(root, ".fabwright/config.json"), JSON.stringify({ schemaVersion: 1, hooks: { contractInjection: false } }));
+    assert.equal((await start("fabwright:backend-worker")).stdout, "", "toggle off");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
 test("subagent-stop sends an invalid worker or reviewer report back once", async () => {
-  const root = mkdtempSync(join(tmpdir(), "factory-hooks-report-"));
+  const root = mkdtempSync(join(tmpdir(), "fabwright-hooks-report-"));
   try {
     const scores = Object.fromEntries(DIMENSIONS.map((d) => [d, ["scope", "components", "risk", "testing", "complexity"].includes(d) ? 1 : 0]));
     let m = createWorkflow({ title: "Report check", request: "r", config, existingIds: [] });
@@ -329,11 +338,11 @@ test("subagent-stop sends an invalid worker or reviewer report back once", async
     m = transition(m, "planning", { reason: "plan" }, config);
     m = setTasks(m, [{ id: "T1", title: "t", role: "backend-worker", dependsOn: [], status: "pending", scope: { files: ["src/**"] }, acceptanceCriteria: ["works"] }]);
     m = transition(m, "executing", { reason: "go" }, config);
-    m = updateTask(m, "T1", { status: "running", agent: "factory:backend-worker", model: "sonnet" }, config);
+    m = updateTask(m, "T1", { status: "running", agent: "fabwright:backend-worker", model: "sonnet" }, config);
     saveManifest(root, m);
 
     const report = {
-      schemaVersion: 1, workflowId: m.id, taskId: "T1", attempt: 1, agent: "factory:backend-worker", status: "completed",
+      schemaVersion: 1, workflowId: m.id, taskId: "T1", attempt: 1, agent: "fabwright:backend-worker", status: "completed",
       summary: "done", filesChanged: [{ path: "src/a.ts", change: "modified" }],
       acceptanceCriteria: [{ criterion: "works", status: "met", evidence: "src/a.ts:1" }],
       tests: [], scopeDeviations: [], limitations: [], remainingIssues: [], recommendations: [],
@@ -343,7 +352,7 @@ test("subagent-stop sends an invalid worker or reviewer report back once", async
       last_assistant_message: `Finished.\n\n\`\`\`json\n${typeof body === "string" ? body : JSON.stringify(body, null, 2)}\n\`\`\``, ...extra,
     }, env);
 
-    assert.equal((await stop("factory:backend-worker", report)).stdout, "", "a valid report passes");
+    assert.equal((await stop("fabwright:backend-worker", report)).stdout, "", "a valid report passes");
 
     for (const [bad, pattern] of [
       [{ ...report, scopeDeviations: ["src/x.ts"] }, /scopeDeviations/],
@@ -351,32 +360,32 @@ test("subagent-stop sends an invalid worker or reviewer report back once", async
       [{ ...report, attempt: 2 }, /attempt 2 does not match/],
       ["{ not json", /not valid JSON/],
     ]) {
-      const out = JSON.parse((await stop("factory:backend-worker", bad)).stdout);
+      const out = JSON.parse((await stop("fabwright:backend-worker", bad)).stdout);
       assert.equal(out.decision, "block");
-      assert.match(out.reason, /Factory report check/);
+      assert.match(out.reason, /Fabwright report check/);
       assert.match(out.reason, pattern);
       assert.match(out.reason, /Do not redo the work/);
-      assert.match(out.reason, /factory-state guide agents\/worker-contract/);
+      assert.match(out.reason, /fabwright-state guide agents\/worker-contract/);
     }
 
-    const noBlock = await handle("subagent-stop", { cwd: root, agent_type: "factory:qa-worker", last_assistant_message: "I am done." }, env);
+    const noBlock = await handle("subagent-stop", { cwd: root, agent_type: "fabwright:qa-worker", last_assistant_message: "I am done." }, env);
     assert.match(JSON.parse(noBlock.stdout).reason, /no fenced json block/);
 
     const review = JSON.parse(readFileSync(new URL("./fixtures/contracts/valid/review-report.needs-changes.json", import.meta.url), "utf8"));
-    assert.equal((await stop("factory:code-reviewer", review)).stdout, "", "a valid review passes");
-    const badReview = JSON.parse((await stop("factory:code-reviewer", { ...review, outcome: "APPROVED" })).stdout);
+    assert.equal((await stop("fabwright:code-reviewer", review)).stdout, "", "a valid review passes");
+    const badReview = JSON.parse((await stop("fabwright:code-reviewer", { ...review, outcome: "APPROVED" })).stdout);
     assert.match(badReview.reason, /APPROVED cannot have required findings/);
     assert.match(badReview.reason, /agents\/reviewer-contract/);
     const missingImplementer = { ...review, workflowId: m.id, independence: { independent: true, implementedBy: [] }, subject: { ...review.subject, taskIds: ["T1"] } };
-    assert.match(JSON.parse((await stop("factory:code-reviewer", missingImplementer)).stdout).reason, /missing implementers recorded in the manifest: factory:backend-worker/);
-    assert.equal((await stop("factory:unknown-agent", "{ not json")).stdout, "", "agents the config does not route are ignored");
+    assert.match(JSON.parse((await stop("fabwright:code-reviewer", missingImplementer)).stdout).reason, /missing implementers recorded in the manifest: fabwright:backend-worker/);
+    assert.equal((await stop("fabwright:unknown-agent", "{ not json")).stdout, "", "agents the config does not route are ignored");
 
-    assert.equal((await stop("factory:backend-worker", "{ not json", { stop_hook_active: true })).stdout, "", "only one correction round");
-    assert.equal((await stop("factory:research-worker", "{ not json")).stdout, "", "research notes are not reports");
+    assert.equal((await stop("fabwright:backend-worker", "{ not json", { stop_hook_active: true })).stdout, "", "only one correction round");
+    assert.equal((await stop("fabwright:research-worker", "{ not json")).stdout, "", "research notes are not reports");
     assert.equal((await stop("Explore", "{ not json")).stdout, "", "other agents are ignored");
 
-    writeFileSync(join(root, ".factory/config.json"), JSON.stringify({ schemaVersion: 1, hooks: { reportValidation: false } }));
-    assert.equal((await stop("factory:backend-worker", "{ not json")).stdout, "", "toggle off");
+    writeFileSync(join(root, ".fabwright/config.json"), JSON.stringify({ schemaVersion: 1, hooks: { reportValidation: false } }));
+    assert.equal((await stop("fabwright:backend-worker", "{ not json")).stdout, "", "toggle off");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -388,10 +397,10 @@ test("hooks.json commands run from an installed copy and stay silent on bad inpu
   const hooks = JSON.parse(readFileSync(join(PLUGIN, "hooks", "hooks.json"), "utf8"));
   const commands = Object.values(hooks.hooks).flat().flatMap((g) => g.hooks.map((h) => h.command));
   assert.equal(commands.length, 5);
-  const entry = join(installed, "factory", "hooks", "factory-hook.mjs");
+  const entry = join(installed, "fabwright", "hooks", "fabwright-hook.mjs");
   const run = (args, input) => spawnSync("node", [entry, ...args], { input, encoding: "utf8", env: { ...process.env, CLAUDE_PROJECT_DIR: "" } });
   for (const cmd of commands) {
-    const args = cmd.match(/factory-hook\.mjs" (\S+)$/);
+    const args = cmd.match(/fabwright-hook\.mjs" (\S+)$/);
     assert.ok(args && cmd.includes("${CLAUDE_PLUGIN_ROOT}"), cmd);
     const r = run([args[1]], JSON.stringify({ cwd: plain, tool_name: "Bash", tool_input: { command: "git push" } }));
     assert.equal(r.status, 0);
@@ -407,7 +416,7 @@ test("hooks.json commands run from an installed copy and stay silent on bad inpu
 // --- worktree sessions -------------------------------------------------------
 
 test("in a worktree inside the main checkout, hooks never use the main checkout's workflows", async () => {
-  const main = mkdtempSync(join(tmpdir(), "factory-hooks-wt-"));
+  const main = mkdtempSync(join(tmpdir(), "fabwright-hooks-wt-"));
   try {
     const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: main, stdio: "ignore" });
     git("init", "-q");
@@ -416,10 +425,10 @@ test("in a worktree inside the main checkout, hooks never use the main checkout'
     const wt = join(main, ".claude", "worktrees", "s");
     const sub = join(wt, "src");
     mkdirSync(sub);
-    // The main checkout has an active workflow; the worktree has no .factory/.
+    // The main checkout has an active workflow; the worktree has no .fabwright/.
     newWorkflow(main, "Main checkout");
-    assert.equal(findFactoryRoot(main), main);
-    assert.equal(findFactoryRoot(sub), null);
+    assert.equal(findFabwrightRoot(main), main);
+    assert.equal(findFabwrightRoot(sub), null);
     const wtEnv = { CLAUDE_PROJECT_DIR: main };
     assert.match((await handle("session-start", { cwd: main, source: "startup" }, wtEnv)).stdout, /main-checkout/);
     assert.equal((await handle("session-start", { cwd: wt, source: "startup" }, wtEnv)).stdout, "");
@@ -427,7 +436,7 @@ test("in a worktree inside the main checkout, hooks never use the main checkout'
 
     // Once the worktree has its own workflow, its hooks use that one.
     newWorkflow(wt, "Worktree");
-    assert.equal(findFactoryRoot(sub), wt);
+    assert.equal(findFabwrightRoot(sub), wt);
     const notice = (await handle("session-start", { cwd: sub, source: "startup" }, wtEnv)).stdout;
     assert.match(notice, /-worktree /);
     assert.doesNotMatch(notice, /main-checkout/);
@@ -437,8 +446,8 @@ test("in a worktree inside the main checkout, hooks never use the main checkout'
 });
 
 test("a submodule whose path contains worktrees/ is not taken for a linked worktree", async () => {
-  const { isLinkedWorktreeRoot, mayFallBackTo } = await import("../plugins/factory/lib/worktree.mjs");
-  const top = mkdtempSync(join(tmpdir(), "factory-hooks-sub-"));
+  const { isLinkedWorktreeRoot, mayFallBackTo } = await import("../plugins/fabwright/lib/worktree.mjs");
+  const top = mkdtempSync(join(tmpdir(), "fabwright-hooks-sub-"));
   try {
     // A submodule's .git file points into .git/modules/, whose git dir has no commondir.
     const gitdir = join(top, ".git", "modules", "tools", "worktrees", "lint");
@@ -447,16 +456,63 @@ test("a submodule whose path contains worktrees/ is not taken for a linked workt
     mkdirSync(sub, { recursive: true });
     writeFileSync(join(sub, ".git"), "gitdir: ../../../.git/modules/tools/worktrees/lint\n");
     assert.equal(isLinkedWorktreeRoot(sub), false);
-    mkdirSync(join(top, ".factory"));
-    assert.equal(findFactoryRoot(sub), top);
+    mkdirSync(join(top, ".fabwright"));
+    assert.equal(findFabwrightRoot(sub), top);
     assert.equal(mayFallBackTo(top, sub), true);
     // With commondir, the same layout is a linked worktree.
     writeFileSync(join(gitdir, "commondir"), "../..\n");
     assert.equal(isLinkedWorktreeRoot(sub), true);
-    assert.equal(findFactoryRoot(sub), null);
+    assert.equal(findFabwrightRoot(sub), null);
     assert.equal(mayFallBackTo(top, sub), false);
     assert.equal(mayFallBackTo(sub, join(sub, "src")), true);
   } finally {
     rmSync(top, { recursive: true, force: true });
+  }
+});
+
+test("browser guard: only the verifier, allowed origins, evidence files, no excluded tools", async () => {
+  const { originAllowed } = await import("../plugins/fabwright/lib/verification.mjs");
+  const r = "/repo";
+  const g = (tool, input, agentType = "fabwright:verifier") =>
+    guardBrowser(`mcp__playwright__${tool}`, input, config, r, { agentType, workflowId: "wf-1", originAllowed })?.rule ?? null;
+  assert.equal(browserTool("mcp__playwright__browser_click"), "browser_click");
+  assert.equal(browserTool("mcp__plugin_playwright_playwright__browser_snapshot"), "browser_snapshot", "any server name");
+  assert.equal(browserTool("Read"), null);
+  assert.equal(browserTool("mcp__figma__get_screenshot"), null);
+
+  assert.equal(g("browser_navigate", { url: "http://localhost:3000/products" }), null);
+  assert.equal(g("browser_navigate", { url: "http://localhost:3000/" }, null), "browser-agent", "the main session has no agent_type");
+  assert.equal(g("browser_snapshot", {}, "fabwright:frontend-worker"), "browser-agent");
+  assert.equal(g("browser_navigate", { url: "https://example.com/" }), "browser-origin");
+  assert.equal(g("browser_navigate", { url: "http://localhost.evil.com/" }), "browser-origin");
+  assert.equal(g("browser_navigate", {}), "browser-origin", "no URL is not an allowed URL");
+  for (const t of ["browser_evaluate", "browser_run_code_unsafe", "browser_file_upload", "browser_tabs"]) assert.equal(g(t, {}), "browser-tool", t);
+  assert.equal(g("browser_take_screenshot", { filename: ".fabwright/workflows/wf-1/evidence/V1/ac-1.png", scale: "css" }), null);
+  assert.equal(g("browser_snapshot", { filename: "/repo/.fabwright/workflows/wf-1/evidence/V1/ac-1.md" }), null, "absolute inside the repo");
+  assert.equal(g("browser_take_screenshot", { filename: "ac-1.png" }), "browser-file");
+  assert.equal(g("browser_take_screenshot", { filename: ".fabwright/workflows/wf-2/evidence/V1/x.png" }), "browser-file", "another workflow");
+  assert.equal(g("browser_snapshot", { filename: ".fabwright/workflows/wf-1/evidence/../../wf-1/manifest.json" }), "browser-file");
+  assert.equal(g("browser_console_messages", { filename: "../outside.log" }), "browser-file");
+  assert.equal(g("browser_click", { element: "Save", target: "e12" }), null);
+});
+
+test("browser guard runs through the PreToolUse hook only while a workflow is active", async () => {
+  const root = mkdtempSync(join(tmpdir(), "fabwright-hooks-browser-"));
+  try {
+    execFileSync("git", ["init", "-q"], { cwd: root });
+    mkdirSync(join(root, ".fabwright"), { recursive: true });
+    const call = (input) => handle("pre-tool-use", { cwd: root, tool_name: "mcp__playwright__browser_navigate", tool_input: { url: "https://example.com/" }, ...input }, env);
+    assert.equal((await call({})).stdout, "", "no active workflow: ordinary sessions keep their browser");
+    newWorkflow(root);
+    const main = JSON.parse((await call({})).stdout).hookSpecificOutput;
+    assert.equal(main.permissionDecision, "deny");
+    assert.match(main.permissionDecisionReason, /only the fabwright:verifier agent uses the browser/);
+    const off = JSON.parse((await call({ agent_id: "a1", agent_type: "fabwright:verifier" })).stdout).hookSpecificOutput;
+    assert.match(off.permissionDecisionReason, /outside verification.allowedOrigins/);
+    assert.equal((await call({ agent_id: "a1", agent_type: "fabwright:verifier", tool_input: { url: "http://127.0.0.1:5173/" } })).stdout, "");
+    writeFileSync(join(root, ".fabwright/config.json"), JSON.stringify({ schemaVersion: 1, hooks: { commandGuard: false } }));
+    assert.equal((await call({})).stdout, "", "commandGuard off turns the browser guard off too");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });

@@ -1,0 +1,47 @@
+---
+status: accepted
+---
+# A read-only verifier observes the running app through the Playwright MCP server
+
+ADR-0022 made the project's end-to-end suite a validation kind. It left two gaps that a suite does not close:
+- **Criteria with no test.** "The empty state shows a call to action" or "the error message names the field" are often checked by a person, or not at all. The spec template already offers "a manual check" as a way to verify a criterion, and today those criteria end up `not_verifiable`.
+- **The design check.** When design notes exist (ADR-0014), the final report always says "Visual check pending: compare the running app with `design/D<n>.md`". No agent looks at the running app.
+
+The Playwright MCP server lets an agent open pages, read the accessibility tree (`browser_snapshot`), click, type and take screenshots. That can close both gaps, but what it produces is a model's observation, not a check like a test's exit code. This ADR decides how to use it without making the workflow trust it more than it should.
+
+## Decision
+
+- **A separate role, `verifier`, and only it has browser tools.** This is the same pattern as the design-worker and Figma (ADR-0014). It also keeps independence: the agent that looks at the result never implemented it, and the orchestrator, which implements QUICK changes, does not judge them in a browser. Page content is untrusted, because text on a page can carry instructions, so it stays in an agent that cannot run commands or edit code.
+- **Kind `researcher`, reused.** The verifier changes no source files and never takes DAG tasks. Its `tools` are `Read, Grep, Glob` plus an explicit list of Playwright MCP tools: navigation, `browser_snapshot`, `browser_click`, `browser_type`, `browser_fill_form`, `browser_select_option`, `browser_press_key`, `browser_hover`, `browser_wait_for`, `browser_resize`, `browser_take_screenshot`, `browser_console_messages`, `browser_network_requests`, `browser_close`, and the other interaction tools the server offers. No Bash, Write or Edit. Tools that run code, touch local files or open tabs are left out: `browser_evaluate`, `browser_run_code_unsafe`, `browser_file_upload` and `browser_tabs` (probe, `docs/research/verifier-playwright-probe.md`).
+- **On by default, used at the orchestrator's discretion, web-only.** `roles.verifier.enabled` is `true` by default (changed from opt-in after the user's decision on 2026-12-06: the user does not ask for browser checks; the orchestrator decides). Installing the MCP server is the real opt-in: the orchestrator plans verifier criteria only when its session has the browser tools. The kit does not install or configure the server. The guide shows `claude mcp add playwright -- npx @playwright/mcp@latest --headless --isolated --output-dir .fabwright/playwright-mcp` and explains each flag. Without `--headless` a window opens on the user's screen; without `--isolated` the browser keeps cookies and storage between sessions; without `--output-dir` each navigation leaves files in `.playwright-mcp/` at the repository root. React Native/Expo is out of scope: the server drives browsers, not simulators.
+- **Fabwright never starts the app.** As in ADR-0022, starting servers is the project's business. The app must already be running at `verification.baseUrl`. If the first navigation fails, the verifier reports `blocked`, and the orchestrator asks the user to start the app or to skip verification. Skipping leaves the criteria `not_verifiable`. The orchestrator never skips on its own.
+- **Local targets only, by default.** `verification.allowedOrigins` defaults to loopback (`http://localhost:*`, `http://127.0.0.1:*`). The verifier clicks and submits forms, which changes data, so it must never point at a shared or production environment. The server's own `--allowed-origins` option is not a security boundary, as its documentation says, so a Fabwright hook enforces the origins instead (below).
+- **No credentials pass through the agent.** The verifier never types passwords or tokens and never reads protected paths. When the app needs a signed-in user, the user prepares a storage state (`--storage-state` on the server) for a test account. The brief only says that the session starts signed in.
+- **Triggered by the plan, not improvised.** The orchestrator decides while planning which criteria to mark `verified by verifier: <steps>`: only criteria about a web page that no test can check, and only when the role is enabled and the browser tools exist. The user is not expected to ask for it. Design states are planned the same way, one criterion per design note. The verifier runs in `integrating`, after final validation and before the final report, and only for those criteria. Each criterion in the brief comes with its starting URL and the steps to reach the state. The verifier does not explore beyond them, and it reports a step it could not follow as a gap. It does not work around it.
+- **Evidence is files, recorded with each observation.** For every criterion the verifier saves an accessibility snapshot (text, reviewable and diffable) and a screenshot, with explicit `filename`s under `.fabwright/workflows/<id>/evidence/V<n>/`. It returns a note with three outcomes per criterion: `observed` (with what it saw), `not_observed` (what it saw instead) or `not_verifiable` (why). It also returns console errors and failed requests seen along the way. The orchestrator saves the note as `evidence/V<n>.md` and records it as the list artifact `verification`.
+- **Observations are labelled as observations.** The final report gets its own section, *Observed in the running app (agent check, not a test)*, separate from *Validation*. For a criterion whose check is the verifier, `observed` counts as `met`, with the evidence paths. For a criterion whose check is a test or an e2e test, the verifier's observation is extra context and never replaces the test. With design notes, "Visual check pending" becomes "Visual check by verifier (model judgment): evidence/V<n>/…". The report still recommends a human glance for pixel-level fidelity.
+- **`not_observed` blocks like a failing check.** It becomes an issue (`source: verifier`) that must be fixed by a task, followed by a new verifier run, or accepted by the user as `accepted_risk`. A `blocked` or `not_verifiable` result does not block. It is reported as not verified.
+- **A hook keeps the browser in bounds.** While a workflow is active, the PreToolUse guard (ADR-0011) also covers Playwright MCP tools:
+  - it denies a navigation whose URL is outside `verification.allowedOrigins`;
+  - it denies a `filename` outside the workflow's `evidence/` folder;
+  - it denies the excluded tools if a server or a wildcard exposes them.
+
+  Like the other guards, it fails open on internal errors and is not a sandbox. The security boundary is still Claude Code's permissions.
+- **Model tier `efficient` (Sonnet), and a budget.** The work is judgment over snapshots and images, so the `light` tier is too weak. The budget is about 30 browser calls per brief by default, like research's page budget.
+
+## Consequences
+
+- Criteria that only a person could check, and the design check, get evidence that is a snapshot and a screenshot per criterion, plus a model's reading of them. The report says which is which, so the user knows what was proven and what was observed.
+- The cost is one subagent per workflow that uses it, plus snapshot tokens: pages with large accessibility trees are expensive. `--snapshot-mode` and `browser_snapshot`'s `depth` keep it down.
+- The verifier changes data in the running app. It must run against a local or disposable environment, and the guide says so.
+- Tool-name prefixes depend on how the server was added (`mcp__playwright__…` by hand, another prefix through a plugin). They are inferred from how Claude Code names other servers and need a real-session probe, as Figma's did (`docs/research/phase-12-figma-design.md`).
+- The behavioural evals can cover only the paths that need no browser: the role is disabled, the server is missing, or the app is unreachable (`blocked`, then a question to the user). The verifier's own judgment is measured in real sessions, on a fixture app with planted defects. One case passes, one has a wrong empty state, and one has a design mismatch.
+- `evidence/` follows `artifacts.commitWorkflows`. By default it stays local with the rest of the workflow's files.
+
+## Considered Options
+
+- **Browser tools for the orchestrator.** Rejected: in QUICK it implemented the change, so it would judge its own work. The page's untrusted content would also reach an agent that has Bash and Edit.
+- **Browser tools for the qa-worker or the frontend-worker.** Rejected: a worker that writes code and then confirms it in a browser is self-verification, and every worker brief would carry browser tools that most tasks never need.
+- **The verifier writes e2e tests from what it observed** (the server can generate Playwright code). Deferred: it turns a one-off observation into a repeatable check, which is the better end state. But it is test-writing, a worker's job, and it needs its own review path.
+- **Claude in Chrome, or computer use.** Rejected: they act in the user's real browser or desktop, with real sessions, credentials and data. An isolated, headless browser against a local app is the safe default.
+- **Fabwright starting the app for the verifier.** Rejected for the same reasons as in ADR-0022: lifecycle, ports, seeds and cleanup belong to the project.

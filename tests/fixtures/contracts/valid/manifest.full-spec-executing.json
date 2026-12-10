@@ -24,11 +24,11 @@
   "tasks": [
     { "id": "T1", "title": "Refund API contract", "role": "backend-worker", "dependsOn": [], "status": "completed",
       "scope": { "files": ["src/api/refunds/**"] }, "requirementRefs": ["FR-1"], "acceptanceCriteria": ["POST /orders/:id/refunds validates amount <= remaining"],
-      "assignment": { "agent": "factory:backend-worker", "model": "sonnet" }, "attempts": 1,
-      "reports": [".factory/workflows/wf-20261109-order-partial-refunds/reports/T1-1.json"], "result": "Endpoint and validation added" },
+      "assignment": { "agent": "fabwright:backend-worker", "model": "sonnet" }, "attempts": 1,
+      "reports": [".fabwright/workflows/wf-20261109-order-partial-refunds/reports/T1-1.json"], "result": "Endpoint and validation added" },
     { "id": "T2", "title": "Refund dialog", "role": "frontend-worker", "dependsOn": ["T1"], "status": "running",
       "scope": { "files": ["web/src/refunds/**"], "readOnly": ["src/api/refunds/types.ts"] }, "acceptanceCriteria": ["Dialog shows remaining refundable amount"],
-      "assignment": { "agent": "factory:frontend-worker", "model": null }, "attempts": 1 },
+      "assignment": { "agent": "fabwright:frontend-worker", "model": null }, "attempts": 1 },
     { "id": "T3", "title": "Refund test suite", "role": "qa-worker", "dependsOn": ["T1"], "status": "pending",
       "scope": { "files": ["tests/refunds/**"] }, "acceptanceCriteria": ["Covers AC-1..AC-4"] }
   ],
@@ -36,12 +36,12 @@
   "validation": [],
   "issues": [],
   "artifacts": {
-    "classification": ".factory/workflows/wf-20261109-order-partial-refunds/classification.md",
-    "discoverySummary": ".factory/workflows/wf-20261109-order-partial-refunds/discovery-summary.md",
+    "classification": ".fabwright/workflows/wf-20261109-order-partial-refunds/classification.md",
+    "discoverySummary": ".fabwright/workflows/wf-20261109-order-partial-refunds/discovery-summary.md",
     "glossary": "GLOSSARY.md",
     "adrs": ["docs/adr/0004-refund-ledger-entries.md"],
-    "spec": ".factory/workflows/wf-20261109-order-partial-refunds/spec.md",
-    "plan": ".factory/workflows/wf-20261109-order-partial-refunds/plan.md"
+    "spec": ".fabwright/workflows/wf-20261109-order-partial-refunds/spec.md",
+    "plan": ".fabwright/workflows/wf-20261109-order-partial-refunds/plan.md"
   },
   "history": [
     { "at": "2026-11-09T10:00:00Z", "to": "classifying", "reason": "workflow created" },

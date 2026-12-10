@@ -1,0 +1,5 @@
+#!/usr/bin/env node
+// Thin launcher; logic lives in lib/cli/fabwright-install.mjs (see bin/fabwright-state).
+import("../lib/cli/fabwright-install.mjs").then(async ({ run }) => {
+  process.exitCode = await run(process.argv.slice(2));
+});

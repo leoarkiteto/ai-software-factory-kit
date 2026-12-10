@@ -1,12 +1,12 @@
 # Contract: Workflow State and Artifacts
 
-Schema: `plugins/factory/core/schemas/manifest.schema.json` (with `task.schema.json`, `classification.schema.json`).
+Schema: `plugins/fabwright/core/schemas/manifest.schema.json` (with `task.schema.json`, `classification.schema.json`).
 Enforcement: schema validation in `lib/schema.mjs`; transition rules in `lib/state.mjs` (Phase 3).
 
 ## 1. Layout in the target repository
 
 ```
-.factory/
+.fabwright/
 ├── config.json                  # optional; see configuration.md
 ├── install.json                 # install receipt; see installation.md
 └── workflows/
@@ -14,21 +14,22 @@ Enforcement: schema validation in `lib/schema.mjs`; transition rules in `lib/sta
         ├── manifest.json        # machine state (single source of truth)
         ├── classification.md    # human-readable rationale
         ├── discovery-brief.md   # FULL-SPEC only: input to discovery
-        ├── discovery-summary.md # FULL-SPEC only: Factory's digest of discovery
+        ├── discovery-summary.md # FULL-SPEC only: Fabwright's digest of discovery
         ├── spec.md              # local provider; or a pointer to specs/<feature>/spec.md
         ├── plan.md
         ├── reports/T<n>-<attempt>.json        # worker reports
         ├── reviews/<attempt>-<kind>.json      # review reports
+        ├── evidence/V<n>.md                   # verifier notes; V<n>/ holds snapshots and screenshots
         └── final-report.md
 ```
 
-Durable domain knowledge (`GLOSSARY.md`, `docs/adr/`) follows the repository's conventions and is only *referenced* from `manifest.artifacts`, never copied into `.factory/`.
+Durable domain knowledge (`GLOSSARY.md`, `docs/adr/`) follows the repository's conventions and is only *referenced* from `manifest.artifacts`, never copied into `.fabwright/`.
 
 Rules:
 
 - `manifest.json` is the only state that skills and hooks read. Markdown artifacts are for humans and reviewers.
-- Every write goes through `factory-state` (plugin `bin/`, on the Bash tool's `PATH`), which validates before it writes, stamps `updatedAt`, and writes atomically. Run `factory-state help` for commands. Exit codes: `0` ok, `1` rejected by a rule (message explains why), `2` usage error.
-- There is no file locking. Only the orchestrator (main thread) writes manifests; workers return reports in their reply and never call `factory-state`.
+- Every write goes through `fabwright-state` (plugin `bin/`, on the Bash tool's `PATH`), which validates before it writes, stamps `updatedAt`, and writes atomically. Run `fabwright-state help` for commands. Exit codes: `0` ok, `1` rejected by a rule (message explains why), `2` usage error.
+- There is no file locking. Only the orchestrator (main thread) writes manifests; workers return reports in their reply and never call `fabwright-state`.
 - Artifact paths are repo-relative. Absolute paths and `..` are rejected by the schema.
 - Never write secrets, tokens or the contents of `security.protectedPaths` into any artifact.
 
@@ -90,6 +91,7 @@ any non-terminal status, or failed → cancelled   (user-approved only; final)
 - Two ready tasks may run in parallel only when `execution.parallel` is true and their `scope.files` globs do not overlap (`globsMayOverlap`, which is conservative). Otherwise they run sequentially (ADR-0007).
 - `isolation: "worktree"` is rejected while `execution.worktreeIsolation` is `never`, which is the v0.1 default (ADR-0007).
 - **Attempts vs. failures:** `attempts` counts every start and numbers the worker reports. `failures` counts attempts that ended `failed`. Only `failures` is bounded by `execution.maxTaskAttempts`, so review rework (completed → pending) never exhausts a task.
+- **Reopening propagation:** setting a `completed` task back to `pending` (review rework, or the orchestrator's small fix) also sets every `completed` transitive dependant to `pending`, with `reopenedBy` naming the reopened task. They run again, as new attempts, after it completes. Reopening is refused while a dependant is `running`. `reopenedBy` is cleared when the dependant completes.
 - **Failure propagation:** when a task's `failures` reach `execution.maxTaskAttempts`, every transitive dependant becomes `blocked`, with `blockedReason` naming the failed task. The workflow moves to `replanning`.
 - Integration checkpoints are explicit tasks (role `qa-worker`, or the orchestrator itself) that depend on the tasks they integrate.
 
@@ -99,8 +101,11 @@ any non-terminal status, or failed → cancelled   (user-approved only; final)
 - `review.maxIterations` is copied from config when the workflow is created, so changing config later does not change a running workflow.
 - When `attempts == maxIterations` and the latest outcome is still `NEEDS_CHANGES`, the workflow does not start another round. It sets `blockedOn.kind = "escalation"`, records the open findings as `issues[]` with status `escalated`, and asks the user to decide (accept risk, replan, or stop).
 - **Accepting risk:** `transition integrating --user-approved` waives the review-approval guard, but never the guard on all tasks being completed. The reason must name the accepted findings.
+- **Validation evidence:** a `passed` or `failed` validation result may carry `artifacts`, the repository-relative files or folders the command wrote (an e2e report, traces). `fabwright-state validation --artifact` checks that each exists and is not a protected path; Fabwright records them and never reads, copies or commits them.
 - **Completing with a pre-existing failure:** `transition completed` is refused while the latest result of any validation command is `failed`. It is allowed only with `--user-approved` **and** at least one issue with status `accepted_risk`, which records the failure the user accepted.
-- **Issue status:** issues are created `open` (`factory-state issue`). `factory-state issue-status <id> <I> --status resolved|accepted_risk|escalated --resolution '…'` changes the status, and every status except `open` needs a resolution: the fixing task or file, or the user's decision.
+- **Verifier runs (ADR-0023):** `fabwright-state verification <id> --file F` records a run, only in `integrating`, as `manifest.verification[]` and an artifact of kind `verification`. It checks the run id (`V1`, `V2`, … in order), the note path `evidence/V<n>.md`, that each outcome's `ref` names a task criterion marked `verified by verifier` (its text, or its label before the first colon) or a recorded design note's state (`D<n>: …`), and that evidence lies under `evidence/V<n>/` and exists. Each `not_observed` outcome opens a `high` issue with source `verifier V<n>`.
+- **Verification gate:** a run is owed when `roles.verifier` is enabled and the plan has verifier criteria, or once any run was recorded. Only a run recorded after the workflow last entered `integrating` counts. While one is owed and missing, the latest is `blocked`, or a `not_observed` issue is open, `next` says `verify` and `transition completed` is refused. A blocked run, or `not_observed` issues accepted as `accepted_risk`, need `--user-approved`.
+- **Issue status:** issues are created `open` (`fabwright-state issue`). `fabwright-state issue-status <id> <I> --status resolved|accepted_risk|escalated --resolution '…'` changes the status, and every status except `open` needs a resolution: the fixing task or file, or the user's decision.
 
 ## 5. Resumability
 

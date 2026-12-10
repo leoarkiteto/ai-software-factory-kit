@@ -2,11 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { SchemaRegistry, SchemaError, formatErrors } from "../plugins/factory/lib/schema.mjs";
+import { SchemaRegistry, SchemaError, formatErrors } from "../plugins/fabwright/lib/schema.mjs";
 import {
   schemas, schemaId, SCHEMA_DIR, loadDefaults, resolveConfig, resolveModel, resolveEffort,
   checkReviewReport, checkWorkerReport, deepMerge,
-} from "../plugins/factory/lib/contracts.mjs";
+} from "../plugins/fabwright/lib/contracts.mjs";
 
 const FIXTURES = new URL("./fixtures/contracts/", import.meta.url).pathname;
 const load = (p) => JSON.parse(readFileSync(p, "utf8"));
@@ -56,7 +56,7 @@ test("repo config deep-merges over defaults; arrays replace", () => {
   assert.equal(config.models.tiers.efficient, "haiku");
   assert.equal(config.models.tiers.reasoning, "opus", "untouched tier keeps default");
   assert.equal(config.roles["frontend-worker"].enabled, false);
-  assert.equal(config.roles["frontend-worker"].agent, "factory:frontend-worker");
+  assert.equal(config.roles["frontend-worker"].agent, "fabwright:frontend-worker");
   assert.deepEqual(config.validation.preReview, ["lint", "test"]);
   assert.equal(config.review.architecture.full_spec, "always");
   assert.equal(config.review.architecture.standard, "always");
@@ -112,6 +112,15 @@ test("effort routing resolves per kind and mode, with role overrides", () => {
   assert.equal(resolveEffort(config, "devops-worker", "full_spec"), null, "null omits the parameter");
   assert.ok(resolveConfig({ schemaVersion: 1, effort: { worker: { quick: "extreme" } } }).errors.length, "unknown level rejected");
   assert.ok(resolveConfig({ schemaVersion: 1, effort: { worker: { fast: "low" } } }).errors.length, "unknown mode rejected");
+  assert.equal(resolveEffort(defaults, "backend-worker", "standard", { priorAttempts: 1 }), "high", "retry raises one level");
+  assert.equal(resolveEffort(defaults, "backend-worker", "standard", { priorAttempts: 3 }), "high", "only once, whatever the attempt");
+  assert.equal(resolveEffort(defaults, "backend-worker", "standard", { priorAttempts: 0 }), "medium");
+  assert.equal(resolveEffort(config, "devops-worker", "full_spec", { priorAttempts: 1 }), null, "null stays null on retry");
+  assert.equal(resolveEffort({ ...config, effort: { worker: { standard: "max" } }, roles: { "backend-worker": { kind: "worker" } } },
+    "backend-worker", "standard", { priorAttempts: 1 }), "max", "max stays max");
+  const noRaise = resolveConfig({ schemaVersion: 1, execution: { raiseEffortOnRetry: false } }).config;
+  assert.equal(resolveEffort(noRaise, "backend-worker", "standard", { priorAttempts: 1 }), "medium", "raise can be turned off");
+  assert.ok(resolveConfig({ schemaVersion: 1, execution: { raiseEffortOnRetry: "yes" } }).errors.length, "boolean only");
 });
 
 test("review outcome must agree with findings", () => {
@@ -129,7 +138,7 @@ test("review outcome must agree with findings", () => {
 
 test("a reviewer that also implemented cannot claim independence", () => {
   const base = load(join(FIXTURES, "valid", "review-report.needs-changes.json"));
-  const selfReview = { ...base, reviewer: "factory:backend-worker" };
+  const selfReview = { ...base, reviewer: "fabwright:backend-worker" };
   assert.ok(checkReviewReport(selfReview).some((e) => e.message.includes("not independent")));
   const honest = { ...selfReview, independence: { ...selfReview.independence, independent: false } };
   assert.deepEqual(checkReviewReport(honest), []);
@@ -147,7 +156,7 @@ test("worker report must declare files outside task scope", () => {
   assert.ok(checkWorkerReport({ ...report, taskId: "T9" }, task).some((e) => e.message.includes("expected T1")));
 });
 
-test("requirement IDs accept Factory and Spec Kit forms", () => {
+test("requirement IDs accept Fabwright and Spec Kit forms", () => {
   const ok = (id) => schemas().validate(schemaId("task"), { id: "T1", title: "t", role: "qa-worker", dependsOn: [], status: "pending", scope: { files: ["x"] }, acceptanceCriteria: ["x"], requirementRefs: [id] });
   for (const id of ["FR-1", "FR-001", "NFR-2", "AC-10", "SC-004"]) assert.deepEqual(ok(id), [], id);
   for (const id of ["REQ-1", "FR1", "fr-1"]) assert.ok(ok(id).length > 0, id);
@@ -163,7 +172,7 @@ test("task DAG references in fixtures use known task IDs", () => {
 // it holds placeholders). Keep the keys of its requirementsCoverage and
 // findings items, and the prose that spells them out, equal to the schema.
 test("reviewer contract shows exactly the schema's keys for coverage items and findings", () => {
-  const contract = readFileSync(new URL("../plugins/factory/core/agents/reviewer-contract.md", import.meta.url), "utf8");
+  const contract = readFileSync(new URL("../plugins/fabwright/core/agents/reviewer-contract.md", import.meta.url), "utf8");
   const props = load(join(SCHEMA_DIR, "review-report.schema.json")).properties;
   const schemaKeys = (name) => Object.keys(props[name].items.properties).sort();
   const exampleKeys = (name) => {
@@ -186,7 +195,7 @@ test("reviewer contract shows exactly the schema's keys for coverage items and f
 // object array, so a worker never has to guess it (an empty `[]` left
 // scopeDeviations undocumented and workers sent strings or extra keys).
 test("worker contract shows exactly the schema's keys for object array items", () => {
-  const contract = readFileSync(new URL("../plugins/factory/core/agents/worker-contract.md", import.meta.url), "utf8");
+  const contract = readFileSync(new URL("../plugins/fabwright/core/agents/worker-contract.md", import.meta.url), "utf8");
   const props = load(join(SCHEMA_DIR, "worker-report.schema.json")).properties;
   const exampleKeys = (name) => {
     const line = contract.split("\n").find((l) => l.trim().startsWith(`"${name}": [{`));
@@ -205,12 +214,12 @@ test("worker contract shows exactly the schema's keys for object array items", (
 test("the research-worker is a read-only researcher on the light tier", () => {
   const defaults = loadDefaults();
   const role = defaults.roles["research-worker"];
-  assert.deepEqual(role, { agent: "factory:research-worker", kind: "researcher", model: "light", enabled: true });
+  assert.deepEqual(role, { agent: "fabwright:research-worker", kind: "researcher", model: "light", enabled: true });
   assert.equal(resolveModel(defaults, "research-worker"), "haiku");
   const { errors } = resolveConfig({ schemaVersion: 1, roles: { "docs-researcher": { agent: "docs-researcher", kind: "researcher" } } });
   assert.deepEqual(errors, [], "custom researcher roles validate");
 
-  const agent = readFileSync(new URL("../plugins/factory/agents/research-worker.md", import.meta.url), "utf8");
+  const agent = readFileSync(new URL("../plugins/fabwright/agents/research-worker.md", import.meta.url), "utf8");
   const tools = agent.match(/^tools: (.+)$/m)[1].split(/,\s*/);
   assert.deepEqual(tools.sort(), ["Glob", "Grep", "Read", "WebFetch", "WebSearch", "mcp__claude_ai_Context7__*", "mcp__context7__*"], "web tools and optional Context7, no write or shell tools");
   assert.match(agent, /^model: haiku$/m);
@@ -218,11 +227,47 @@ test("the research-worker is a read-only researcher on the light tier", () => {
 
 test("the design-worker is a read-only researcher on the efficient tier, with Figma tools only", () => {
   const defaults = loadDefaults();
-  assert.deepEqual(defaults.roles["design-worker"], { agent: "factory:design-worker", kind: "researcher", model: "efficient", enabled: true });
+  assert.deepEqual(defaults.roles["design-worker"], { agent: "fabwright:design-worker", kind: "researcher", model: "efficient", enabled: true,
+    effort: { quick: "low", standard: "medium", full_spec: "medium" } });
+  // Its own effort map: changing the researcher kind's levels does not move it.
+  const moved = resolveConfig({ schemaVersion: 1, effort: { researcher: { quick: "high" } } }).config;
+  assert.equal(resolveEffort(moved, "design-worker", "quick"), "low");
+  assert.equal(resolveEffort(moved, "research-worker", "quick"), "high");
   assert.equal(resolveModel(defaults, "design-worker"), "sonnet");
 
-  const agent = readFileSync(new URL("../plugins/factory/agents/design-worker.md", import.meta.url), "utf8");
+  const agent = readFileSync(new URL("../plugins/fabwright/agents/design-worker.md", import.meta.url), "utf8");
   const tools = agent.match(/^tools: (.+)$/m)[1].split(/,\s*/);
   assert.deepEqual(tools.sort(), ["Glob", "Grep", "Read", "mcp__claude_ai_Figma__*", "mcp__figma-desktop__*", "mcp__figma__*", "mcp__plugin_figma_figma__*"], "Figma MCP wildcards, no web, write or shell tools");
   assert.match(agent, /^model: sonnet$/m);
+});
+
+test("e2e is a validation kind: in final by default, allowed in preReview, recordable with evidence", () => {
+  const defaults = loadDefaults();
+  assert.equal(defaults.validation.commands.e2e, null, "unconfigured by default");
+  assert.ok(defaults.validation.final.includes("e2e"));
+  assert.ok(!defaults.validation.preReview.includes("e2e"), "slow suites stay out of every review round");
+  const { config, errors } = resolveConfig({ schemaVersion: 1, validation: { commands: { e2e: "npm run test:e2e" }, preReview: ["test", "e2e"] } });
+  assert.deepEqual(errors, []);
+  assert.equal(config.validation.commands.e2e, "npm run test:e2e");
+  const reg = schemas();
+  reg.add({ $id: "test/command-result", $ref: `${schemaId("common")}#/$defs/commandResult` });
+  const result = { kind: "e2e", command: "npm run test:e2e", status: "failed", exitCode: 1, artifacts: ["playwright-report"] };
+  assert.deepEqual(reg.validate("test/command-result", result), []);
+  assert.notDeepEqual(reg.validate("test/command-result", { ...result, artifacts: [""] }), []);
+});
+
+test("verification config: the verifier is on by default, and baseUrl must be an allowed origin", () => {
+  const defaults = loadDefaults();
+  assert.equal(defaults.roles.verifier.enabled, true, "the orchestrator decides when to use it");
+  assert.equal(defaults.roles.verifier.kind, "researcher");
+  assert.deepEqual(defaults.verification.allowedOrigins, ["http://localhost:*", "http://127.0.0.1:*"]);
+  const on = (verification) => resolveConfig({ schemaVersion: 1, roles: { verifier: { enabled: true } }, verification });
+  assert.deepEqual(on({ baseUrl: "http://localhost:3000/" }).errors, []);
+  assert.match(JSON.stringify(on({ baseUrl: "https://staging.example.com/" }).errors), /outside verification.allowedOrigins/);
+  assert.deepEqual(resolveConfig({ schemaVersion: 1, roles: { verifier: { enabled: false } }, verification: { baseUrl: "https://staging.example.com/" } }).errors, [], "role off: not checked");
+  assert.match(JSON.stringify(resolveConfig({ schemaVersion: 1, verification: { baseUrl: "https://staging.example.com/" } }).errors), /outside/, "on by default: checked");
+  assert.deepEqual(on({ baseUrl: "https://staging.example.com/", allowedOrigins: ["https://staging.example.com"] }).errors, []);
+  assert.notDeepEqual(resolveConfig({ schemaVersion: 1, verification: { allowedOrigins: ["staging.example.com"] } }).errors, []);
+  assert.notDeepEqual(resolveConfig({ schemaVersion: 1, verification: { allowedOrigins: [] } }).errors, []);
+  assert.notDeepEqual(resolveConfig({ schemaVersion: 1, verification: { baseUrl: "file:///x" } }).errors, []);
 });

@@ -1,8 +1,8 @@
-# AI Software Factory Kit — Architecture
+# Fabwright — Architecture
 
 ## 1. Overview
 
-The AI Software Factory Kit is a modular, reusable software development automation system designed primarily for Claude Code.
+Fabwright is a modular, reusable software development automation system designed primarily for Claude Code.
 
 Its purpose is to transform software development requests into structured workflows that include:
 
@@ -49,7 +49,7 @@ The architecture follows these principles:
 flowchart TB
     USER[User Request]
 
-    subgraph FACTORY["AI Software Factory Kit"]
+    subgraph FABWRIGHT["Fabwright"]
         CLASSIFIER[Task Classifier]
 
         subgraph WORKFLOWS["Workflow Layer"]
@@ -154,7 +154,7 @@ flowchart TB
 
 ### 4.1 Core Layer
 
-The Core contains the reusable concepts and contracts of the Software Factory.
+The Core contains the reusable concepts and contracts of the Software Fabwright.
 
 Responsibilities:
 
@@ -171,7 +171,7 @@ The Core should not depend unnecessarily on a particular discovery skill, specif
 
 ### 4.2 Claude Code Adapter
 
-The Claude Code Adapter integrates the Factory with the native Claude Code environment.
+The Claude Code Adapter integrates Fabwright with the native Claude Code environment.
 
 It manages:
 
@@ -184,7 +184,7 @@ It manages:
 - Native delegation.
 - Model configuration.
 
-This layer translates the Factory's logical workflows into Claude Code-compatible instructions and execution mechanisms.
+This layer translates Fabwright's logical workflows into Claude Code-compatible instructions and execution mechanisms.
 
 ### 4.3 Workflow Layer
 
@@ -387,7 +387,7 @@ The preferred initial provider is:
 
 **Matt Pocock's `/grill-with-docs` skill.**
 
-The Factory must integrate the skill without duplicating its implementation.
+Fabwright must integrate the skill without duplicating its implementation.
 
 The discovery provider is responsible for:
 
@@ -418,7 +418,7 @@ The Specification Provider converts discovery information into implementation-re
 
 It may use:
 
-- Native Factory templates.
+- Native Fabwright templates.
 - GitHub Spec Kit.
 - Future specification tools.
 
@@ -636,7 +636,7 @@ interface WorkflowTask {
   result?: string;
 }
 
-interface SoftwareFactoryWorkflow {
+interface FabwrightWorkflow {
   id: string;
   mode: WorkflowMode;
   status: WorkflowStatus;
@@ -675,7 +675,7 @@ Artifacts must support traceability and workflow recovery.
 
 The kit should use Claude Code's native capabilities.
 
-| Claude Code capability | Software Factory responsibility |
+| Claude Code capability | Software Fabwright responsibility |
 |---|---|
 | `CLAUDE.md` | Global and project-level guidance |
 | Skills | Reusable workflows and domain procedures |
@@ -702,7 +702,7 @@ The kit must be installable into existing repositories.
 
 ```mermaid
 flowchart TD
-    A[Install Factory] --> B[Inspect Repository]
+    A[Install Fabwright] --> B[Inspect Repository]
     B --> C[Detect Existing Claude Code Configuration]
     C --> D[Identify Conflicts]
     D --> E[Generate Installation Plan]
@@ -749,7 +749,7 @@ Configuration should control:
 
 Configuration must be validated before execution.
 
-The Factory must support sensible defaults while allowing repository-specific customization.
+Fabwright must support sensible defaults while allowing repository-specific customization.
 
 ---
 
@@ -811,7 +811,7 @@ The initial version must remain focused on Claude Code native capabilities.
 
 ## 18. Final Architecture Goal
 
-The AI Software Factory Kit should not become a monolithic skill that attempts to perform every responsibility itself.
+Fabwright should not become a monolithic skill that attempts to perform every responsibility itself.
 
 It should be a **modular orchestration system** that coordinates specialized skills, agents, tools, workflows, and validation mechanisms.
 
@@ -827,24 +827,29 @@ How the logical components above map onto Claude Code mechanisms, as verified in
 
 | Logical component | Physical implementation | Decision |
 |---|---|---|
-| Kit distribution | Claude Code plugin `factory` in `plugins/factory/`, listed in this repo's `.claude-plugin/marketplace.json` | ADR-0001 |
-| Core (definitions, schemas, policies) | `plugins/factory/core/` (JSON schemas, `defaults.json`, templates) | — |
-| Deterministic logic (state, DAG, validation, installer planning) | Zero-dependency Node scripts in `plugins/factory/lib/`, exposed via `plugins/factory/bin/` | ADR-0002 |
+| Kit distribution | Claude Code plugin `fabwright` in `plugins/fabwright/`, listed in this repo's `.claude-plugin/marketplace.json` | ADR-0001 |
+| Core (definitions, schemas, policies) | `plugins/fabwright/core/` (JSON schemas, `defaults.json`, templates) | — |
+| Deterministic logic (state, DAG, validation, installer planning) | Zero-dependency Node scripts in `plugins/fabwright/lib/`, exposed via `plugins/fabwright/bin/` | ADR-0002 |
 | Classifier, workflows, orchestrator, workflow scheduler | Skills running in the **main conversation**; no scheduler process | ADR-0003 |
 | Workers and reviewers | Plugin subagents without the `Agent` tool | ADR-0003 |
 | External documentation | Optional read-only `research-worker` (WebSearch/WebFetch, Haiku) before planning; workers stay offline | ADR-0013 |
-| Visual design reference | Read-only `design-worker` (Figma MCP or repository images, Sonnet) when the request cites a design; images downloaded by `factory-state fetch-design-image`; workers never call Figma | ADR-0014 |
-| Worker and reviewer contract | `SubagentStart` hook puts the contract in the subagent's context; `factory-state guide` is the fallback | ADR-0016 |
-| Report shape check | `SubagentStop` hook sends a worker or reviewer back once when `factory-state` would reject its report | ADR-0015 |
+| Visual design reference | Read-only `design-worker` (Figma MCP or repository images, Sonnet) when the request cites a design; images downloaded by `fabwright-state fetch-design-image`; workers never call Figma | ADR-0014 |
+| Worker and reviewer contract | `SubagentStart` hook puts the contract in the subagent's context; `fabwright-state guide` is the fallback | ADR-0016 |
+| Report shape check | `SubagentStop` hook sends a worker or reviewer back once when `fabwright-state` would reject its report | ADR-0015 |
 | Model routing | Config tiers → alias passed per Agent call | ADR-0004 |
 | Effort routing | Config level per role kind and workflow mode → effort passed per Agent call; agent frontmatter is the fallback | ADR-0017 |
+| Effort on retry | A task that runs again is routed one effort level higher, once | ADR-0018 |
+| Security requirements and scanners | Classification records `securityAreas`; each needs a `Security (<area>)` task criterion that the reviewer verifies; `validation.commands.security` runs scanners at the end | ADR-0020 |
+| End-to-end checks | `validation.commands.e2e` runs the project's e2e suite in `final`; results carry evidence paths (`--artifact`); e2e criteria are `met` only after a passing run | ADR-0022 |
+| Running-app check | Read-only `verifier` (Playwright MCP, Sonnet), on by default and used at the orchestrator's discretion for web criteria no test can check; runs in `integrating`; evidence under `evidence/V<n>/`; a `not_observed` opens an issue and blocks completion; a PreToolUse guard keeps the browser to the verifier, allowed origins and the evidence folder | ADR-0023 |
+| Rework propagation | Reopening a completed task reopens its completed transitive dependants, which run again after it | ADR-0019 |
 | Discovery provider | User-invoked `/grill-with-docs`; native fallback skill | ADR-0005 |
 | Specification provider | Local templates or Spec Kit (specify/clarify/plan only) | ADR-0006 |
 | Parallel execution | Disjoint file scopes in the shared checkout; worktrees opt-in | ADR-0007 |
-| Workflow state and artifacts | `.factory/workflows/<id>/` in the target repo | ADR-0008 |
-| Rules / project instructions | Plugins cannot ship rules: optional `.claude/rules/factory-workflow.md` written by `init` | ADR-0001 |
-| Hooks | Plugin `hooks/hooks.json` → `hooks/factory-hook.mjs`; inert unless a Factory workflow is active (docs/contracts/hooks.md) | ADR-0011 |
-| Installer | `factory:init` skill + `factory-install` CLI (`lib/installer.mjs`), receipt `.factory/install.json`, hash-bound approval | ADR-0001, ADR-0010 |
+| Workflow state and artifacts | `.fabwright/workflows/<id>/` in the target repo | ADR-0008 |
+| Rules / project instructions | Plugins cannot ship rules: optional `.claude/rules/fabwright-workflow.md` written by `init` | ADR-0001 |
+| Hooks | Plugin `hooks/hooks.json` → `hooks/fabwright-hook.mjs`; inert unless a Fabwright workflow is active (docs/contracts/hooks.md) | ADR-0011 |
+| Installer | `fabwright:init` skill + `fabwright-install` CLI (`lib/installer.mjs`), receipt `.fabwright/install.json`, hash-bound approval | ADR-0001, ADR-0010 |
 
 Two corrections were made to this document after verification: discovery produces `GLOSSARY.md` rather than `CONTEXT.md`, and Spec Kit is an alternative specification provider rather than a sequential stage after the specification.
 

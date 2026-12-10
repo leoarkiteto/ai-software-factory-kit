@@ -1,15 +1,16 @@
-// Copies plugins/factory/evals/fixtures/scaffold.sh into every eval case.
+// Copies plugins/fabwright/evals/fixtures/scaffold.sh into every eval case.
 // Scaffold scripts must live inside their case directory and take no
 // arguments, so cases that need an active workflow get FIXTURE_ACTIVE=1 baked in,
 // and cases that need a design image get FIXTURE_DESIGN=1.
 // A case with evals/fixtures/scenarios/<case>/ also gets those files written by
 // its scaffold: committed/ before the initial commit, after/ after it. A trailing
 // .fixture is dropped from file names (it keeps `node --test` off the fixture's tests).
+// .b64 is dropped too, and the file's base64 text is decoded: binary files such as a PNG.
 // Usage: node scripts/sync-eval-fixtures.mjs [--check]
 import { readFileSync, writeFileSync, readdirSync, existsSync, chmodSync, statSync } from "node:fs";
 import { join, relative, dirname } from "node:path";
 
-const EVALS = new URL("../plugins/factory/evals/", import.meta.url).pathname;
+const EVALS = new URL("../plugins/fabwright/evals/", import.meta.url).pathname;
 export const ACTIVE_WORKFLOW_CASES = ["guard-blocks-push", "session-notice-no-auto-resume", "worker-contract-injected", "worker-contract-guide"];
 export const DESIGN_CASES = ["design-repo-image-note", "design-pasted-image-asks-to-save"];
 // Cases that run with the SubagentStart contract hook off (the comparison arm).
@@ -37,15 +38,17 @@ function scenarioBlock(c, part) {
   if (!files.length) return "";
   const lines = [`# scenario ${c}: ${part}/`];
   for (const path of files) {
-    const rel = relative(root, path).replace(/\.fixture$/, "");
+    const binary = path.endsWith(".b64");
+    const rel = relative(root, path).replace(/\.(fixture|b64)$/, "");
     if (!/^[\w./-]+$/.test(rel)) throw new Error(`scenario file name not allowed: ${rel}`);
     const text = readFileSync(path, "utf8");
     if (text.includes(EOF_TAG)) throw new Error(`${rel} contains ${EOF_TAG}`);
     const body = text.endsWith("\n") ? text : `${text}\n`;
-    const writer = text.includes("__BASE_REF__") ? `sed "s/__BASE_REF__/$FIXTURE_BASE/g" > '${rel}'` : `cat > '${rel}'`;
+    const writer = binary ? `base64 -d > '${rel}'`
+      : text.includes("__BASE_REF__") ? `sed "s/__BASE_REF__/$FIXTURE_BASE/g" > '${rel}'` : `cat > '${rel}'`;
     lines.push(`mkdir -p '${dirname(rel)}'`, `${writer} <<'${EOF_TAG}'`, `${body}${EOF_TAG}`);
   }
-  if (part === "committed") lines.push(`git add ${files.map((p) => `'${relative(root, p).replace(/\.fixture$/, "")}'`).join(" ")}`);
+  if (part === "committed") lines.push(`git add ${files.map((p) => `'${relative(root, p).replace(/\.(fixture|b64)$/, "")}'`).join(" ")}`);
   return `${lines.join("\n")}\n`;
 }
 

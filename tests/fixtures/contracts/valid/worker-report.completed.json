@@ -3,7 +3,7 @@
   "workflowId": "wf-20261109-order-partial-refunds",
   "taskId": "T1",
   "attempt": 1,
-  "agent": "factory:backend-worker",
+  "agent": "fabwright:backend-worker",
   "status": "completed",
   "summary": "Added POST /orders/:id/refunds with amount validation and ledger entry creation.",
   "filesChanged": [

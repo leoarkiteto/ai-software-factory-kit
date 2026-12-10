@@ -2,18 +2,20 @@
 
 # Diagramas de workflow
 
-Estes diagramas seguem os procedimentos de runtime em `plugins/factory/core/workflows/` (`quick.md`, `standard.md`, `full-spec.md`, `execution.md`, `review.md`). Se um diagrama e um procedimento discordarem, o procedimento está certo.
+Estes diagramas seguem os procedimentos de runtime em `plugins/fabwright/core/workflows/` (`quick.md`, `standard.md`, `full-spec.md`, `execution.md`, `review.md`). Se um diagrama e um procedimento discordarem, o procedimento está certo.
 
 **Legenda**
 - Caixas arredondadas são **status** do workflow, como armazenados no manifest.
-- ⏸ marca uma **pausa para você**. O workflow registra `blockedOn`, diz exatamente o que precisa, e você continua com `/factory:resume [id] <resposta>`.
+- ⏸ marca uma **pausa para você**. O workflow registra `blockedOn`, diz exatamente o que precisa, e você continua com `/fabwright:resume [id] <resposta>`.
 - Qualquer etapa também pode pausar quando precisa de uma decisão que não aparece aqui, por exemplo um comando que precisa da sua aprovação ou uma negação do guard.
 
 ## 1. Classificação: qual modo roda
 
+O modo é o **takt** do pedido: o ritmo em que todo o workflow dele roda.
+
 ```mermaid
 flowchart TD
-    A["/factory:start pedido"] --> B["Inspeção do repositório<br/>somente leitura"]
+    A["/fabwright:start pedido"] --> B["Inspeção do repositório<br/>somente leitura"]
     B --> C["Pontuar a rubrica:<br/>10 dimensões, 0–2 cada"]
     C --> D{"Total ≥ 12, ou<br/>architecturalImpact = 2?"}
     D -- sim --> FS["FULL-SPEC"]
@@ -27,6 +29,7 @@ flowchart TD
 
 - Os limiares e as dimensões de escalonamento vêm de `classification` na config. Os defaults são os mostrados acima.
 - `--mode quick|standard|full_spec` força um modo, e o modo forçado é registrado com o motivo.
+- A classificação também lista as áreas de segurança que a mudança toca (`securityAreas`: injection, authentication, authorization, data, api, web, code, dependencies, ai). Elas não mudam o modo. Cada uma precisa de um critério de aceitação de tarefa `Security (<área>): …`, ou o `fabwright-state tasks` recusa o plano (ADR-0020).
 - A incerteza só conta quando o repositório não consegue resolvê-la. Um pedido que explicita suas decisões pontua menos: na fase 9, a mesma funcionalidade pontuou FULL-SPEC 15 quando descrita de forma vaga e STANDARD 10 depois que suas decisões foram explicitadas.
 
 ## 2. QUICK
@@ -58,7 +61,7 @@ flowchart TD
 [Versão interativa](../diagrams/quick-mode.pt-br.html)
 
 - Um escalonamento depois que a execução começou passa por `replanning → planning` com `--mode standard`.
-- Como o orquestrador implementa, uma revisão, quando obrigatória, precisa ir para o `factory:code-reviewer`. O orquestrador nunca revisa o próprio trabalho.
+- Como o orquestrador implementa, uma revisão, quando obrigatória, precisa ir para o `fabwright:code-reviewer`. O orquestrador nunca revisa o próprio trabalho.
 
 ## 3. STANDARD
 
@@ -111,7 +114,7 @@ flowchart TD
     NF --> DS
     DS --> SP(["specifying"])
     SP --> SV{"Spec Kit 1.x<br/>inicializado?"}
-    SV -- sim --> SK["speckit-specify<br/>+ complementos da Factory"]
+    SV -- sim --> SK["speckit-specify<br/>+ complementos do Fabwright"]
     SV -- não --> LS["Template local de spec"]
     SK --> SC["spec-check:<br/>FR, NFR, AC, escopo"]
     LS --> SC
@@ -139,7 +142,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    N["factory-state next"] --> A{"Próxima ação"}
+    N["fabwright-state next"] --> A{"Próxima ação"}
     A -- run_tasks --> B["Preparar o brief de cada tarefa pronta<br/>(citando as notas de pesquisa e design que ela usa)<br/>e despachá-la para seu worker"]
     B --> R["Coletar o relatório JSON,<br/>conferir contra o git status"]
     R --> N
@@ -153,8 +156,8 @@ flowchart TD
     SNAP --> RVS["Revisores em paralelo,<br/>independentes de quem implementou,<br/>com os caminhos das notas"]
     RVS --> CHK{"Árvore inalterada?"}
     CHK -- não --> DISC["Descartar essa revisão<br/>e registrar uma issue"]
-    CHK -- sim --> SUB["factory-state review<br/>imprime a decisão"]
-    SUB -- rework --> RW["Tarefas com achados obrigatórios<br/>voltam para pending"]
+    CHK -- sim --> SUB["fabwright-state review<br/>imprime a decisão"]
+    SUB -- rework --> RW["Tarefas com achados obrigatórios<br/>voltam para pending, com suas<br/>dependentes já concluídas"]
     RW --> N
     SUB -- integrate --> IN(["integrating"])
     SUB -- escalate --> ESC[/"⏸ Escalonamento"/]
@@ -163,7 +166,8 @@ flowchart TD
 [Versão interativa](../diagrams/orchestrator-loop.pt-br.html)
 
 - Uma tarefa que falhou é tentada de novo até `execution.maxTaskAttempts` vezes, 2 por padrão. Depois disso suas dependentes ficam bloqueadas e o `next` pede um replanejamento.
-- Um worker que recebe uma negação do "Factory guard" para e reporta `blocked`. Ele nunca contorna a negação.
+- O rework reabre também as dependentes já concluídas da tarefa (por exemplo, a tarefa de QA que a testou). Elas rodam de novo depois dela, e o brief diz o que mudou (ADR-0019).
+- Um worker que recebe uma negação do "Fabwright andon" para e reporta `blocked`. Ele nunca contorna a negação.
 
 ## 6. Modelo de status
 

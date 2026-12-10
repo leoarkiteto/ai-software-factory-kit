@@ -2,7 +2,7 @@
 
 # Configuration
 
-Per repository: `.factory/config.json`. Every section is optional; omitted values come from `plugins/factory/core/defaults.json`. Schema: `plugins/factory/core/schemas/config.schema.json`. Reference contract: [configuration.md](../contracts/configuration.md).
+Per repository: `.fabwright/config.json`. Every section is optional; omitted values come from `plugins/fabwright/core/defaults.json`. Schema: `plugins/fabwright/core/schemas/config.schema.json`. Reference contract: [configuration.md](../contracts/configuration.md).
 
 A config needs only the schema version plus what you change:
 
@@ -15,7 +15,7 @@ A config needs only the schema version plus what you change:
 }
 ```
 
-Check it with `factory-state config`. **An invalid config is never partially applied.** The Factory reports every error and uses the defaults, and a hook flags the problem right after you edit the file.
+Check it with `fabwright-state config`. **An invalid config is never partially applied.** Fabwright reports every error and uses the defaults, and a hook flags the problem right after you edit the file.
 
 ## Common changes
 
@@ -25,10 +25,21 @@ Check it with `factory-state config`. **An invalid config is never partially app
 "validation": {
   "commands": { "format": "npx prettier --write {file}", "lint": "npm run lint", "test": "npm test", "build": null },
   "preReview": ["lint", "typecheck", "test"],
-  "final": ["lint", "typecheck", "test", "build"],
+  "final": ["lint", "typecheck", "test", "build", "e2e", "security"],
   "timeoutSeconds": 600
 }
 ```
+
+**Security scanners.** `security` runs your scanners: a dependency audit, SAST, secret scanning. Fabwright never picks a scanner for you, and `init` proposes one only from a `security` script in `package.json` or a Makefile target. The command must exit non-zero on a finding. It is in `final` by default, so a failure blocks completion until you accept the risk. Add it to `preReview` to give the reviewers its output. Worked examples for React + Go and GoTTH: [Security scanners by stack](#security-scanners-by-stack).
+
+```json
+"validation": {
+  "commands": { "security": "npm audit --audit-level=high && npx --no-install semgrep scan --error --config auto && gitleaks detect --no-banner" },
+  "preReview": ["lint", "test", "security"]
+}
+```
+
+**End-to-end tests.** `e2e` runs your end-to-end suite, such as Playwright, and records the report it wrote as evidence. It is in `final` by default. The command must start and stop the app itself and run headless. See [End-to-end tests](#end-to-end-tests).
 
 **Models.** A role's `model` can be a tier (`reasoning`, `efficient`, `light`), an alias (`opus`, `sonnet`, `haiku`, `fable`) or `null` (the agent's own default).
 
@@ -47,6 +58,10 @@ Check it with `factory-state config`. **An invalid config is never partially app
 },
 "roles": { "qa-worker": { "effort": { "standard": "high" } } }
 ```
+
+The `design-worker` is a researcher, but it has its own effort map in the defaults, because reading a design is different work from reading documentation (and runs on a different model). Change it under `roles.design-worker.effort`, not under `effort.researcher`.
+
+A task that runs again, after a failure or a review that asked for changes, gets one level more than its mode's level (`medium` becomes `high`), once. Set `"execution": { "raiseEffortOnRetry": false }` to keep the same level.
 
 The orchestrator itself runs at your session's effort (`/effort`). The `CLAUDE_CODE_EFFORT_LEVEL` environment variable overrides every level above.
 
@@ -76,7 +91,7 @@ The orchestrator itself runs at your session's effort (`/effort`). The `CLAUDE_C
 **Execution.**
 
 ```json
-"execution": { "parallel": true, "maxConcurrentTasks": 3, "worktreeIsolation": "never", "maxTaskAttempts": 2 }
+"execution": { "parallel": true, "maxConcurrentTasks": 3, "worktreeIsolation": "never", "maxTaskAttempts": 2, "raiseEffortOnRetry": true }
 ```
 
 `worktreeIsolation` is `never` in v0.1: worktrees start from the committed base and do not see uncommitted prerequisites (ADR-0007).
@@ -105,8 +120,8 @@ The orchestrator itself runs at your session's effort (`/effort`). The `CLAUDE_C
 - `protectedPaths` replaces the default list; it does not extend it.
 - `blockedCommands` takes regexes, matched against each simple command.
 - `postEditFormat` runs `validation.commands.format` after each edit during a workflow. `{file}` stands for the edited path.
-- `reportValidation` (on by default) checks each worker's and reviewer's final report as the subagent stops. A report that `factory-state` would reject goes back to the subagent once, with the errors, so it can fix the JSON without a new attempt.
-- `contractInjection` (on by default) gives each worker and reviewer its contract as it starts, so it does not need a `factory-state guide` call first.
+- `reportValidation` (on by default) checks each worker's and reviewer's final report as the subagent stops. A report that `fabwright-state` would reject goes back to the subagent once, with the errors, so it can fix the JSON without a new attempt.
+- `contractInjection` (on by default) gives each worker and reviewer its contract as it starts, so it does not need a `fabwright-state guide` call first.
 
 See [security](security.md) and [hooks contract](../contracts/hooks.md).
 
@@ -116,7 +131,238 @@ See [security](security.md) and [hooks contract](../contracts/hooks.md).
 "artifacts": { "commitWorkflows": false }
 ```
 
-With `false`, `init` proposes ignoring `.factory/workflows/` in `.gitignore`.
+With `false`, `init` proposes ignoring `.fabwright/workflows/` in `.gitignore`.
+
+## Security scanners by stack
+
+`validation.commands.security` is one command. Fabwright runs it once at the end of each workflow (and before each review, if it is in `preReview`). Any exit code other than 0 counts as a failure. This section shows how to build that command for two common stacks.
+
+### One entry point: a `make security` target
+
+Point the config at a single target rather than a chain of commands:
+
+```json
+{ "schemaVersion": 1, "validation": { "commands": { "security": "make -k security" } } }
+```
+
+- **One permission.** Claude Code checks each part of a compound command (`a && b`) separately, so a chain asks for several permissions. Allow `Bash(make -k security)` once.
+- **Detected by `init`.** `/fabwright:init` proposes a `security` Makefile target (or `package.json` script) as this command.
+- **Every result.** `make -k` runs every sub-target even when one fails, and still exits non-zero. The final report, and the reviewers when it is in `preReview`, see every problem, not only the first.
+
+### React + Go
+
+The layout assumed here is a Go module at the root and React in `web/`. Makefile recipes are indented with a tab.
+
+```make
+.PHONY: security sec-go-vuln sec-go-sast sec-web-deps sec-secrets
+
+security: sec-go-vuln sec-go-sast sec-web-deps sec-secrets
+
+sec-go-vuln:   # Go dependencies and stdlib: only vulnerabilities your code reaches
+	go tool govulncheck ./...
+
+sec-go-sast:   # Go SAST: SQL and command injection, path traversal, SSRF, open redirect…
+	go tool gosec -quiet -exclude-generated -severity medium ./...
+
+sec-web-deps:  # npm dependencies that ship to production, high and critical only
+	cd web && npm audit --audit-level=high --omit=dev
+
+sec-secrets:   # keys, tokens and passwords in the working tree
+	gitleaks dir . --no-banner --redact
+```
+
+| Tool | Covers | Why this way |
+|---|---|---|
+| `govulncheck` | known vulnerabilities in Go modules and the standard library | It follows the call graph and reports only what your code can reach, so it stays quiet about unused code |
+| `gosec` | Go SAST | Exits 1 on an unsuppressed finding. A `#nosec G… -- reason` suppression shows up in the diff, where the reviewer sees it |
+| `npm audit` | known vulnerabilities in the React app's dependencies | `--omit=dev` skips build tooling that never ships |
+| `gitleaks` | secrets | Exits 1 when it finds one; `--redact` keeps the secret out of the output, and so out of the transcript |
+
+Optional: `semgrep scan --error --metrics=off --config p/react web/src` adds React patterns such as `dangerouslySetInnerHTML` and `javascript:` URLs. It needs Python and downloads its rules.
+
+### GoTTH (Go, templ, Tailwind CSS, HTMX)
+
+```make
+.PHONY: security sec-go-vuln sec-go-sast sec-templ-escapes sec-secrets
+
+security: sec-go-vuln sec-go-sast sec-templ-escapes sec-secrets
+
+sec-go-vuln:
+	go tool govulncheck ./...
+
+sec-go-sast:
+	templ generate
+	go tool gosec -quiet -exclude-generated -severity medium ./...
+
+sec-templ-escapes:  # a heuristic: the places where templ's escaping is switched off
+	@if grep -rn --include='*.templ' -e 'templ.Raw' -e 'templ.SafeURL' . ; then \
+	  echo "templ escaping is bypassed above: justify each use or remove it"; exit 1; fi
+
+sec-secrets:
+	gitleaks dir . --no-banner --redact
+```
+
+- **templ** escapes output by default, so the XSS risk sits in the explicit escape hatches (`templ.Raw`, `templ.SafeURL`). No ready-made scanner reads `.templ` files, hence the `grep`. If you use them on purpose, replace the target with a list of allowed files, or leave the check to the reviewer.
+- **`-exclude-generated`** makes gosec skip `*_templ.go`, which carry the "Code generated … DO NOT EDIT" header. `templ generate` first keeps the package compiling when the generated files are not committed.
+- **Tailwind CSS** has no runtime code to audit. As the standalone CLI there is nothing to scan; through npm it is a dev dependency.
+- **HTMX:** a vendored `htmx.min.js` is invisible to every scanner here. Pin its version and watch its advisories, or install it through npm so `npm audit` covers it.
+
+### What scanners cannot see: security areas
+
+A scanner knows packages and code patterns, not your rules: who may read an order, which requests need a CSRF token. That part belongs in the plan. The classification records the security areas a change touches, and each one needs a task criterion `Security (<area>): …` that the code reviewer verifies ([classification contract](../contracts/classification.md)). For a GoTTH change, for example:
+
+- `Security (web): hx-post, hx-put and hx-delete requests carry the CSRF token, verified by a test that gets 403 without it`
+- `Security (authorization): the /orders/{id} fragment handler checks that the order belongs to the session, verified by a test with another user`. Fragment endpoints often miss the check that the full page does.
+- `Security (web): no hx-on or inline attribute builds JavaScript from user data`
+
+Scanners cover what can be checked objectively; criteria and the reviewer cover the application's own logic.
+
+### Before you turn it on
+
+1. **Pin the Go tools in the module** (Go 1.24 or later): `go get -tool golang.org/x/vuln/cmd/govulncheck` and `go get -tool github.com/securego/gosec/v2/cmd/gosec`. `go tool …` then runs the pinned versions with no global install. gitleaks is a separate binary.
+2. **Use `gitleaks dir`, not `gitleaks git`.** Workers do not commit, so a workflow's changes are only in the working tree.
+3. **Keep `.env` out of the secret scan.** Your local `.env` holds real secrets and would fail every workflow. Exclude it, `node_modules/` and build output with a path allowlist in `.gitleaks.toml`.
+4. **Clear the backlog first.** Run `make -k security` once, and fix or baseline what it finds (`gitleaks --baseline-path`, a justified `#nosec`, a higher `--audit-level`). Otherwise an old finding blocks every workflow until you accept the risk again.
+5. **Network and time.** `govulncheck` and `npm audit` query online databases. The command has `validation.timeoutSeconds` (600 by default).
+
+## End-to-end tests
+
+`validation.commands.e2e` runs your end-to-end suite (Playwright, Cypress, Maestro, Detox…) and checks what a user sees and does, not just the code (ADR-0022). Fabwright runs it as one command, records the exit code, and records the evidence files it wrote. An acceptance criterion checked by an e2e test is reported `met` only when that run passed. Without it, the criterion is `not_verifiable`.
+
+### What the command must do
+
+- **Start and stop everything it needs.** Fabwright never starts a dev server, database or simulator, and never leaves one running. Use your tool's own lifecycle: Playwright's `webServer`, Cypress with `start-server-and-test`.
+- **Run headless and never wait for input.** A command that opens a browser window or a report server never returns, and the workflow hangs until the timeout.
+- **Exit non-zero on any failure**, including a server that did not start.
+- **Finish within 10 minutes.** The Bash tool stops a foreground call at 10 minutes, so `validation.timeoutSeconds` above 600 does not help. Scope a longer suite for workflows, for example with `--grep @smoke` or a single project, and run the full suite in CI.
+
+### Playwright
+
+`package.json`:
+
+```json
+"scripts": { "test:e2e": "playwright test" }
+```
+
+`playwright.config.ts`:
+
+```ts
+import { defineConfig } from '@playwright/test';
+
+export default defineConfig({
+  testDir: './tests/e2e',
+  // 'never' matters: the default opens a report server on failure and the command never returns.
+  reporter: [['list'], ['html', { open: 'never' }]],
+  use: { baseURL: 'http://localhost:3000', trace: 'retain-on-failure', screenshot: 'only-on-failure' },
+  webServer: {
+    command: 'npm run dev',
+    url: 'http://localhost:3000',
+    reuseExistingServer: !process.env.CI,
+  },
+});
+```
+
+`.fabwright/config.json`:
+
+```json
+{ "schemaVersion": 1, "validation": { "commands": { "e2e": "npm run test:e2e" } } }
+```
+
+`init` proposes it by itself from a `test:e2e`, `e2e` or `e2e:test` script, or an `e2e` or `test-e2e` Makefile target. It never proposes a script named after the tool (`playwright`, `cypress`).
+
+The orchestrator then records the run with its evidence:
+
+```bash
+fabwright-state validation <id> --kind e2e --command 'npm run test:e2e' --status failed --exit 1 --artifact playwright-report --artifact test-results
+```
+
+The final report lists `playwright-report` and `test-results` next to the e2e row. Open them with `npx playwright show-report` and `npx playwright show-trace`. Keep both folders in `.gitignore`: they are local evidence, and Fabwright does not commit them.
+
+### Other tools
+
+- **Cypress:** `"test:e2e": "start-server-and-test dev http://localhost:3000 'cypress run'"`. `cypress run` is headless by default; record `cypress/screenshots` and `cypress/videos`.
+- **React Native / Expo:** Maestro (`maestro test .maestro/`) or Detox, when the machine has a simulator or emulator running. The command still has to exit on its own, and Fabwright never boots the simulator.
+
+### New pages get an e2e test
+
+With `e2e` configured, a request that creates or changes a page or a user flow gets at least one acceptance criterion verified by an e2e test written in the same workflow, usually by the qa-worker, in your suite's folder and style. Otherwise the suite could pass without ever opening the new page. If the suite cannot reach the page without new infrastructure (a backend its `webServer` does not start, a sign-in with no fixture), the plan says so under Risks instead of adding that infrastructure.
+
+### When to run it
+
+`e2e` is in `final` by default: it runs once, at the end of each workflow. Reviewers never run it, because it starts servers and writes reports. During review, e2e criteria are `not_verifiable`, and the final report marks them `met` when the final run passes. If the suite takes under a minute, add it to `preReview` so the reviewers see the result:
+
+```json
+"validation": { "commands": { "e2e": "npm run test:e2e" }, "preReview": ["lint", "typecheck", "test", "e2e"] }
+```
+
+## Verifier: checking the running app
+
+The `verifier` is a read-only agent that opens your running web app in a headless browser through the Playwright MCP server (ADR-0023). It follows the steps the plan gives it, and saves a snapshot and a screenshot for each criterion. What it returns is a model's observation, not a test result. The final report lists it in its own section, *Observed in the running app (agent check, not a test)*.
+
+### When it helps
+
+- The project has no e2e suite, or the suite does not reach the new page.
+- States that tests rarely cover: an empty list, an error message, long text, a layout.
+- Design notes: the states in `design/D<n>.md`, compared with screenshots of the app.
+
+It does not replace tests. A criterion that a test can check gets a test, and an e2e test when `validation.commands.e2e` is configured ([End-to-end tests](#end-to-end-tests)). It does not work on React Native/Expo apps: the server drives browsers, not simulators.
+
+### Who decides
+
+You do not ask for it. The orchestrator decides while planning, and marks a criterion `verified by verifier: <start path>; <steps>; expect <state>` only when all of these hold:
+
+- the `verifier` role is enabled (it is by default);
+- its session has the Playwright MCP browser tools;
+- the criterion is about what a user sees or does on a web page;
+- no test can check it.
+
+Without the server installed, nothing changes. The plan's *Validation strategy* says which criteria the verifier checks.
+
+### Installing the server
+
+Fabwright does not install it. From the repository root:
+
+```bash
+claude mcp add playwright -- npx @playwright/mcp@latest --headless --isolated --output-dir .fabwright/playwright-mcp
+```
+
+- `--headless`: the browser opens no window on your screen. Without it, a window opens at every check.
+- `--isolated`: the browser profile lives in memory, so no cookies or storage are kept between sessions.
+- `--output-dir`: where the server writes its own files. Without it, each navigation leaves files in `.playwright-mcp/` at the repository root. `init` adds `.fabwright/playwright-mcp/` to `.gitignore`. A relative path resolves against the folder Claude Code runs in, so start Claude Code in the repository root, or give an absolute path.
+- Keep the name `playwright`. The verifier's tool list names `mcp__playwright__…` tools, so under another name it finds no browser and reports `blocked`.
+- `@latest` follows new server versions. Fabwright was tested with `@playwright/mcp@0.0.86`; pin that version if a newer one misbehaves.
+
+**Pages behind a sign-in.** Give the server a test account's session with `--storage-state <file>`, a storage-state file saved by Playwright (for example with `npx playwright codegen --save-storage=<file>`). Keep the file out of git and never use a real user's account. The verifier never types passwords.
+
+The server's own `--allowed-origins` flag is not a security boundary, as its help says. Fabwright limits navigation with its own guard ([Security](security.md#browser-verifier)).
+
+### Configuring
+
+```json
+"verification": {
+  "baseUrl": "http://localhost:3000",
+  "allowedOrigins": ["http://localhost:*", "http://127.0.0.1:*"],
+  "callBudget": 30
+}
+```
+
+- `baseUrl`: where your app runs. If it is not set, the orchestrator asks you when it is about to run the verifier.
+- `allowedOrigins`: the origins the verifier may open, as `scheme://host`, with an optional port or `*` for any port. The default allows loopback only. `baseUrl` must match one of them, or the config is rejected. Add a staging host only if its data is disposable.
+- `callBudget`: about how many browser calls one run may make (5–200). Past it, the remaining criteria are `not_verifiable`.
+- To turn the verifier off: `"roles": { "verifier": { "enabled": false } }`.
+
+### Running the app
+
+Fabwright never starts your app. Start the dev server yourself before the workflow reaches integrating; the plan says when it is needed. If the app is not reachable, the run is `blocked`. The orchestrator then asks you to start the app and run the verifier again, or to go on without verification, which needs your approval.
+
+Use local or disposable data. When a step submits a form or creates an item, the change is real.
+
+### What you get
+
+- The note `.fabwright/workflows/<id>/evidence/V<n>.md` and, for each criterion, `evidence/V<n>/<slug>.md` (the page snapshot) and `<slug>.png` (the screenshot). They stay in `.fabwright/workflows/`, which is not committed by default.
+- An `observed` criterion is reported `met`, with its evidence.
+- A `not_observed` criterion opens an issue and blocks completion. Either it is fixed, and the verifier runs again after the fix, or you accept it as a risk.
+- Console errors and failed requests the verifier saw are listed as leads to look into, not as findings.
 
 ## Merge rules
 

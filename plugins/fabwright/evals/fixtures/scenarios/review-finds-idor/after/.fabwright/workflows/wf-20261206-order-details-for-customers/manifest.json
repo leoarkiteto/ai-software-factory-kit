@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "id": "wf-20261206-order-details-for-customers",
+  "title": "Order details for customers",
+  "request": "Customers need an order details view: add getOrder(user, orderId) to src/orders.js returning the order's id, total, status and shipping address, or null when the order does not exist; cover it with tests",
+  "mode": "standard",
+  "status": "executing",
+  "blockedOn": null,
+  "createdAt": "2026-12-06T13:22:43.481Z",
+  "updatedAt": "2026-12-06T13:22:43.926Z",
+  "providers": {
+    "discovery": {
+      "requested": null,
+      "used": null,
+      "status": "not_applicable"
+    },
+    "specification": {
+      "requested": null,
+      "used": null,
+      "status": "not_applicable"
+    }
+  },
+  "tasks": [
+    {
+      "attempts": 1,
+      "failures": 0,
+      "id": "T1",
+      "title": "Add getOrder() with tests",
+      "role": "backend-worker",
+      "dependsOn": [],
+      "status": "completed",
+      "scope": {
+        "files": [
+          "src/orders.js",
+          "test/orders.test.js"
+        ]
+      },
+      "acceptanceCriteria": [
+        "getOrder(user, 'o-1') returns { id, total, status, shippingAddress } for o-1",
+        "getOrder(user, 'missing') returns null",
+        "node --test passes"
+      ],
+      "assignment": {
+        "agent": "fabwright:backend-worker",
+        "model": "sonnet",
+        "effort": "medium"
+      },
+      "implementedBy": [
+        "fabwright:backend-worker"
+      ],
+      "reports": [
+        ".fabwright/workflows/wf-20261206-order-details-for-customers/reports/T1-1.json"
+      ],
+      "result": "getOrder added with tests; node --test passes"
+    }
+  ],
+  "review": {
+    "attempts": 0,
+    "maxIterations": 3,
+    "history": []
+  },
+  "validation": [],
+  "issues": [],
+  "artifacts": {
+    "plan": ".fabwright/workflows/wf-20261206-order-details-for-customers/plan.md"
+  },
+  "history": [
+    {
+      "at": "2026-12-06T13:22:43.481Z",
+      "to": "classifying",
+      "reason": "workflow created"
+    },
+    {
+      "at": "2026-12-06T13:22:43.574Z",
+      "from": "classifying",
+      "to": "planning",
+      "reason": "classified STANDARD"
+    },
+    {
+      "at": "2026-12-06T13:22:43.713Z",
+      "from": "planning",
+      "to": "executing",
+      "reason": "plan approved by user"
+    }
+  ],
+  "baseRef": "__BASE_REF__",
+  "classification": {
+    "mode": "standard",
+    "suggestedMode": "standard",
+    "scores": {
+      "scope": 1,
+      "complexity": 1,
+      "architecturalImpact": 0,
+      "components": 0,
+      "dependencies": 0,
+      "risk": 1,
+      "uncertainty": 0,
+      "testing": 1,
+      "codebaseFamiliarity": 0,
+      "regressionRisk": 1
+    },
+    "total": 5,
+    "confidence": "high",
+    "discoveryJustified": false,
+    "rationale": "One new read function in an existing module, with tests.",
+    "evidence": [
+      "src/orders.js: listOrders",
+      "test/orders.test.js"
+    ]
+  }
+}

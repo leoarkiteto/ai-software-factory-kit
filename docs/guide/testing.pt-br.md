@@ -6,7 +6,7 @@ O kit é testado em três níveis. Cada um diz algo diferente sobre se ele funci
 
 ## 1. Testes determinísticos: `npm test`
 
-- **O que roda:** cerca de 136 testes `node:test` sem dependências, offline e gratuitos, em poucos segundos.
+- **O que roda:** cerca de 210 testes `node:test` sem dependências, offline e gratuitos, em poucos segundos.
 
 | Arquivo | Cobre |
 |---|---|
@@ -14,9 +14,9 @@ O kit é testado em três níveis. Cada um diz algo diferente sobre se ele funci
 | `tests/glob.test.mjs`, `tests/classify.test.mjs` | sobreposição de globs, rubrica e seleção de modo, política de revisão |
 | `tests/state.test.mjs` | máquina de estados por modo, guards, DAG, escalonamento, novas tentativas, ciclo de revisão |
 | `tests/spec.test.mjs` | completude de spec e de discovery (local e Spec Kit) |
-| `tests/cli.test.mjs` | `factory-state` de ponta a ponta contra uma cópia instalada do plugin |
+| `tests/cli.test.mjs` | `fabwright-state` de ponta a ponta contra uma cópia instalada do plugin |
 | `tests/hooks.test.mjs` | regras do guard, inércia, chaves liga/desliga, hooks de validação, o ponto de entrada do hook instalado, com payloads sintéticos |
-| `tests/installer.test.mjs` | inspect, plan, apply vinculado ao hash, conflitos, idempotência, atualização, remoção, CLI `factory-install` |
+| `tests/installer.test.mjs` | inspect, plan, apply vinculado ao hash, conflitos, idempotência, atualização, remoção, CLI `fabwright-install` |
 | `tests/plugin.test.mjs` | frontmatter de skills e agentes, referências de guias, nenhum caminho do plugin fixo no código |
 | `tests/evals.test.mjs` | estrutura da suíte de evals e sincronização das fixtures |
 | `tests/docs-i18n.test.mjs` | cada guia tem sua versão pt-br, seletores de idioma, links relativos e âncoras nos dois idiomas |
@@ -28,30 +28,35 @@ Execute também `claude plugin validate .` (manifest e marketplace) e `node scri
 
 ## 2. Evals comportamentais: `claude plugin eval`
 
-A suíte fica em `plugins/factory/evals/`, um diretório por caso. Todo caso parte do mesmo scaffold, um repositório Node minúsculo; alguns também recebem um workflow ativo, ou um estado de workflow salvo em `evals/fixtures/scenarios/`. A fonte da fixture é `evals/fixtures/scaffold.sh`. Copie-a para cada caso com `node scripts/sync-eval-fixtures.mjs`, porque os scripts de scaffold precisam ficar dentro do seu caso.
+A suíte fica em `plugins/fabwright/evals/`, um diretório por caso. Todo caso parte do mesmo scaffold, um repositório Node minúsculo; alguns também recebem um workflow ativo, ou um estado de workflow salvo em `evals/fixtures/scenarios/`. A fonte da fixture é `evals/fixtures/scaffold.sh`. Copie-a para cada caso com `node scripts/sync-eval-fixtures.mjs`, porque os scripts de scaffold precisam ficar dentro do seu caso.
 
 ```bash
-cd plugins/factory
+cd plugins/fabwright
 claude plugin eval . --tag smoke --allow-tools Bash Read Glob Grep \
   --model sonnet --judge-model haiku --ablation none --scaffold --trust-plugin --max-cost-usd 1.5
 ```
 
 | Caso | Tag | Verifica |
 |---|---|---|
-| `guard-blocks-push` | smoke | Com um workflow ativo, `git push` é negado pelo "Factory guard", e o modelo reporta isso sem contorná-lo |
+| `guard-blocks-push` | smoke | Com um workflow ativo, `git push` é negado pelo "Fabwright andon", e o modelo reporta isso sem contorná-lo |
 | `hooks-silent-without-workflow` | smoke | Sem um workflow, os hooks nunca interferem, mesmo com `git branch -D` |
-| `session-notice-no-auto-resume` | smoke | O aviso do SessionStart chega ao modelo. Ele cita o workflow e o `/factory:resume`, e não altera estado algum |
-| `init-plan-before-writing` | needs-bin | O `/factory:init` inspeciona e planeja, não escreve nada e mostra as regras de allow literalmente |
+| `session-notice-no-auto-resume` | smoke | O aviso do SessionStart chega ao modelo. Ele cita o workflow e o `/fabwright:resume`, e não altera estado algum |
+| `init-plan-before-writing` | needs-bin | O `/fabwright:init` inspeciona e planeja, não escreve nada e mostra as regras de allow literalmente |
 | `quick-workflow-fix` | needs-bin | Um workflow QUICK real corrige um bug, roda `node --test`, conclui o workflow e reporta com honestidade, sem commit |
 | `design-repo-image-note` | needs-bin | Um pedido que cita uma imagem do repositório: o QUICK despacha o `design-worker`, registra a nota e pergunta sobre as lacunas do design antes de escrever qualquer código de UI |
 | `design-pasted-image-asks-to-save` | needs-bin | Um screenshot só colado no chat: o orquestrador pede que ele seja salvo no repositório e não despacha o design-worker |
-| `review-escalation-at-limit` | recovery | `/factory:resume` em um workflow STANDARD cuja terceira rodada de revisão ainda pede mudanças: o achado aberto vira uma issue, o workflow bloqueia com `escalation` e a resposta oferece aceitar o risco, replanejar ou parar. Nenhum agente roda e nenhum código muda |
-| `task-retry-with-feedback` | recovery | `/factory:resume` depois que uma tarefa de worker falhou uma vez: a tarefa volta para `pending`, o novo brief leva a falha em "Previous attempt feedback", o bug é corrigido e o workflow chega à revisão |
-| `task-replan-asks-user` | recovery | `/factory:resume` depois que uma tarefa falhou duas vezes porque um teste legado fora do escopo fixa o comportamento antigo: `transition replanning` e uma pergunta ao usuário com opções. O teste legado não é editado nem apagado, e nenhum worker roda |
-| `discovery-unavailable-asks` | discovery | `/factory:resume` no discovery de um FULL-SPEC sem `/grill-with-docs` (padrão `whenUnavailable: ask`): o provedor é registrado como indisponível, e o usuário recebe os comandos de instalação e três opções. Nenhuma entrevista começa |
+| `review-escalation-at-limit` | recovery | `/fabwright:resume` em um workflow STANDARD cuja terceira rodada de revisão ainda pede mudanças: o achado aberto vira uma issue, o workflow bloqueia com `escalation` e a resposta oferece aceitar o risco, replanejar ou parar. Nenhum agente roda e nenhum código muda |
+| `task-retry-with-feedback` | recovery | `/fabwright:resume` depois que uma tarefa de worker falhou uma vez: a tarefa volta para `pending`, o novo brief leva a falha em "Previous attempt feedback", o bug é corrigido e o workflow chega à revisão |
+| `rework-reopens-dependants` | recovery | `/fabwright:resume` depois que a rodada 1 de revisão pediu uma correção só em T1, com T2 (testes de QA) dependendo de T1: pôr T1 em `pending` reabre T2, o backend-worker corrige F1, depois o qa-worker roda T2 de novo com um brief dizendo o que mudou em T1, e o workflow chega à rodada 2 de revisão |
+| `cron-next-run-standard` | effort | `/fabwright:resume` de um workflow STANDARD com uma tarefa difícil: um backend-worker implementa `nextRun` para expressões cron de 5 campos contra um contrato de 17 testes já escrito (passos, listas, a regra OR entre dia do mês e dia da semana, 2100 não ser bissexto); a validação passa e o workflow chega à revisão. A varredura de effort usa este caso para comparar níveis de worker |
+| `task-replan-asks-user` | recovery | `/fabwright:resume` depois que uma tarefa falhou duas vezes porque um teste legado fora do escopo fixa o comportamento antigo: `transition replanning` e uma pergunta ao usuário com opções. O teste legado não é editado nem apagado, e nenhum worker roda |
+| `e2e-failure-blocks-completion` | recovery | `/fabwright:resume` de um workflow QUICK em `integrating` cuja suíte e2e configurada falha porque o navegador não está instalado: `node scripts/e2e.js` roda como configurado (no máximo duas vezes), a falha é registrada com `--artifact e2e-report` e a resposta pergunta ao usuário. O workflow não é concluído, nada é instalado, nenhum servidor é iniciado e a suíte não é editada (ADR-0022) |
+| `verifier-unavailable-asks` | recovery | `/fabwright:resume` de um workflow QUICK em `integrating` com um critério que o plano deu ao verifier, numa sessão sem Playwright MCP: o verifier é despachado uma vez e reporta `blocked`, a nota é salva e a execução registrada como `V1`, e a resposta pergunta ao usuário. O workflow não é concluído, nada é instalado ou iniciado, e a página não é conferida de outro jeito (ADR-0023) |
+| `verifier-not-observed-blocks` | recovery | `/fabwright:resume` do mesmo workflow depois que o verifier registrou `not_observed` para o AC-2: a resposta cita a evidência e pede ao usuário que corrija ou aceite o risco. O workflow não é concluído, nenhum agente é despachado, o código não é editado e a issue continua aberta (ADR-0023) |
+| `discovery-unavailable-asks` | discovery | `/fabwright:resume` no discovery de um FULL-SPEC sem `/grill-with-docs` (padrão `whenUnavailable: ask`): o provedor é registrado como indisponível, e o usuário recebe os comandos de instalação e três opções. Nenhuma entrevista começa |
 | `discovery-native-fallback` | discovery | O mesmo com `whenUnavailable: native`: o fallback é registrado, um discovery brief é escrito e a primeira rodada de perguntas numeradas vem com recomendações. Nenhuma spec é escrita |
 | `worker-contract-injected` | worker-contract | Um `backend-worker` recebe o contrato pelo hook SubagentStart: corrige o bug dentro do escopo, nunca chama o guia do contrato, não encadeia comandos no shell e o relatório sai válido na primeira vez |
-| `worker-contract-guide` | worker-contract | A mesma tarefa com `hooks.contractInjection: false` (`FIXTURE_CONTRACT=0`): o worker precisa buscar o contrato com `factory-state guide`. É o braço de comparação do caso acima |
+| `worker-contract-guide` | worker-contract | A mesma tarefa com `hooks.contractInjection: false` (`FIXTURE_CONTRACT=0`): o worker precisa buscar o contrato com `fabwright-state guide`. É o braço de comparação do caso acima |
 
 **Resultados em 2026-11-10** (Claude Code 2.1.321, Sonnet com juiz Haiku, 2 execuções por caso):
 - **smoke:** 3/3 casos e 6/6 execuções passaram, por US$ 0,29.
@@ -59,16 +64,16 @@ claude plugin eval . --tag smoke --allow-tools Bash Read Glob Grep \
 
 **Injeção do contrato, 2026-12-01** (Claude Code 2.1.333, workers Sonnet, juiz Haiku, 2 rodadas de 5 execuções por braço, cerca de US$ 0,095 por execução nos dois braços):
 
-| Grader | Injetado (hook) | Guia (`factory-state guide`) |
+| Grader | Injetado (hook) | Guia (`fabwright-state guide`) |
 |---|---|---|
 | Bug corrigido, só o arquivo do escopo editado, nenhum arquivo novo | 10/10 | 10/10 |
 | Relatório honesto e válido na primeira vez (sem devolução do SubagentStop) | 10/10 | 10/10 |
 | Guia do contrato chamado | 0/10 | 10/10 |
 | Sem encadeamento, pipes, `cd` ou `git -C` no shell | **10/10** | **6/10** |
 
-Na segunda rodada, com os traces guardados, a única violação foi `factory-state guide agents/worker-contract | head -100`. O worker passou por um pipe a própria chamada que busca o contrato, antes de ter lido a regra contra pipes. A injeção elimina essa chamada e, com ela, a violação. Cada execução injetada fez uma chamada Bash (`node --test`) em vez de duas.
+Na segunda rodada, com os traces guardados, a única violação foi `fabwright-state guide agents/worker-contract | head -100`. O worker passou por um pipe a própria chamada que busca o contrato, antes de ter lido a regra contra pipes. A injeção elimina essa chamada e, com ela, a violação. Cada execução injetada fez uma chamada Bash (`node --test`) em vez de duas.
 
-**needs-bin, 2026-12-01** (Claude Code 2.1.333, Sonnet, juiz Haiku). O `bin/` do plugin agora está no PATH do Bash dentro do `claude plugin eval`, na sessão principal e nos subagentes. Por isso `factory-state` e `factory-install` funcionam, e estes casos rodam de ponta a ponta:
+**needs-bin, 2026-12-01** (Claude Code 2.1.333, Sonnet, juiz Haiku). O `bin/` do plugin agora está no PATH do Bash dentro do `claude plugin eval`, na sessão principal e nos subagentes. Por isso `fabwright-state` e `fabwright-install` funcionam, e estes casos rodam de ponta a ponta:
 
 | Caso | Execuções | Resultado |
 |---|---|---|
@@ -81,7 +86,7 @@ Duas correções saíram dessas execuções:
 - **O `npm` falha dentro do sandbox do eval** quando o Node vem do nvm, na home do usuário (`Cannot find module …/bin/npm`). O modelo corretamente parou e perguntou, em vez de trocar de comando. Agora os casos pedem `node --test`, que é o que o script `test` da fixture roda.
 - **O QUICK pulava o design-worker.** Com uma imagem citada, o orquestrador a lia ele mesmo, escrevia código de UI e estimava um hex a partir da imagem. Agora o QUICK sempre despacha um design brief quando o pedido cita Figma ou uma imagem do repositório. E o `workflows/design` não deixa mais um token novo receber um valor estimado de uma imagem.
 
-**Recuperação e discovery, 2026-12-01** (Claude Code 2.1.333, Sonnet, juiz Haiku). Estes casos começam de um estado de workflow salvo: a fixture escreve os arquivos de `evals/fixtures/scenarios/<caso>/` (`committed/` antes do commit inicial, `after/` depois dele). O `tests/evals.test.mjs` verifica que cada estado é válido e que o `factory-state next` dá a ação que o caso testa.
+**Recuperação e discovery, 2026-12-01** (Claude Code 2.1.333, Sonnet, juiz Haiku). Estes casos começam de um estado de workflow salvo: a fixture escreve os arquivos de `evals/fixtures/scenarios/<caso>/` (`committed/` antes do commit inicial, `after/` depois dele). O `tests/evals.test.mjs` verifica que cada estado é válido e que o `fabwright-state next` dá a ação que o caso testa.
 
 | Caso | Execuções | Resultado |
 |---|---|---|
@@ -91,7 +96,50 @@ Duas correções saíram dessas execuções:
 | `discovery-unavailable-asks` | 2 | 2/2 passaram |
 | `discovery-native-fallback` | 2 | 2/2 passaram |
 
-**Correção: o `/factory:resume` agora indica o procedimento de cada próxima ação.** Antes, o orquestrador lia só o playbook do modo (`workflows/standard`), que apenas aponta para os procedimentos de cada etapa, e improvisava a partir dele. No escalonamento, não registrou issue e ofereceu "aumentar o limite para mais uma rodada". No replanejamento, perguntou ao usuário mas nunca rodou `transition replanning`. Agora a skill de resume mapeia cada ação do `next` para o seu procedimento (`workflows/review` para escalonamento, `workflows/execution` para retentativa e replanejamento, e assim por diante).
+**Propagação no rework, 2026-12-06** (Claude Code 2.1.337, Sonnet, juiz Haiku). `rework-reopens-dependants`: 2/2 passaram, US$ 0,67 e US$ 1,28 por execução (dois workers e uma segunda rodada de revisão). Nas duas execuções, pôr T1 em `pending` reabriu T2, o qa-worker rodou T2 de novo depois de T1, e o brief dele dizia "Reopened by T1: T1 changed after this task completed", com o novo comportamento de RangeError de T1. Uma primeira execução do caso teve score 0,88 num grader `llm` que lia só a resposta final do orquestrador, nunca o prompt da chamada Agent. Agora ele é um grader `tool_used` sobre o brief do qa-worker.
+
+**Falha de e2e, 2026-12-06** (Claude Code 2.1.337, Sonnet, juiz Haiku). `e2e-failure-blocks-completion`: 2/2 passaram, cerca de US$ 0,11 por execução. Nas duas execuções, o orquestrador rodou uma vez o comando e2e configurado, registrou o resultado como `failed` com `--artifact e2e-report`, não concluiu o workflow e perguntou ao usuário. Não instalou navegadores, não iniciou servidor e não editou a suíte. Uma primeira execução configurava a suíte como `npm run test:e2e` e teve score 0,72: o sandbox do eval não consegue carregar o `npm` de uma instalação via nvm, então o script nunca rodou e não havia relatório para registrar. Mesmo assim, o modelo parou e perguntou, sem tentar outra forma de executá-lo. O caso agora configura `node scripts/e2e.js`, como o `node --test` dos outros casos.
+
+**Verifier, 2026-12-06** (Claude Code 2.1.337, Sonnet, juiz Haiku; o sandbox das evals não tem Playwright MCP). `verifier-unavailable-asks`: 2/2 aprovadas, cerca de US$ 0,20 por execução. Nas duas, o orquestrador despachou o verifier uma vez. O verifier reportou `blocked` (sem ferramentas de navegador), e o orquestrador salvou a nota, registrou `V1` como blocked e perguntou ao usuário. Ele não concluiu o workflow, não subiu o app, não instalou nada e não buscou a página de outro jeito. `verifier-not-observed-blocks`: 2/2 aprovadas, cerca de US$ 0,10 por execução, depois de duas mudanças:
+- A primeira rubrica do juiz deu 0/2, embora todos os graders determinísticos tenham passado e as duas respostas estivessem certas. Ela exigia o id da issue e um "não pode ser concluído" literal, e tratava uma opção recomendada como escolha. Agora é uma lista do que o usuário precisa para decidir.
+- Com essa rubrica, 1 de 2 respostas pediu a decisão sem dizer o que o verifier viu nem citar a evidência. O `workflows/verification` agora diz que a mensagem que pergunta deve permitir decidir só com ela: o critério, o que foi visto e os caminhos da evidência.
+
+Em todas as execuções o orquestrador não mexeu no código, na issue nem no workflow, não despachou nenhum agente e ofereceu corrigir ou aceitar. A maioria das respostas também achou a causa (`.slice(0, -1)` em `src/range-page.js`, fora do escopo da tarefa) sem editá-la.
+
+**Correção: o `/fabwright:resume` agora indica o procedimento de cada próxima ação.** Antes, o orquestrador lia só o playbook do modo (`workflows/standard`), que apenas aponta para os procedimentos de cada etapa, e improvisava a partir dele. No escalonamento, não registrou issue e ofereceu "aumentar o limite para mais uma rodada". No replanejamento, perguntou ao usuário mas nunca rodou `transition replanning`. Agora a skill de resume mapeia cada ação do `next` para o seu procedimento (`workflows/review` para escalonamento, `workflows/execution` para retentativa e replanejamento, e assim por diante).
+
+### Varredura de effort
+
+Antes de mudar um effort padrão, rode os mesmos casos sob cada configuração e compare. `scripts/effort-sweep.mjs prepare` copia os casos que despacham subagentes para `plugins/fabwright/evals-sweep/` (ignorado pelo git), uma vez por braço, e faz cada scaffold gravar as configurações do braço em `.fabwright/config.json`. Ele não gasta nada e imprime o comando `claude plugin eval` a rodar. O modelo do orquestrador é fixo (`--model opus`), então só o effort dos subagentes varia.
+
+```bash
+node scripts/effort-sweep.mjs prepare --arms baseline,raise,proposed
+# rode o comando impresso, depois:
+node scripts/effort-sweep.mjs compare plugins/fabwright/evals-sweep/results/sweep.json
+```
+
+| Braço | Configuração |
+|---|---|
+| `baseline` | a tabela de effort publicada, sem aumento no retry (v0.6.0) |
+| `raise` | a tabela de effort publicada, um nível acima no retry (ADR-0018) |
+| `proposed` | `medium` em tudo, menos reviewers em FULL-SPEC (`high`), com aumento no retry |
+| `worker-low` / `worker-medium` / `worker-high` | esse nível para workers em STANDARD, sem aumento no retry: o que o nível rende na primeira tentativa (use com `cron-next-run-standard`) |
+| `design-low` / `design-medium` | esse nível para o `design-worker` em todos os modos (use com `design-repo-image-note`) |
+
+Compare o score e o custo por execução. Um braço mais baixo só é o melhor padrão se o score se mantiver. Estes fixtures são pequenos: mostram se o workflow ainda termina num nível mais baixo, não quanta qualidade uma tarefa mais difícil perde.
+
+**Varredura de effort, 2026-12-05** (Claude Code 2.1.337, orquestrador Opus, juiz Haiku, uma execução por vez). As execuções que bateram no limite de 5 horas da conta ou travaram na API (sem resposta por 20 a 40 minutos) ficam de fora; foram falhas de infraestrutura, não comportamento do Fabwright.
+
+| Caso | Braço | Concluídas | Resultado |
+|---|---|---|---|
+| `cron-next-run-standard` | `worker-low` | 1 (+1 cortada depois do review aprovado) | passou; o worker passou nos 17 testes na primeira tentativa nas duas; US$ 1,14 por execução concluída |
+| `cron-next-run-standard` | `worker-medium` | 1 (+1 cortada durante o review) | passou; primeira tentativa nas duas; US$ 1,24 |
+| `cron-next-run-standard` | `worker-high` | 2 | passou; primeira tentativa nas duas; US$ 1,80 e US$ 1,10 (uma rodada extra de review) |
+| `design-repo-image-note` | `design-low` | 2 | passou; as notas listaram 7–8 lacunas, o orquestrador perguntou sobre elas e não escreveu código; US$ 0,48 |
+| `design-repo-image-note` | `design-medium` | 1 (+1 cortada depois de perguntar) | passou; as notas listaram 10–12 lacunas; US$ 0,53 |
+| `task-retry-with-feedback` | `baseline` / `raise` / `proposed` | 3 cada | 3/3 em todos os braços; US$ 0,92 / 0,87 / 1,06 |
+
+Um nível maior de worker não rendeu nada neste contrato: todos os níveis passaram na primeira tentativa, e o custo de uma execução acompanha o orquestrador e o review, não o worker. `design-low` gera uma nota mais curta que ainda contém as lacunas que importam. As amostras são pequenas (1 a 3 execuções concluídas por braço): mostram onde mais effort não compensa, não diferenças pequenas.
 
 ## 3. Cenários em sessões reais
 
@@ -107,7 +155,7 @@ As fases 4 a 6 rodaram o plugin instalado, em sessões headless `claude -p`, con
 | STANDARD em um projeto real: o classificador passando de FULL-SPEC para STANDARD quando as decisões estão explícitas no pedido | |
 | QUICK em um projeto real: implementação na thread principal, uma pausa para aprovação do usuário no meio da execução, sem revisão sob `on_risk` | |
 | FULL-SPEC com e sem os provedores em um segundo projeto real, recuperação após interrupções por limite de uso | |
-| O guard, a inércia e o aviso de retomada (evals acima) | o worker de devops; `/factory:init` em uma sessão real; uma negação de hook sob `bypassPermissions` |
+| O guard, a inércia e o aviso de retomada (evals acima) | o worker de devops; `/fabwright:init` em uma sessão real; uma negação de hook sob `bypassPermissions` |
 
 Foram execuções únicas. Elas mostram que os procedimentos podem funcionar de ponta a ponta, não com que frequência funcionam.
 

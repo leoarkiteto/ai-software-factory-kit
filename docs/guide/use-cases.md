@@ -2,12 +2,12 @@
 
 # Use cases: what the developer types in each mode
 
-The examples below use the same React Native + Go monorepo as the [walkthrough](monorepo-walkthrough.md), already set up with `/factory:init`. Each one shows:
+The examples below use the same React Native + Go monorepo as the [walkthrough](monorepo-walkthrough.md), already set up with `/fabwright:init`. Each one shows:
 - why the kit picks the mode;
 - the stages;
 - **every command you type, and when**.
 
-The mode is computed by `factory-state classify` from rubric scores ([rubric](../../plugins/factory/core/rubric.md)). The thresholds are:
+The mode is computed by `fabwright-state classify` from rubric scores ([rubric](../../plugins/fabwright/core/rubric.md)). The thresholds are:
 - QUICK when the total is below 5;
 - STANDARD from 5;
 - FULL-SPEC from 12, or whenever `architecturalImpact` is 2.
@@ -19,13 +19,13 @@ The scores below are what the orchestrator should find. The real ones depend on 
 | | QUICK | STANDARD | FULL-SPEC |
 |---|---|---|---|
 | Example | Order date shown in UTC | Pagination for orders (API + mobile) | SSO authentication and authorization |
-| Commands you type | `/factory:start` and, at the end, your own git commit | `/factory:start`, answers to one question round, plan approval, git commit | `/factory:start`, `/grill-with-docs`, several `/factory:resume` (discovery, spec, plan), git commit |
+| Commands you type | `/fabwright:start` and, at the end, your own git commit | `/fabwright:start`, answers to one question round, plan approval, git commit | `/fabwright:start`, `/grill-with-docs`, several `/fabwright:resume` (discovery, spec, plan), git commit |
 | Pauses for you | none (unless confirmation is needed) | questions (if any), plan approval | discovery, spec approval, plan approval |
 | Plan / spec | none | `plan.md` with FR and AC | `discovery-summary.md`, `spec.md`, `plan.md` |
 | Who implements | the orchestrator itself | workers (in parallel when files do not overlap) | workers (in parallel when files do not overlap) |
 | Reviews (default) | code review only if a risk dimension is 2 | code review always; architecture review on risk | code + architecture review always, plus a review of the plan |
 
-You can interrupt or resume any mode at any time with `/factory:resume`.
+You can interrupt or resume any mode at any time with `/fabwright:resume`.
 
 ---
 
@@ -34,7 +34,7 @@ You can interrupt or resume any mode at any time with `/factory:resume`.
 **Situation.** On the order details screen, the date appears in UTC instead of the device's local time. The bug is in a formatting helper in `mobile/`.
 
 ```text
-/factory:start The order date on the OrderDetails screen is shown in UTC; it should use the device's local time zone. The formatting is in mobile/src/utils/date.ts.
+/fabwright:start The order date on the OrderDetails screen is shown in UTC; it should use the device's local time zone. The formatting is in mobile/src/utils/date.ts.
 ```
 
 **Expected classification** (total 2 → QUICK):
@@ -55,8 +55,8 @@ You can interrupt or resume any mode at any time with `/factory:resume`.
 
 | # | When | You type |
 |---|---|---|
-| 1 | Start | `/factory:start <request>` |
-| 2 | Only if the kit asks you to confirm the mode (low confidence) | `/factory:resume yes` |
+| 1 | Start | `/fabwright:start <request>` |
+| 2 | Only if the kit asks you to confirm the mode (low confidence) | `/fabwright:resume yes` |
 | 3 | After the summary | `git diff`, then `git commit` yourself |
 
 That is the whole interaction. If the fix turns out bigger than expected (for example, the API also sends dates in the wrong format), the orchestrator tells you and escalates to STANDARD, keeping the workflow.
@@ -68,7 +68,7 @@ That is the whole interaction. If the fix turns out bigger than expected (for ex
 **Situation.** `GET /orders` returns every order, and the mobile list gets slow. You want cursor-based pagination in the API and infinite scroll in the app.
 
 ```text
-/factory:start Add cursor-based pagination to GET /orders in the Go API (limit + cursor, default 20) and infinite scroll in the mobile OrdersList screen. Keep the current response fields.
+/fabwright:start Add cursor-based pagination to GET /orders in the Go API (limit + cursor, default 20) and infinite scroll in the mobile OrdersList screen. Keep the current response fields.
 ```
 
 **Expected classification** (total 8 → STANDARD):
@@ -105,10 +105,10 @@ That is the whole interaction. If the fix turns out bigger than expected (for ex
 
 | # | When | You type |
 |---|---|---|
-| 1 | Start | `/factory:start <request>` |
-| 2 | The workflow pauses with numbered questions | `/factory:resume 1 yes, 2 no` (or `/factory:resume use the recommendations`) |
-| 3 | The workflow pauses with the plan and the tasks | `/factory:resume approved`, or `/factory:resume change: …` |
-| 4 | Only if the review loop escalates (3 rounds without approval) | `/factory:resume accept the risk: …`, or guidance, or `stop` |
+| 1 | Start | `/fabwright:start <request>` |
+| 2 | The workflow pauses with numbered questions | `/fabwright:resume 1 yes, 2 no` (or `/fabwright:resume use the recommendations`) |
+| 3 | The workflow pauses with the plan and the tasks | `/fabwright:resume approved`, or `/fabwright:resume change: …` |
+| 4 | Only if the review loop escalates (3 rounds without approval) | `/fabwright:resume accept the risk: …`, or guidance, or `stop` |
 | 5 | After the final report | review `git diff`, then commit / PR yourself |
 
 ---
@@ -118,7 +118,7 @@ That is the whole interaction. If the fix turns out bigger than expected (for ex
 **Situation.** The app has no login. You want SSO with the company IdP on mobile and role-based authorization in the API. The full step-by-step is in the [walkthrough](monorepo-walkthrough.md#part-b-sso-authentication-and-authorization).
 
 ```text
-/factory:start Add SSO authentication and authorization. The mobile app must let users sign in through the company IdP (OIDC, probably Entra ID). The Go API must validate tokens and enforce role-based authorization (admin, manager, user) on the existing endpoints.
+/fabwright:start Add SSO authentication and authorization. The mobile app must let users sign in through the company IdP (OIDC, probably Entra ID). The Go API must validate tokens and enforce role-based authorization (admin, manager, user) on the existing endpoints.
 ```
 
 **Expected classification** (total 17, and `architecturalImpact = 2` alone would already escalate → FULL-SPEC):
@@ -140,18 +140,18 @@ That is the whole interaction. If the fix turns out bigger than expected (for ex
 
 | # | When | You type |
 |---|---|---|
-| 1 | Start | `/factory:start <request>` |
-| 2 | Only if the kit asks you to confirm the mode | `/factory:resume yes` |
-| 3 | The workflow pauses for discovery | `/grill-with-docs @.factory/workflows/<id>/discovery-brief.md` (the exact line is shown to you). Then answer its questions until it ends |
-| 4 | Discovery has ended | `/factory:resume` |
-| 5 | The workflow pauses with the spec summary (scope, FR, AC) | `/factory:resume yes, approved`, or `/factory:resume change FR-4: …` |
-| 6 | The workflow pauses with the reviewed plan and tasks | `/factory:resume approved`, or `/factory:resume change: …` |
-| 7 | Only on escalation (review rounds exhausted, a task failed twice, an unmet AC) | `/factory:resume <decision or guidance>` |
+| 1 | Start | `/fabwright:start <request>` |
+| 2 | Only if the kit asks you to confirm the mode | `/fabwright:resume yes` |
+| 3 | The workflow pauses for discovery | `/grill-with-docs @.fabwright/workflows/<id>/discovery-brief.md` (the exact line is shown to you). Then answer its questions until it ends |
+| 4 | Discovery has ended | `/fabwright:resume` |
+| 5 | The workflow pauses with the spec summary (scope, FR, AC) | `/fabwright:resume yes, approved`, or `/fabwright:resume change FR-4: …` |
+| 6 | The workflow pauses with the reviewed plan and tasks | `/fabwright:resume approved`, or `/fabwright:resume change: …` |
+| 7 | Only on escalation (review rounds exhausted, a task failed twice, an unmet AC) | `/fabwright:resume <decision or guidance>` |
 | 8 | After the final report | review `git diff`, then commit / PR yourself |
 
 If `/grill-with-docs` is not installed, step 3 changes. The kit offers three options:
 - install it, then resume;
-- `/factory:resume use the native fallback`: the orchestrator interviews you itself, in rounds, and each answer is a `/factory:resume <answers>`;
+- `/fabwright:resume use the native fallback`: the orchestrator interviews you itself, in rounds, and each answer is a `/fabwright:resume <answers>`;
 - stop.
 
 ---
@@ -161,16 +161,16 @@ If `/grill-with-docs` is not installed, step 3 changes. The kit offers three opt
 **Situation.** The designer drew status filter chips for the mobile orders list in Figma, with a selected state and an empty state. You have Figma's plugin installed (`claude plugin install figma@claude-plugins-official`) and a Dev seat.
 
 ```text
-/factory:start Add status filter chips to the mobile OrdersList screen, as in https://www.figma.com/design/AbC123/Orders?node-id=12-34 (default and selected) and node-id=12-56 (empty state). Filtering happens on the client; no API change.
+/fabwright:start Add status filter chips to the mobile OrdersList screen, as in https://www.figma.com/design/AbC123/Orders?node-id=12-34 (default and selected) and node-id=12-56 (empty state). Filtering happens on the client; no API change.
 ```
 
 **What happens.** Classification as in case 2, then:
 
-1. **Design reference.** In planning, the orchestrator sends `factory:design-worker` a design brief `D1` naming nodes `12:34` and `12:56`, the theme (`mobile/src/theme/**`) and the UI components (`mobile/src/components/ui/**`). The note comes back with the layout, a token table, the components to reuse (the existing `Chip` has a `selected` variant), the texts, and the gaps:
+1. **Design reference.** In planning, the orchestrator sends `fabwright:design-worker` a design brief `D1` naming nodes `12:34` and `12:56`, the theme (`mobile/src/theme/**`) and the UI components (`mobile/src/components/ui/**`). The note comes back with the layout, a token table, the components to reuse (the existing `Chip` has a `selected` variant), the texts, and the gaps:
    - "The loading and error states are not in the design."
    - "`radius/pill` (999) has no theme token."
 
-   The orchestrator downloads the frame screenshots with `factory-state fetch-design-image` into `.factory/workflows/<id>/design/`.
+   The orchestrator downloads the frame screenshots with `fabwright-state fetch-design-image` into `.fabwright/workflows/<id>/design/`.
 2. **Gap questions, in one round.** For example:
    - "1. The design has no loading state. Reuse the list's current skeleton? (recommended: yes)"
    - "2. No pill radius in the theme. Add `radii.pill` to the theme as its own task? (recommended: yes)"
@@ -186,10 +186,10 @@ If `/grill-with-docs` is not installed, step 3 changes. The kit offers three opt
 
 | Need | Command |
 |---|---|
-| Continue after a pause, a closed session or a usage limit | `/factory:resume` (or `/factory:resume <id>` when several workflows are active) |
-| Force a mode | `/factory:start --mode quick\|standard\|full_spec <request>` (the reason is recorded) |
-| See the state and the next step | `factory-state show [id]`, inside Claude Code or `<plugin>/bin/factory-state` in a terminal |
-| List workflows | `factory-state list` |
-| Check the config | `factory-state config` |
+| Continue after a pause, a closed session or a usage limit | `/fabwright:resume` (or `/fabwright:resume <id>` when several workflows are active) |
+| Force a mode | `/fabwright:start --mode quick\|standard\|full_spec <request>` (the reason is recorded) |
+| See the state and the next step | `fabwright-state show [id]`, inside Claude Code or `<plugin>/bin/fabwright-state` in a terminal |
+| List workflows | `fabwright-state list` |
+| Check the config | `fabwright-state config` |
 
 Always type the slash command at the **start** of the message. Otherwise no skill runs.

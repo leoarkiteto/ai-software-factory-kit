@@ -1,0 +1,41 @@
+# Task Decomposition
+
+Turn the plan into a DAG that `fabwright-state tasks` accepts (`schemas/task.schema.json`).
+
+## Rules
+
+- **Size:** one task is one coherent change a single worker can finish and verify in one go. Aim for 2–8 tasks in STANDARD. Splitting further is justified by distinct roles or by real parallelism, not by habit.
+- **Role:** pick the worker role whose boundary fits (`fabwright-state config` → `roles`, kind `worker`). Researchers (kind `researcher`) never get DAG tasks. Do not give one task both frontend and backend changes; split it, with a contract task first if needed.
+- **Scope:** `scope.files` lists the globs the task may modify, as narrow as you can honestly make them. Put context-only paths in `scope.readOnly`. The scheduler only runs two tasks in parallel when their `scope.files` cannot overlap, so vague scopes like `src/**` serialise everything.
+- **Dependencies:** `dependsOn` only real prerequisites: an interface it consumes, a file it builds on, a fixture it needs. QA test-writing can often depend only on the contract task, not on the implementation.
+- **Acceptance criteria:** observable and checkable, traceable to `FR`/`AC` through `requirementRefs`.
+- **Security criteria:** for every area in `classification.securityAreas`, give the task that implements it at least one criterion `Security (<area>): <testable requirement>, verified by <test or check>` (see the rubric's "Security areas"). Put the test that proves it in a task's scope: the implementing task's, or the QA task's. `fabwright-state tasks` refuses a plan with an uncovered area, or with a `Security (…)` criterion for an area the classification does not record (reclassify if the change touches a new one).
+- **End-to-end criteria:** a criterion verified by an e2e test names the test (`…, verified by e2e test tests/e2e/refund.spec.ts`), and the test goes in a task's scope, usually the QA task's. If `validation.commands.e2e` is not configured (`fabwright-state config`), say so under the plan's Risks: those criteria will be reported `not_verifiable`. Do not add a task that sets up an e2e framework unless the request asks for one.
+- **UI changes get an e2e criterion when the suite exists.** If `validation.commands.e2e` is configured and the request creates or changes a page or a user flow, at least one acceptance criterion for each such page or flow is verified by an e2e test written in this workflow. Put the test in a task's scope, usually the QA task's, and follow the suite's existing folder, fixtures and helpers. Otherwise the suite can pass without ever opening the new page. When the suite cannot reach the page without new infrastructure (for example a backend its `webServer` does not start, or a sign-in it has no fixture for), say so under the plan's Risks rather than forcing a test, and do not add that infrastructure unless the request asks for it.
+- **Verifier criteria (your decision):** a criterion about what a user sees on a web page that no test can check (an empty or error state, a layout, the states in a design note) may be marked `verified by verifier: <start path>; <steps>; expect <state>`, when the verifier role is enabled and your session has Playwright MCP browser tools. Follow `fabwright-state guide workflows/verification`, "When the plan uses it". Prefer a test whenever one fits. Put the verifier criteria in the task that builds the page, and say in the plan's Validation strategy that the app must be running at `verification.baseUrl`.
+- **Integration checkpoint:** when two or more tasks must fit together (UI + API), add a final integration task, usually `qa-worker`, that depends on them and runs the integration-level checks.
+- **Isolation:** leave `isolation` at its default (`shared`). Use `"worktree"` only for an independent task whose dependencies are already committed, and only if config allows it (ADR-0007).
+- **Parallelism is optional.** If the tasks are tightly coupled, a short sequential chain is better than artificial parallelism.
+
+## Template
+
+```json
+[
+  { "id": "T1", "title": "Define refund API contract (types + route stub)", "role": "backend-worker",
+    "dependsOn": [], "status": "pending",
+    "scope": { "files": ["src/api/refunds/types.ts", "src/api/refunds/routes.ts"] },
+    "requirementRefs": ["FR-1"], "acceptanceCriteria": ["Types exported; route returns 501"] },
+  { "id": "T2", "title": "Implement refund endpoint", "role": "backend-worker", "dependsOn": ["T1"], "status": "pending",
+    "scope": { "files": ["src/api/refunds/**", "src/ledger/refund*.ts"] }, "requirementRefs": ["FR-1", "FR-2"],
+    "acceptanceCriteria": ["AC-1 and AC-2 pass"] },
+  { "id": "T3", "title": "Refund dialog", "role": "frontend-worker", "dependsOn": ["T1"], "status": "pending",
+    "scope": { "files": ["web/src/refunds/**"], "readOnly": ["src/api/refunds/types.ts"] }, "requirementRefs": ["FR-3"],
+    "acceptanceCriteria": ["AC-3"] },
+  { "id": "T4", "title": "Refund integration tests", "role": "qa-worker", "dependsOn": ["T2", "T3"], "status": "pending",
+    "scope": { "files": ["tests/refunds/**"] }, "requirementRefs": ["FR-1", "FR-2", "FR-3"], "acceptanceCriteria": ["All AC covered by tests"] }
+]
+```
+
+Here T2 and T3 run in parallel after T1, because their scopes are disjoint.
+
+After `fabwright-state tasks` accepts the DAG, render it as a table in `plan.md` (ID, title, role, depends on, scope).

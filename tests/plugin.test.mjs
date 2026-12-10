@@ -7,7 +7,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const ROOT = new URL("../", import.meta.url).pathname;
-const PLUGIN = join(ROOT, "plugins/factory");
+const PLUGIN = join(ROOT, "plugins/fabwright");
 
 // Verified against code.claude.com docs (skills, sub-agents) for Claude Code 2.1.319.
 const SKILL_KEYS = new Set(["name", "description", "when_to_use", "argument-hint", "arguments", "disable-model-invocation",
@@ -61,7 +61,7 @@ for (const dir of skillDirs) {
   });
 }
 
-test("entry skills are user-invoked only, so the Factory never hijacks ordinary requests", () => {
+test("entry skills are user-invoked only, so Fabwright never hijacks ordinary requests", () => {
   for (const dir of ["start", "resume", "status"]) {
     assert.equal(frontmatter(join(PLUGIN, "skills", dir, "SKILL.md")).fields["disable-model-invocation"], "true", dir);
   }
@@ -92,11 +92,11 @@ test("every ${CLAUDE_PLUGIN_ROOT}/ reference in plugin markdown resolves", () =>
   assert.deepEqual(missing, []);
 });
 
-test("every `factory-state guide NAME` reference resolves to a core file", () => {
+test("every `fabwright-state guide NAME` reference resolves to a core file", () => {
   const missing = [];
   let count = 0;
   for (const file of walk(PLUGIN).filter((f) => f.endsWith(".md"))) {
-    for (const [, name] of readFileSync(file, "utf8").matchAll(/factory-state guide ([A-Za-z0-9_/-]+)/g)) {
+    for (const [, name] of readFileSync(file, "utf8").matchAll(/fabwright-state guide ([A-Za-z0-9_/-]+)/g)) {
       count++;
       if (!existsSync(join(PLUGIN, "core", `${name}.md`))) missing.push(`${relative(PLUGIN, file)} -> ${name}`);
     }
@@ -121,4 +121,18 @@ test("placeholder procedures are clearly marked as not yet available", () => {
     const text = readFileSync(join(PLUGIN, "core/workflows", f), "utf8");
     if (text.includes("not yet available")) assert.match(text, /Do \*\*not\*\* improvise/, f);
   }
+});
+
+test("the verifier agent has only Read/Grep/Glob and named, allowed browser tools", () => {
+  const text = readFileSync(new URL("../plugins/fabwright/agents/verifier.md", import.meta.url), "utf8");
+  const tools = /^tools: (.+)$/m.exec(text)[1].split(",").map((t) => t.trim());
+  assert.deepEqual(tools.slice(0, 3), ["Read", "Grep", "Glob"]);
+  for (const t of tools.slice(3)) assert.match(t, /^mcp__playwright__browser_[a-z_]+$/, `${t} is a named browser tool`);
+  for (const banned of ["Bash", "Write", "Edit", "WebFetch", "WebSearch"]) assert.ok(!tools.includes(banned), banned);
+  for (const banned of ["evaluate", "run_code_unsafe", "file_upload", "tabs"]) {
+    assert.ok(!tools.some((t) => t.endsWith(`__browser_${banned}`)), `browser_${banned} runs code, reads local files or opens unguarded tabs`);
+  }
+  assert.ok(!tools.some((t) => t.includes("*")), "no wildcards: they would let excluded tools in");
+  assert.match(text, /scale: "css"/);
+  assert.match(text, /Open it with `Read`/);
 });

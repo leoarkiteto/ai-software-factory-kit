@@ -6,11 +6,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { sections, checkLocalSpec } from "../plugins/factory/lib/spec.mjs";
+import { sections, checkLocalSpec } from "../plugins/fabwright/lib/spec.mjs";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const TYPES = ["flowchart", "sequenceDiagram", "stateDiagram-v2", "erDiagram", "classDiagram"];
-const TEMPLATES = ["plugins/factory/core/templates/plan.md", "plugins/factory/core/templates/spec.md"];
+const TEMPLATES = ["plugins/fabwright/core/templates/plan.md", "plugins/fabwright/core/templates/spec.md"];
 const GUIDES = ["docs/guide/usage.md", "docs/guide/usage.pt-br.md"];
 
 const typesIn = (text) => [...text.matchAll(/`(\w[\w-]*)`/g)].map((m) => m[1]).filter((t) => /diagram|flowchart/i.test(t));
@@ -27,7 +27,7 @@ test("plan and spec templates have an optional Diagrams section with the same ru
 });
 
 test("the final report template has an optional As built section with the same rules", () => {
-  const file = "plugins/factory/core/templates/final-report.md";
+  const file = "plugins/fabwright/core/templates/final-report.md";
   const body = sections(read(file))["as built"];
   assert.ok(body !== undefined, `${file}: missing "## As built (optional)"`);
   assert.deepEqual(typesIn(body), TYPES, `${file}: diagram types`);
@@ -38,7 +38,7 @@ test("the final report template has an optional As built section with the same r
 });
 
 test("STANDARD and FULL-SPEC show the diagrams at approval and fill As built at the end", () => {
-  for (const file of ["plugins/factory/core/workflows/standard.md", "plugins/factory/core/workflows/full-spec.md"]) {
+  for (const file of ["plugins/fabwright/core/workflows/standard.md", "plugins/fabwright/core/workflows/full-spec.md"]) {
     const text = read(file);
     assert.match(text, /`## Diagrams` section/, `${file}: diagrams shown at approval`);
     assert.match(text, /"As built" section/, `${file}: As built in the final report`);

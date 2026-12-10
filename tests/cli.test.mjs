@@ -4,18 +4,18 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DIMENSIONS } from "../plugins/factory/lib/classify.mjs";
+import { DIMENSIONS } from "../plugins/fabwright/lib/classify.mjs";
 
-const PLUGIN = new URL("../plugins/factory/", import.meta.url).pathname;
+const PLUGIN = new URL("../plugins/fabwright/", import.meta.url).pathname;
 let repo, installed, cli;
 
 before(() => {
-  repo = mkdtempSync(join(tmpdir(), "factory-cli-repo-"));
+  repo = mkdtempSync(join(tmpdir(), "fabwright-cli-repo-"));
   execFileSync("git", ["init", "-q"], { cwd: repo });
   // Simulate an installed plugin: a copy outside any package.json with "type": "module".
-  installed = mkdtempSync(join(tmpdir(), "factory-cli-plugin-"));
-  cpSync(PLUGIN, join(installed, "factory"), { recursive: true });
-  cli = join(installed, "factory", "bin", "factory-state");
+  installed = mkdtempSync(join(tmpdir(), "fabwright-cli-plugin-"));
+  cpSync(PLUGIN, join(installed, "fabwright"), { recursive: true });
+  cli = join(installed, "fabwright", "bin", "fabwright-state");
 });
 after(() => {
   rmSync(repo, { recursive: true, force: true });
@@ -41,7 +41,7 @@ const scores = (over = {}) => Object.fromEntries(DIMENSIONS.map((d) => [d, over[
 
 test("launcher runs as an installed plugin and shows usage", () => {
   assert.equal(fs([]).code, 2);
-  assert.match(fs(["help"]).out, /factory-state <command>/);
+  assert.match(fs(["help"]).out, /fabwright-state <command>/);
   assert.equal(fs(["frobnicate"]).code, 2);
 });
 
@@ -49,7 +49,7 @@ test("STANDARD workflow through the CLI, with validation at every write", () => 
   const { data: created } = json(["new", "--title", "Order filters", "--request", "Add a status filter to the orders list"]);
   const id = created.id;
   assert.match(id, /^wf-\d{8}-order-filters$/);
-  assert.ok(existsSync(join(repo, ".factory", "workflows", id, "manifest.json")));
+  assert.ok(existsSync(join(repo, ".fabwright", "workflows", id, "manifest.json")));
 
   const c = json(["classify", id, "--file", file("c.json", { scores: scores({ scope: 1, components: 1, risk: 1, testing: 1, complexity: 1 }), confidence: "high", rationale: "API + UI" })]);
   assert.equal(c.data.classification.mode, "standard");
@@ -79,34 +79,34 @@ test("STANDARD workflow through the CLI, with validation at every write", () => 
   const next = json(["next", id]);
   assert.deepEqual(next.data.tasks, ["T1", "T2"]);
 
-  for (const t of ["T1", "T2"]) assert.equal(fs(["task", id, t, "--status", "running", "--agent", `factory:${t === "T1" ? "backend" : "frontend"}-worker`, "--model", "sonnet"]).code, 0);
+  for (const t of ["T1", "T2"]) assert.equal(fs(["task", id, t, "--status", "running", "--agent", `fabwright:${t === "T1" ? "backend" : "frontend"}-worker`, "--model", "sonnet"]).code, 0);
 
   // Worker report: undeclared out-of-scope file is rejected.
-  const report = { schemaVersion: 1, taskId: "T1", attempt: 1, agent: "factory:backend-worker", status: "completed", summary: "done",
+  const report = { schemaVersion: 1, taskId: "T1", attempt: 1, agent: "fabwright:backend-worker", status: "completed", summary: "done",
     filesChanged: [{ path: "src/orders.ts", change: "modified" }, { path: "web/x.ts", change: "modified" }], tests: [], scopeDeviations: [] };
   const rej = fs(["report", id, "T1", "--file", "-"], JSON.stringify(report));
   assert.equal(rej.code, 1);
   assert.match(rej.err, /outside task scope/);
   report.filesChanged.pop();
   assert.equal(fs(["report", id, "T1", "--file", "-"], JSON.stringify(report)).code, 0);
-  assert.ok(existsSync(join(repo, ".factory", "workflows", id, "reports", "T1-1.json")));
+  assert.ok(existsSync(join(repo, ".fabwright", "workflows", id, "reports", "T1-1.json")));
 
   for (const t of ["T1", "T2"]) assert.equal(fs(["task", id, t, "--status", "completed", "--result", "ok"]).code, 0);
   assert.equal(json(["next", id]).data.action, "review");
   assert.equal(fs(["transition", id, "reviewing", "--reason", "all tasks completed"]).code, 0);
 
-  const rev = { schemaVersion: 1, kind: "code", reviewer: "factory:code-reviewer", attempt: 1, outcome: "APPROVED",
-    independence: { independent: true, implementedBy: ["factory:backend-worker", "factory:frontend-worker"] },
+  const rev = { schemaVersion: 1, kind: "code", reviewer: "fabwright:code-reviewer", attempt: 1, outcome: "APPROVED",
+    independence: { independent: true, implementedBy: ["fabwright:backend-worker", "fabwright:frontend-worker"] },
     subject: { taskIds: ["T1", "T2"] }, findings: [], validationStatus: { status: "passed" } };
   // A reviewer claiming independence while being an implementer is rejected.
-  const selfRev = json(["review", id, "--file", "-"], JSON.stringify({ ...rev, reviewer: "factory:backend-worker" }));
+  const selfRev = json(["review", id, "--file", "-"], JSON.stringify({ ...rev, reviewer: "fabwright:backend-worker" }));
   assert.equal(selfRev.code, 1);
   assert.match(JSON.stringify(selfRev.data.errors), /not independent/);
   // Independence is checked against the manifest, not only the report's own list.
-  const missing = json(["review", id, "--file", "-"], JSON.stringify({ ...rev, independence: { independent: true, implementedBy: ["factory:backend-worker"] } }));
+  const missing = json(["review", id, "--file", "-"], JSON.stringify({ ...rev, independence: { independent: true, implementedBy: ["fabwright:backend-worker"] } }));
   assert.equal(missing.code, 1);
   assert.match(JSON.stringify(missing.data.errors), /missing implementers.*frontend-worker/);
-  const hidden = json(["review", id, "--file", "-"], JSON.stringify({ ...rev, reviewer: "factory:frontend-worker", independence: { independent: true, implementedBy: ["factory:backend-worker"] } }));
+  const hidden = json(["review", id, "--file", "-"], JSON.stringify({ ...rev, reviewer: "fabwright:frontend-worker", independence: { independent: true, implementedBy: ["fabwright:backend-worker"] } }));
   assert.equal(hidden.code, 1);
   assert.match(JSON.stringify(hidden.data.errors), /ran a reviewed task/);
   const ok = json(["review", id, "--file", "-"], JSON.stringify(rev));
@@ -114,8 +114,8 @@ test("STANDARD workflow through the CLI, with validation at every write", () => 
 
   assert.equal(fs(["transition", id, "integrating", "--reason", "code review approved"]).code, 0);
   assert.equal(fs(["validation", id, "--kind", "test", "--command", "npm test", "--status", "passed", "--exit", "0"]).code, 0);
-  mkdirSync(join(repo, ".factory", "workflows", id), { recursive: true });
-  assert.equal(fs(["artifact", id, "finalReport", `.factory/workflows/${id}/final-report.md`]).code, 0);
+  mkdirSync(join(repo, ".fabwright", "workflows", id), { recursive: true });
+  assert.equal(fs(["artifact", id, "finalReport", `.fabwright/workflows/${id}/final-report.md`]).code, 0);
   assert.equal(fs(["artifact", id, "finalReport", "../outside.md"]).code, 1, "paths outside the repo are rejected");
   assert.equal(fs(["transition", id, "completed", "--reason", "final validation passed"]).code, 0);
 
@@ -139,7 +139,7 @@ test("discovery pause is visible to resume-summary", () => {
 
 test("a corrupted manifest is reported, never silently used", () => {
   const { data } = json(["new", "--title", "Broken", "--request", "x"]);
-  const p = join(repo, ".factory", "workflows", data.id, "manifest.json");
+  const p = join(repo, ".fabwright", "workflows", data.id, "manifest.json");
   const m = JSON.parse(readFileSync(p, "utf8"));
   m.status = "done";
   writeFileSync(p, JSON.stringify(m));
@@ -151,13 +151,13 @@ test("a corrupted manifest is reported, never silently used", () => {
 });
 
 test("invalid repo config falls back to defaults and is reported", () => {
-  mkdirSync(join(repo, ".factory"), { recursive: true });
-  writeFileSync(join(repo, ".factory", "config.json"), JSON.stringify({ schemaVersion: 1, review: { maxIterations: 99 } }));
+  mkdirSync(join(repo, ".fabwright"), { recursive: true });
+  writeFileSync(join(repo, ".fabwright", "config.json"), JSON.stringify({ schemaVersion: 1, review: { maxIterations: 99 } }));
   const r = json(["config"]);
   assert.equal(r.code, 1);
   assert.equal(r.data.config.review.maxIterations, 3);
   assert.ok(r.data.errors.length > 0);
-  rmSync(join(repo, ".factory", "config.json"));
+  rmSync(join(repo, ".fabwright", "config.json"));
 });
 
 test("validation records: unconfigured kinds need no command; 'null' is refused", () => {
@@ -180,7 +180,7 @@ test("request text is stored verbatim from stdin", () => {
 
 test("inbox files are consumed on success and kept on rejection", () => {
   const { data } = json(["new", "--title", "Inbox", "--request", "x"]);
-  const inbox = join(repo, ".factory", "workflows", data.id, "inbox");
+  const inbox = join(repo, ".fabwright", "workflows", data.id, "inbox");
   mkdirSync(inbox, { recursive: true });
   const bad = join(inbox, "classification.json");
   writeFileSync(bad, JSON.stringify({ scores: { scope: 9 }, confidence: "high", rationale: "x" }));
@@ -197,7 +197,7 @@ test("inbox files are consumed on success and kept on rejection", () => {
 });
 
 test("route resolves agent and model alias per role", () => {
-  assert.deepEqual(json(["route", "backend-worker"]).data, { role: "backend-worker", agent: "factory:backend-worker", kind: "worker", model: "sonnet", mode: null, effort: null });
+  assert.deepEqual(json(["route", "backend-worker"]).data, { role: "backend-worker", agent: "fabwright:backend-worker", kind: "worker", model: "sonnet", mode: null, effort: null, baseEffort: null });
   assert.equal(json(["route", "code-reviewer"]).data.model, "opus");
   assert.equal(fs(["route", "nope"]).code, 1);
 });
@@ -211,6 +211,29 @@ test("route gives the effort for the workflow's mode, and none without a workflo
   assert.equal(r.effort, "low");
   assert.equal(json(["route", "code-reviewer", id]).data.effort, "medium");
   assert.match(fs(["route", "backend-worker"]).out, /omit the effort parameter/);
+});
+
+test("route --task raises the effort one level for a task that has run before", () => {
+  const id = json(["new", "--title", "Effort retry", "--request", "x"]).data.id;
+  json(["classify", id, "--file", file("er.json", { scores: scores({ scope: 2, complexity: 2, risk: 1 }), confidence: "high", rationale: "std" })]);
+  assert.equal(fs(["transition", id, "planning", "--reason", "classified standard"]).code, 0);
+  const tasks = [{ id: "T1", title: "api", role: "backend-worker", dependsOn: [], status: "pending", scope: { files: ["src/**"] }, acceptanceCriteria: ["a"] }];
+  assert.equal(fs(["tasks", id, "--file", file("er-t.json", tasks)]).code, 0);
+  assert.equal(fs(["transition", id, "executing", "--reason", "plan approved by user"]).code, 0);
+
+  const first = json(["route", "backend-worker", id, "--task", "T1"]).data;
+  assert.equal(first.mode, "standard");
+  assert.deepEqual([first.baseEffort, first.effort], ["medium", "medium"], "first attempt: the mode's level");
+  assert.equal(fs(["task", id, "T1", "--status", "running", "--agent", "fabwright:backend-worker", "--model", "sonnet", "--effort", "medium"]).code, 0);
+  assert.equal(fs(["task", id, "T1", "--status", "failed", "--result", "tests fail"]).code, 0);
+  assert.equal(fs(["task", id, "T1", "--status", "pending"]).code, 0);
+
+  const retry = json(["route", "backend-worker", id, "--task", "T1"]).data;
+  assert.deepEqual([retry.baseEffort, retry.effort], ["medium", "high"], "retry: one level up");
+  assert.match(fs(["route", "backend-worker", id, "--task", "T1"]).out, /raised from medium: attempt 2/);
+  assert.equal(json(["route", "backend-worker", id]).data.effort, "medium", "without --task: the mode's level");
+  assert.equal(fs(["route", "backend-worker", id, "--task", "T9"]).code, 1, "unknown task");
+  assert.equal(fs(["route", "backend-worker", "--task", "T1"]).code, 2, "--task needs the workflow ID");
 });
 
 test("new records the git HEAD as baseRef when available", () => {
@@ -231,7 +254,7 @@ test("a missing input file is a clean rejection, not a crash", () => {
 test("FULL-SPEC gates: provider evidence, discovery summary, spec completeness, FR coverage", () => {
   const { data } = json(["new", "--title", "Gates", "--request", "Partial refunds"]);
   const id = data.id;
-  const dir = join(repo, ".factory", "workflows", id);
+  const dir = join(repo, ".fabwright", "workflows", id);
   json(["classify", id, "--file", file("cg.json", { scores: scores({ architecturalImpact: 2 }), confidence: "high", rationale: "new model" })]);
   fs(["transition", id, "discovering", "--reason", "full_spec"]);
   const noEv = fs(["provider", id, "discovery", "--requested", "grill-with-docs", "--used", "grill-with-docs", "--status", "completed"]);
@@ -242,13 +265,13 @@ test("FULL-SPEC gates: provider evidence, discovery summary, spec completeness, 
   const summary = ["Provider", "Decisions", "Vocabulary", "Behaviour", "Constraints and assumptions", "Scope", "Non-blocking open questions", "Blocking open questions", "Docs changed"]
     .map((h) => `## ${h}\n${h === "Blocking open questions" ? "None" : "- grill-with-docs: x"}\n`).join("\n");
   writeFileSync(join(dir, "discovery-summary.md"), summary);
-  fs(["artifact", id, "discoverySummary", `.factory/workflows/${id}/discovery-summary.md`]);
+  fs(["artifact", id, "discoverySummary", `.fabwright/workflows/${id}/discovery-summary.md`]);
   assert.equal(fs(["discovery-check", id]).code, 0);
   assert.equal(fs(["transition", id, "specifying", "--reason", "discovery completed"]).code, 0);
   fs(["provider", id, "specification", "--requested", "auto", "--used", "local", "--status", "completed", "--evidence", "local template"]);
   const spec = readFileSync(new URL("./fixtures/spec/local-complete.md", import.meta.url), "utf8");
   writeFileSync(join(dir, "spec.md"), spec.replace("### Out of scope", "### Later"));
-  fs(["artifact", id, "spec", `.factory/workflows/${id}/spec.md`]);
+  fs(["artifact", id, "spec", `.fabwright/workflows/${id}/spec.md`]);
   const bad = fs(["transition", id, "planning", "--reason", "spec done"]);
   assert.equal(bad.code, 1);
   assert.match(bad.err, /spec completeness check failed[\s\S]*Out of scope/);
@@ -274,31 +297,31 @@ test("provider records requested from the current config, not a stale --requeste
   // Phase 11: the config changed mid-session and the orchestrator reused an
   // earlier `providers` output, recording "auto" while the config said "local".
   const { data } = json(["new", "--title", "Stale provider", "--request", "x"]);
-  mkdirSync(join(repo, ".factory"), { recursive: true });
-  writeFileSync(join(repo, ".factory", "config.json"), JSON.stringify({ schemaVersion: 1, specification: { provider: "local" } }));
+  mkdirSync(join(repo, ".fabwright"), { recursive: true });
+  writeFileSync(join(repo, ".fabwright", "config.json"), JSON.stringify({ schemaVersion: 1, specification: { provider: "local" } }));
   try {
     const r = fs(["provider", data.id, "specification", "--requested", "auto", "--status", "in_progress"]);
     assert.equal(r.code, 0);
     assert.match(r.out, /--requested auto ignored/);
-    const m = JSON.parse(readFileSync(join(repo, ".factory", "workflows", data.id, "manifest.json"), "utf8"));
+    const m = JSON.parse(readFileSync(join(repo, ".fabwright", "workflows", data.id, "manifest.json"), "utf8"));
     assert.equal(m.providers.specification.requested, "local");
     // Omitting --requested on a later call keeps the recorded value.
     fs(["provider", data.id, "specification", "--used", "local", "--status", "completed", "--evidence", "local template"]);
-    const m2 = JSON.parse(readFileSync(join(repo, ".factory", "workflows", data.id, "manifest.json"), "utf8"));
+    const m2 = JSON.parse(readFileSync(join(repo, ".fabwright", "workflows", data.id, "manifest.json"), "utf8"));
     assert.equal(m2.providers.specification.requested, "local");
     assert.equal(m2.providers.specification.used, "local");
   } finally {
-    rmSync(join(repo, ".factory", "config.json"));
+    rmSync(join(repo, ".fabwright", "config.json"));
   }
 });
 
 test("from a nested git repository, workflows go to the installed outer root", () => {
-  // A monorepo app with its own .git inside a repository where the Factory is installed.
-  const outer = mkdtempSync(join(tmpdir(), "factory-cli-outer-"));
+  // A monorepo app with its own .git inside a repository where Fabwright is installed.
+  const outer = mkdtempSync(join(tmpdir(), "fabwright-cli-outer-"));
   try {
     execFileSync("git", ["init", "-q"], { cwd: outer });
-    mkdirSync(join(outer, ".factory"));
-    writeFileSync(join(outer, ".factory", "config.json"), JSON.stringify({ schemaVersion: 1 }));
+    mkdirSync(join(outer, ".fabwright"));
+    writeFileSync(join(outer, ".fabwright", "config.json"), JSON.stringify({ schemaVersion: 1 }));
     const nested = join(outer, "packages", "web");
     mkdirSync(join(nested, "components"), { recursive: true });
     execFileSync("git", ["init", "-q"], { cwd: nested });
@@ -307,14 +330,14 @@ test("from a nested git repository, workflows go to the installed outer root", (
     const r = spawnSync(cli, ["new", "--title", "Nested", "--request", "x"], { cwd: join(nested, "components"), encoding: "utf8", env });
     assert.equal(r.status, 0, r.stderr);
     const id = r.stdout.trim();
-    assert.ok(existsSync(join(outer, ".factory", "workflows", id, "manifest.json")));
-    assert.equal(existsSync(join(nested, ".factory")), false, "no orphan workflow in the nested repository");
+    assert.ok(existsSync(join(outer, ".fabwright", "workflows", id, "manifest.json")));
+    assert.equal(existsSync(join(nested, ".fabwright")), false, "no orphan workflow in the nested repository");
 
     // Without an installed root, the git toplevel is still used.
-    rmSync(join(outer, ".factory"), { recursive: true, force: true });
+    rmSync(join(outer, ".fabwright"), { recursive: true, force: true });
     const r2 = spawnSync(cli, ["new", "--title", "Plain", "--request", "x"], { cwd: join(nested, "components"), encoding: "utf8", env });
     assert.equal(r2.status, 0, r2.stderr);
-    assert.ok(existsSync(join(nested, ".factory", "workflows", r2.stdout.trim(), "manifest.json")));
+    assert.ok(existsSync(join(nested, ".fabwright", "workflows", r2.stdout.trim(), "manifest.json")));
   } finally {
     rmSync(outer, { recursive: true, force: true });
   }
@@ -329,7 +352,7 @@ test("guide serves core procedures and refuses traversal", () => {
 
 test("from a worktree inside the main checkout, workflows stay in the worktree", () => {
   // `claude --worktree` puts the worktree at .claude/worktrees/<name>/ in the main checkout.
-  const main = mkdtempSync(join(tmpdir(), "factory-cli-wt-"));
+  const main = mkdtempSync(join(tmpdir(), "fabwright-cli-wt-"));
   try {
     const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: main, stdio: "ignore" });
     git("init", "-q");
@@ -338,21 +361,83 @@ test("from a worktree inside the main checkout, workflows stay in the worktree",
     const wt = join(main, ".claude", "worktrees", "s");
     mkdirSync(join(wt, "src"));
     // Installed in the main checkout, but not in the commit the worktree started from.
-    mkdirSync(join(main, ".factory"));
-    writeFileSync(join(main, ".factory", "config.json"), JSON.stringify({ schemaVersion: 1 }));
+    mkdirSync(join(main, ".fabwright"));
+    writeFileSync(join(main, ".fabwright", "config.json"), JSON.stringify({ schemaVersion: 1 }));
     const env = { ...process.env };
     delete env.CLAUDE_PROJECT_DIR;
     const r = spawnSync(cli, ["new", "--title", "Worktree", "--request", "x"], { cwd: join(wt, "src"), encoding: "utf8", env });
     assert.equal(r.status, 0, r.stderr);
-    assert.ok(existsSync(join(wt, ".factory", "workflows", r.stdout.trim(), "manifest.json")));
-    assert.equal(existsSync(join(main, ".factory", "workflows")), false, "nothing written to the main checkout");
+    assert.ok(existsSync(join(wt, ".fabwright", "workflows", r.stdout.trim(), "manifest.json")));
+    assert.equal(existsSync(join(main, ".fabwright", "workflows")), false, "nothing written to the main checkout");
 
     // $CLAUDE_PROJECT_DIR still names the main checkout in a worktree session: it is ignored.
     const r2 = spawnSync(cli, ["new", "--title", "Worktree two", "--request", "x"], { cwd: join(wt, "src"), encoding: "utf8", env: { ...env, CLAUDE_PROJECT_DIR: main } });
     assert.equal(r2.status, 0, r2.stderr);
-    assert.ok(existsSync(join(wt, ".factory", "workflows", r2.stdout.trim(), "manifest.json")));
-    assert.equal(existsSync(join(main, ".factory", "workflows")), false, "nothing written to the main checkout");
+    assert.ok(existsSync(join(wt, ".fabwright", "workflows", r2.stdout.trim(), "manifest.json")));
+    assert.equal(existsSync(join(main, ".fabwright", "workflows")), false, "nothing written to the main checkout");
   } finally {
     rmSync(main, { recursive: true, force: true });
   }
+});
+
+test("validation records e2e evidence paths, checked and normalised", () => {
+  const { data: created } = json(["new", "--title", "E2E evidence", "--request", "Record e2e evidence"]);
+  const id = created.id;
+  mkdirSync(join(repo, "playwright-report"), { recursive: true });
+  writeFileSync(join(repo, "playwright-report", "index.html"), "<html></html>");
+  writeFileSync(join(repo, ".env"), "SECRET=x");
+
+  const ok = json(["validation", id, "--kind", "e2e", "--command", "npm run test:e2e", "--status", "failed", "--exit", "1",
+    "--artifact", "./playwright-report/", "--artifact", "playwright-report/index.html", "--artifact", "playwright-report"]);
+  assert.equal(ok.code, 0, ok.err);
+  assert.deepEqual(ok.data.artifacts, ["playwright-report", "playwright-report/index.html"], "normalised and de-duplicated");
+  assert.equal(ok.data.kind, "e2e");
+
+  const run = (artifact, status = "passed") =>
+    fs(["validation", id, "--kind", "e2e", "--command", "npm run test:e2e", "--status", status, "--artifact", artifact]);
+  assert.match(run("missing-report").err, /no such file or folder/);
+  assert.equal(run("../outside").code, 1, "paths outside the repository are rejected");
+  assert.match(run(".env").err, /protectedPaths/);
+  assert.match(run("playwright-report", "not_run").err, /needs --status passed or failed/);
+  assert.match(fs(["validation", id, "--kind", "e2e", "--status", "skipped", "--artifact", "playwright-report"]).err, /needs --status passed or failed/);
+  assert.match(fs(["validation", id, "--kind", "e2e", "--command", "x", "--status", "passed", "--artifact"]).err, /missing --artifact path/);
+
+  const skipped = json(["validation", id, "--kind", "e2e", "--status", "skipped"]);
+  assert.equal(skipped.data.command, "e2e: not configured");
+  assert.equal(skipped.data.artifacts, undefined, "results without evidence stay valid");
+  assert.equal(fs(["validate", id]).code, 0);
+});
+
+test("verification records a verifier run, checks its files, and opens issues for not_observed", () => {
+  const { data: created } = json(["new", "--title", "Products page", "--request", "Products list page"]);
+  const id = created.id;
+  assert.equal(json(["classify", id, "--file", file("cq.json", { scores: scores(), confidence: "high", rationale: "one page" })]).data.classification.mode, "quick");
+  const criterion = "AC-1: the list shows three products, verified by verifier: open /products";
+  const tasks = [{ id: "T1", title: "page", role: "frontend-worker", dependsOn: [], status: "pending", scope: { files: ["web/**"] }, acceptanceCriteria: [criterion] }];
+  assert.equal(fs(["tasks", id, "--file", file("tv.json", tasks)]).code, 0);
+  assert.equal(fs(["transition", id, "executing", "--reason", "classified QUICK"]).code, 0);
+  assert.equal(fs(["task", id, "T1", "--status", "running", "--agent", "orchestrator"]).code, 0);
+  assert.equal(fs(["task", id, "T1", "--status", "completed", "--result", "ok"]).code, 0);
+  assert.equal(fs(["transition", id, "integrating", "--reason", "T1 done"]).code, 0);
+
+  const base = `.fabwright/workflows/${id}/evidence`;
+  const run = { id: "V1", status: "completed", note: `${base}/V1.md`,
+    outcomes: [{ ref: "AC-1", status: "not_observed", evidence: [`${base}/V1/ac-1.md`, `${base}/V1/ac-1.png`], detail: "the list is empty" }],
+    consoleErrors: ["TypeError: products is undefined"] };
+  const missing = fs(["verification", id, "--file", file("v.json", run)]);
+  assert.equal(missing.code, 1);
+  assert.match(missing.err, /V1\.md: no such file/);
+
+  mkdirSync(join(repo, base, "V1"), { recursive: true });
+  for (const p of [`${base}/V1.md`, `${base}/V1/ac-1.md`, `${base}/V1/ac-1.png`]) writeFileSync(join(repo, p), "x");
+  assert.equal(fs(["verification", id, "--file", file("v.json", { ...run, outcomes: [{ ...run.outcomes[0], ref: "AC-9" }] })]).code, 1);
+  const ok = json(["verification", id, "--file", file("v.json", run)]);
+  assert.equal(ok.code, 0, ok.err);
+  assert.equal(ok.data.run.outcomes[0].issue, "I1");
+  assert.equal(ok.data.next.action, "verify", "a recorded not_observed still needs a decision");
+  assert.match(fs(["transition", id, "completed", "--reason", "x"]).err, /did not observe 1 criteria \(I1\)/);
+  const shown = json(["show", id]).data.manifest;
+  assert.deepEqual(shown.artifacts.verification, [`${base}/V1.md`]);
+  assert.equal(shown.issues[0].source, "verifier V1");
+  assert.equal(fs(["validate", id]).code, 0);
 });

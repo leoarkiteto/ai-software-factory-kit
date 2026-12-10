@@ -1,11 +1,11 @@
 # Contract: Configuration
 
-Schema: `config.schema.json`. Defaults: `plugins/factory/core/defaults.json`. Loader: `lib/contracts.mjs` (`loadConfig`, `resolveConfig`, `resolveModel`, `resolveEffort`).
+Schema: `config.schema.json`. Defaults: `plugins/fabwright/core/defaults.json`. Loader: `lib/contracts.mjs` (`loadConfig`, `resolveConfig`, `resolveModel`, `resolveEffort`).
 
 ## Resolution
 
-1. Load `plugins/factory/core/defaults.json`.
-2. If `.factory/config.json` exists, validate it against the schema. **If it is invalid, the Factory reports every error and uses defaults only**. It never applies a partially valid config.
+1. Load `plugins/fabwright/core/defaults.json`.
+2. If `.fabwright/config.json` exists, validate it against the schema. **If it is invalid, Fabwright reports every error and uses defaults only**. It never applies a partially valid config.
 3. Deep-merge the repo config over the defaults. Objects merge key by key. Arrays and scalars replace.
 4. Run the semantic checks:
    - `fullSpec > standard`;
@@ -21,13 +21,14 @@ A repo config needs only `{ "schemaVersion": 1 }` plus the keys it changes.
 |---|---|---|
 | `classification` | rubric thresholds, escalators, user confirmation | standard ≥ 5, fullSpec ≥ 12, escalate on `architecturalImpact = 2`, confirm when low confidence |
 | `models.tiers` | alias per tier | `reasoning: opus`, `efficient: sonnet`, `light: haiku` |
-| `effort` | effort level per role kind and workflow mode | workers `low` / `medium` / `high`, researchers `low` / `medium` / `medium`, reviewers `medium` / `high` / `high` (QUICK / STANDARD / FULL-SPEC) |
+| `effort` | effort level per role kind and workflow mode | workers `low` / `medium` / `high`, researchers `low` / `medium` / `medium`, reviewers `medium` / `high` / `high` (QUICK / STANDARD / FULL-SPEC); `design-worker` has its own map in `roles` |
 | `roles` | role → agent, kind, model (tier, alias or `null`), effort (per-mode map or `null`), enabled | the built-in roles |
 | `review` | iteration limit, per-mode policy, independence requirement | `maxIterations: 3` |
-| `execution` | parallelism, concurrency, worktree policy, task retries | parallel on, 3 concurrent, worktrees opt-in, 2 attempts |
+| `execution` | parallelism, concurrency, worktree policy, task retries, effort on retry | parallel on, 3 concurrent, worktrees opt-in, 2 attempts, raise effort on retry |
 | `discovery` | provider, behaviour when unavailable | `grill-with-docs`, `ask` |
 | `specification` | provider | `auto` |
 | `validation` | repo commands and when they run | all commands `null` (unconfigured) |
+| `verification` | the verifier's app URL, allowed origins and browser call budget (ADR-0023) | `baseUrl: null` (asked when needed), `allowedOrigins` loopback on any port, `callBudget: 30`. With `roles.verifier` enabled, `baseUrl` must match an allowed origin |
 | `hooks` | per-hook toggles (see [hooks.md](hooks.md)) | resume, command guard and manifest validation on; post-edit format off. The format hook runs `validation.commands.format`, with `{file}` replaced by the edited path when present |
 | `security` | protected paths, extra blocked commands, push policy | `.env*`, keys, secrets; `allowGitPush: false` |
 | `artifacts` | whether workflows are committed | `false` |
@@ -42,15 +43,17 @@ A repo config needs only `{ "schemaVersion": 1 }` plus the keys it changes.
 
 - `resolveEffort(config, role, mode)` returns the level to pass as the Agent tool's `effort` parameter, or `null`. With `null`, the agent's frontmatter `effort` applies.
 - The role's own `effort.<mode>` wins, then `effort.<kind>.<mode>`. A role with `effort: null`, an unknown role, or a call without a mode gives `null`.
-- `factory-state route <role> <id>` reads the mode from the workflow. Without the ID it returns no effort.
+- `fabwright-state route <role> <id>` reads the mode from the workflow. Without the ID it returns no effort.
+- `resolveEffort(config, role, mode, { priorAttempts })`: with `priorAttempts > 0` the level goes up one step (`low` → `medium` → `high` → `xhigh` → `max`), once, whatever the attempt number. `null` stays `null`; `max` stays `max`. `execution.raiseEffortOnRetry: false` turns this off. `fabwright-state route <role> <id> --task <T>` takes `priorAttempts` from the task's `attempts`, so a retry and rework after a review are both raised. The result carries `baseEffort` (the mode's level) next to `effort`. See ADR-0018.
 - Levels: `low`, `medium`, `high`, `xhigh`, `max` (`common.schema.json#/$defs/effortLevel`). A model that lacks a level runs at the highest level it supports below it.
 - What actually runs can still differ: `CLAUDE_CODE_EFFORT_LEVEL` and the org's effort cap take precedence. The manifest records the *requested* level in `assignment.effort`. See ADR-0017.
 
 ## Validation commands
 
-- The Factory never guesses commands. `init` proposes values detected from `package.json` scripts, `Makefile`, `pyproject.toml` and similar, and the user approves them.
+- Fabwright never guesses commands. `init` proposes values detected from `package.json` scripts, `Makefile`, `pyproject.toml` and similar, and the user approves them.
 - An unconfigured kind is reported as `skipped` with the reason "not configured". It is never reported as `passed`.
+- Kinds: `format`, `lint`, `typecheck`, `test`, `build`, `e2e`, `security`. `e2e` (ADR-0022) is in `final` by default. Its command starts and stops whatever it needs and runs headless; Fabwright never starts servers. `init` proposes it only from an `e2e`, `test:e2e` or `e2e:test` script or an `e2e` / `test-e2e` Makefile target.
 
 ## Permissions
 
-Claude Code permissions are **not** part of this file. The Factory respects whatever `settings.json` allows. `init` can *propose* additive deny rules (for example `Read(./.env)`, `Bash(git push *)`), which the user approves before they are merged (installation.md).
+Claude Code permissions are **not** part of this file. Fabwright respects whatever `settings.json` allows. `init` can *propose* additive deny rules (for example `Read(./.env)`, `Bash(git push *)`), which the user approves before they are merged (installation.md).

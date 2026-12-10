@@ -1,0 +1,11 @@
+// Cron schedules for the job runner. See test/cron.test.js for the contract.
+
+/**
+ * The first time strictly after `from` that matches the 5-field cron
+ * expression `expr` (minute hour day-of-month month day-of-week), in UTC,
+ * with seconds and milliseconds at zero. null when nothing matches within
+ * 8 years. Throws RangeError for an invalid expression.
+ */
+export function nextRun(expr, from) {
+  throw new Error("not implemented");
+}

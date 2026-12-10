@@ -12,7 +12,7 @@ const GUIDE = join(ROOT, "docs/guide");
 
 const EN_DOCS = [
   join(ROOT, "README.md"),
-  join(ROOT, "plugins/factory/README.md"),
+  join(ROOT, "plugins/fabwright/README.md"),
   ...readdirSync(GUIDE).filter((f) => f.endsWith(".md") && !f.endsWith(".pt-br.md")).map((f) => join(GUIDE, f)),
 ];
 const ptOf = (en) => en.replace(/\.md$/, ".pt-br.md");

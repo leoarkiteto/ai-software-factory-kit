@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { classify, suggestMode, needsConfirmation, reviewRequired, DIMENSIONS, ClassificationError } from "../plugins/factory/lib/classify.mjs";
-import { loadDefaults, resolveConfig } from "../plugins/factory/lib/contracts.mjs";
+import { classify, suggestMode, needsConfirmation, reviewRequired, DIMENSIONS, ClassificationError } from "../plugins/fabwright/lib/classify.mjs";
+import { loadDefaults, resolveConfig } from "../plugins/fabwright/lib/contracts.mjs";
 
 const config = loadDefaults();
 const scores = (over = {}) => Object.fromEntries(DIMENSIONS.map((d) => [d, over[d] ?? 0]));
@@ -31,6 +31,12 @@ test("uncertainty alone does not escalate", () => {
   const r = classify({ ...base, scores: scores({ uncertainty: 2, scope: 1 }), discoveryJustified: true }, config);
   assert.equal(r.mode, "quick");
   assert.equal(r.discoveryJustified, true);
+});
+
+test("securityAreas are kept when given, omitted when empty, and limited to the rubric's areas", () => {
+  assert.deepEqual(classify({ ...base, scores: scores({ risk: 2 }), securityAreas: ["authentication", "data"] }, config).securityAreas, ["authentication", "data"]);
+  assert.equal("securityAreas" in classify({ ...base, scores: scores(), securityAreas: [] }, config), false);
+  assert.throws(() => classify({ ...base, scores: scores({ risk: 2 }), securityAreas: ["xss"] }, config), ClassificationError);
 });
 
 test("discoveryJustified requires uncertainty = 2", () => {

@@ -1,0 +1,188 @@
+// Dispatcher for plugin hooks. `handle` maps (event, stdin payload) to the
+// hook's output and never throws: an internal error fails open with a
+// visible systemMessage, because a broken guard must not wedge every
+// session that has the plugin enabled.
+
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { findFabwrightRoot, guardCommand, guardFile, guardBrowser, browserTool, preToolDeny, sessionNotice, compactNotice, relPath, isManifest, isFabwrightConfig, toolPath, formatCommandFor, runFormat, extractReport, reportBlock, contractContext } from "./hooks.mjs";
+import { mayFallBackTo } from "./worktree.mjs";
+
+const SILENT = { exitCode: 0, stdout: "" };
+const json = (obj) => ({ exitCode: 0, stdout: `${JSON.stringify(obj)}\n` });
+
+async function context(input, env) {
+  const start = input.cwd || env.CLAUDE_PROJECT_DIR || process.cwd();
+  // In a worktree session $CLAUDE_PROJECT_DIR is still the main checkout:
+  // falling back to it would use that checkout's workflows.
+  const projectDir = env.CLAUDE_PROJECT_DIR;
+  const root = findFabwrightRoot(start)
+    ?? (projectDir && mayFallBackTo(projectDir, start) ? findFabwrightRoot(projectDir) : null);
+  if (!root) return null;
+  // Loaded lazily so sessions without .fabwright/ pay only for the directory probe.
+  const [contracts, store, S] = await Promise.all([
+    import("./contracts.mjs"), import("./store.mjs"), import("./state.mjs"),
+  ]);
+  const { config, errors: configErrors } = contracts.loadConfig(root);
+  const { workflows, broken } = store.loadAll(root);
+  const active = workflows.filter((m) => !S.TERMINAL.has(m.status)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return { root, config, configErrors, active, broken, S, contracts };
+}
+
+// A repository still on the pre-0.8 layout (.factory/) gets one hint per
+// session, so the user knows why workflows are not found (ADR-0021).
+function legacyNotice(input, env) {
+  const dir = input.cwd || env.CLAUDE_PROJECT_DIR || process.cwd();
+  if (!existsSync(join(dir, ".factory"))) return SILENT;
+  return { exitCode: 0, stdout: "Fabwright: this repository still uses the pre-0.8 .factory/ directory. Workflows there are not visible until the user runs /fabwright:init, which offers to migrate it to .fabwright/. Mention this once; do not migrate on your own.\n" };
+}
+
+export async function handle(event, input = {}, env = process.env) {
+  try {
+    const ctx = await context(input, env);
+    if (!ctx) return event === "session-start" && !input.agent_id ? legacyNotice(input, env) : SILENT;
+    const { root, config, active, broken, S } = ctx;
+    const toggles = config.hooks ?? {};
+    const workflowActive = active.length > 0;
+
+    switch (event) {
+      case "session-start": {
+        // Subagents (workers, reviewers) also get SessionStart after their own
+        // compaction; the orchestrator's notice is not theirs to act on.
+        if (!toggles.sessionResume || input.agent_id) return SILENT;
+        const next = (m) => S.nextAction(m, config);
+        const text = input.source === "compact"
+          ? compactNotice(active, broken, next, S.summary)
+          : sessionNotice(active, broken, next, S.summary);
+        return text ? { exitCode: 0, stdout: `${text}\n` } : SILENT;
+      }
+
+      case "pre-tool-use": {
+        if (!workflowActive) return SILENT;
+        const tool = input.tool_name;
+        let verdict = null;
+        if (tool === "Bash") {
+          if (toggles.commandGuard) verdict = guardCommand(input.tool_input?.command, config, { root });
+        } else if (browserTool(tool)) {
+          if (toggles.commandGuard) {
+            const { originAllowed } = await import("./verification.mjs");
+            verdict = guardBrowser(tool, input.tool_input, config, root, { agentType: input.agent_type, workflowId: active[0].id, originAllowed });
+          }
+        } else {
+          verdict = guardFile(tool, input.tool_input, config, root, {
+            pathGuard: Boolean(toggles.commandGuard),
+            manifestGuard: Boolean(toggles.manifestValidation),
+          });
+        }
+        return verdict ? json(preToolDeny(verdict.reason)) : SILENT;
+      }
+
+      case "post-tool-use": {
+        const rel = relPath(root, toolPath(input.tool_input));
+        if (!rel) return SILENT;
+        // Fabwright's own files are validated whenever .fabwright/ exists.
+        if (toggles.manifestValidation && isFabwrightConfig(rel)) {
+          const errors = ctx.configErrors ?? [];
+          if (errors.length) {
+            return json({
+              decision: "block",
+              reason: `.fabwright/config.json is invalid, so Fabwright falls back to defaults: ${errors.map((e) => `${e.path} ${e.message}`).join("; ")}. Fix the file, then check with fabwright-state config.`,
+            });
+          }
+          return SILENT;
+        }
+        if (toggles.manifestValidation && isManifest(rel)) {
+          const hit = broken.find((b) => rel.endsWith(`/${b.id}/manifest.json`));
+          if (hit) {
+            return json({
+              decision: "block",
+              reason: `${rel} is now invalid (${hit.message}${hit.errors.length ? `: ${hit.errors.slice(0, 5).map((e) => `${e.path} ${e.message}`).join("; ")}` : ""}). Manifests are written only by fabwright-state; restore it (git or the previous content) and redo the change with fabwright-state.`,
+            });
+          }
+          return SILENT;
+        }
+        if (toggles.postEditFormat && workflowActive && !rel.startsWith(".fabwright/")) {
+          const command = formatCommandFor(config.validation?.commands?.format, rel);
+          if (!command) return SILENT;
+          const r = runFormat(command, root);
+          if (!r.ok) {
+            return json({
+              hookSpecificOutput: {
+                hookEventName: "PostToolUse",
+                additionalContext: `Fabwright post-edit format failed for ${rel} (${command}):\n${r.detail}`,
+              },
+            });
+          }
+        }
+        return SILENT;
+      }
+
+      case "subagent-start": {
+        // Hand workers and reviewers their contract up front, so they need
+        // no `fabwright-state guide` call before starting the task.
+        if (!workflowActive || !toggles.contractInjection) return SILENT;
+        const kind = reportingKind(config, input.agent_type);
+        if (!kind) return SILENT;
+        const text = readFileSync(join(ctx.contracts.PLUGIN_ROOT, "core", "agents", `${kind}-contract.md`), "utf8");
+        return json({ hookSpecificOutput: { hookEventName: "SubagentStart", additionalContext: contractContext(kind, text) } });
+      }
+
+      case "subagent-stop": {
+        // One correction round only: a second stop goes through, and the
+        // orchestrator handles a still-invalid report as before.
+        if (!workflowActive || !toggles.reportValidation || input.stop_hook_active) return SILENT;
+        const problems = subagentReportProblems(ctx, input);
+        return problems ? json(reportBlock(problems.kind, problems.list)) : SILENT;
+      }
+
+      default:
+        return SILENT;
+    }
+  } catch (e) {
+    return json({ systemMessage: `Fabwright hook (${event}) failed and was skipped: ${e.message}` });
+  }
+}
+
+/**
+ * "worker" or "reviewer" for an agent the config routes to such a role, else
+ * null. Researchers return notes and carry their whole contract in their
+ * prompt; unrouted and built-in agents are not Fabwright's.
+ */
+function reportingKind(config, agentType) {
+  const role = Object.values(config.roles ?? {}).find((r) => r.enabled !== false && r.agent === agentType);
+  return role && (role.kind === "worker" || role.kind === "reviewer") ? role.kind : null;
+}
+
+/**
+ * Problems the orchestrator's `fabwright-state report` / `review` would reject a
+ * worker's or reviewer's final report for, or null. Researchers return notes,
+ * not reports, and agents the config does not route are left alone.
+ */
+function subagentReportProblems(ctx, input) {
+  const { config, active, S, contracts } = ctx;
+  const kind = reportingKind(config, input.agent_type);
+  if (!kind) return null;
+  const { report, error } = extractReport(input.last_assistant_message);
+  if (error) return { kind, list: [error] };
+  const m = active.find((w) => w.id === report?.workflowId) ?? null;
+  let errors;
+  if (kind === "worker") {
+    const task = m?.tasks.find((t) => t.id === report?.taskId) ?? null;
+    errors = contracts.checkWorkerReport(report, task);
+    if (!errors.length && task && report.attempt !== task.attempts) {
+      errors.push({ path: "$.attempt", message: `report attempt ${report.attempt} does not match the task's attempt ${task.attempts} (copy it from the brief)` });
+    }
+  } else {
+    errors = contracts.checkReviewReport(report);
+    if (!errors.length && m && m.status !== "planning") errors.push(...S.reviewIndependenceErrors(m, report));
+  }
+  return errors.length ? { kind, list: errors.map((e) => `${e.path} ${e.message}`) } : null;
+}
+
+export async function readStdin(stream = process.stdin) {
+  if (stream.isTTY) return {};
+  let data = "";
+  for await (const chunk of stream) data += chunk;
+  if (!data.trim()) return {};
+  return JSON.parse(data);
+}

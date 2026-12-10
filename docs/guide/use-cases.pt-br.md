@@ -2,12 +2,12 @@
 
 # Casos de uso: o que o desenvolvedor digita em cada modo
 
-Os exemplos abaixo usam o mesmo monorepo React Native + Go do [passo a passo](monorepo-walkthrough.pt-br.md), já configurado com `/factory:init`. Cada um mostra:
+Os exemplos abaixo usam o mesmo monorepo React Native + Go do [passo a passo](monorepo-walkthrough.pt-br.md), já configurado com `/fabwright:init`. Cada um mostra:
 - por que o kit escolhe o modo;
 - as etapas;
 - **cada comando que você digita, e quando**.
 
-O modo é calculado pelo `factory-state classify` a partir das notas da rubrica ([rubrica](../../plugins/factory/core/rubric.md), em inglês). Os limiares são:
+O modo é calculado pelo `fabwright-state classify` a partir das notas da rubrica ([rubrica](../../plugins/fabwright/core/rubric.md), em inglês). Os limiares são:
 - QUICK quando o total é menor que 5;
 - STANDARD a partir de 5;
 - FULL-SPEC a partir de 12, ou sempre que `architecturalImpact` for 2.
@@ -19,13 +19,13 @@ As notas abaixo são as que o orquestrador deveria encontrar. As reais dependem 
 | | QUICK | STANDARD | FULL-SPEC |
 |---|---|---|---|
 | Exemplo | Data do pedido exibida em UTC | Paginação de pedidos (API + mobile) | Autenticação e autorização SSO |
-| Comandos que você digita | `/factory:start` e, no final, seu próprio git commit | `/factory:start`, respostas a uma rodada de perguntas, aprovação do plano, git commit | `/factory:start`, `/grill-with-docs`, vários `/factory:resume` (discovery, spec, plano), git commit |
+| Comandos que você digita | `/fabwright:start` e, no final, seu próprio git commit | `/fabwright:start`, respostas a uma rodada de perguntas, aprovação do plano, git commit | `/fabwright:start`, `/grill-with-docs`, vários `/fabwright:resume` (discovery, spec, plano), git commit |
 | Pausas para você | nenhuma (a menos que seja preciso confirmar) | perguntas (se houver), aprovação do plano | discovery, aprovação da spec, aprovação do plano |
 | Plano / spec | nenhum | `plan.md` com FR e AC | `discovery-summary.md`, `spec.md`, `plan.md` |
 | Quem implementa | o próprio orquestrador | workers (em paralelo quando os arquivos não se sobrepõem) | workers (em paralelo quando os arquivos não se sobrepõem) |
 | Revisões (padrão) | revisão de código apenas se uma dimensão de risco for 2 | revisão de código sempre; revisão de arquitetura em caso de risco | revisão de código + arquitetura sempre, mais uma revisão do plano |
 
-Você pode interromper ou retomar qualquer modo a qualquer momento com `/factory:resume`.
+Você pode interromper ou retomar qualquer modo a qualquer momento com `/fabwright:resume`.
 
 ---
 
@@ -34,7 +34,7 @@ Você pode interromper ou retomar qualquer modo a qualquer momento com `/factory
 **Situação.** Na tela de detalhes do pedido, a data aparece em UTC em vez do horário local do dispositivo. O bug está em um helper de formatação em `mobile/`.
 
 ```text
-/factory:start A data do pedido na tela OrderDetails é exibida em UTC; deveria usar o fuso horário local do dispositivo. A formatação fica em mobile/src/utils/date.ts.
+/fabwright:start A data do pedido na tela OrderDetails é exibida em UTC; deveria usar o fuso horário local do dispositivo. A formatação fica em mobile/src/utils/date.ts.
 ```
 
 **Classificação esperada** (total 2 → QUICK):
@@ -55,8 +55,8 @@ Você pode interromper ou retomar qualquer modo a qualquer momento com `/factory
 
 | # | Quando | Você digita |
 |---|---|---|
-| 1 | Início | `/factory:start <pedido>` |
-| 2 | Só se o kit pedir para confirmar o modo (confiança baixa) | `/factory:resume sim` |
+| 1 | Início | `/fabwright:start <pedido>` |
+| 2 | Só se o kit pedir para confirmar o modo (confiança baixa) | `/fabwright:resume sim` |
 | 3 | Depois do resumo | `git diff`, e então `git commit` você mesmo |
 
 Essa é toda a interação. Se a correção se mostrar maior que o esperado (por exemplo, a API também envia datas no formato errado), o orquestrador avisa e escala para STANDARD, mantendo o workflow.
@@ -68,7 +68,7 @@ Essa é toda a interação. Se a correção se mostrar maior que o esperado (por
 **Situação.** `GET /orders` retorna todos os pedidos, e a lista no mobile fica lenta. Você quer paginação baseada em cursor na API e scroll infinito no app.
 
 ```text
-/factory:start Adicionar paginação baseada em cursor ao GET /orders na API Go (limit + cursor, padrão 20) e scroll infinito na tela OrdersList do mobile. Manter os campos atuais da resposta.
+/fabwright:start Adicionar paginação baseada em cursor ao GET /orders na API Go (limit + cursor, padrão 20) e scroll infinito na tela OrdersList do mobile. Manter os campos atuais da resposta.
 ```
 
 **Classificação esperada** (total 8 → STANDARD):
@@ -105,10 +105,10 @@ Essa é toda a interação. Se a correção se mostrar maior que o esperado (por
 
 | # | Quando | Você digita |
 |---|---|---|
-| 1 | Início | `/factory:start <pedido>` |
-| 2 | O workflow pausa com perguntas numeradas | `/factory:resume 1 sim, 2 não` (ou `/factory:resume use as recomendações`) |
-| 3 | O workflow pausa com o plano e as tarefas | `/factory:resume aprovado`, ou `/factory:resume mudar: …` |
-| 4 | Só se o ciclo de revisão escalar (3 rodadas sem aprovação) | `/factory:resume aceito o risco: …`, ou orientações, ou `parar` |
+| 1 | Início | `/fabwright:start <pedido>` |
+| 2 | O workflow pausa com perguntas numeradas | `/fabwright:resume 1 sim, 2 não` (ou `/fabwright:resume use as recomendações`) |
+| 3 | O workflow pausa com o plano e as tarefas | `/fabwright:resume aprovado`, ou `/fabwright:resume mudar: …` |
+| 4 | Só se o ciclo de revisão escalar (3 rodadas sem aprovação) | `/fabwright:resume aceito o risco: …`, ou orientações, ou `parar` |
 | 5 | Depois do relatório final | revise o `git diff` e faça commit / PR você mesmo |
 
 ---
@@ -118,7 +118,7 @@ Essa é toda a interação. Se a correção se mostrar maior que o esperado (por
 **Situação.** O app não tem login. Você quer SSO com o IdP da empresa no mobile e autorização baseada em papéis na API. O passo a passo completo está no [passo a passo em monorepo](monorepo-walkthrough.pt-br.md#parte-b-autenticação-e-autorização-sso).
 
 ```text
-/factory:start Adicionar autenticação e autorização SSO. O app mobile deve permitir que os usuários entrem pelo IdP da empresa (OIDC, provavelmente Entra ID). A API Go deve validar tokens e aplicar autorização baseada em papéis (admin, manager, user) nos endpoints existentes.
+/fabwright:start Adicionar autenticação e autorização SSO. O app mobile deve permitir que os usuários entrem pelo IdP da empresa (OIDC, provavelmente Entra ID). A API Go deve validar tokens e aplicar autorização baseada em papéis (admin, manager, user) nos endpoints existentes.
 ```
 
 **Classificação esperada** (total 17, e `architecturalImpact = 2` sozinho já escalaria → FULL-SPEC):
@@ -140,18 +140,18 @@ Essa é toda a interação. Se a correção se mostrar maior que o esperado (por
 
 | # | Quando | Você digita |
 |---|---|---|
-| 1 | Início | `/factory:start <pedido>` |
-| 2 | Só se o kit pedir para confirmar o modo | `/factory:resume sim` |
-| 3 | O workflow pausa para o discovery | `/grill-with-docs @.factory/workflows/<id>/discovery-brief.md` (a linha exata é mostrada para você). Depois responda às perguntas até ele terminar |
-| 4 | O discovery terminou | `/factory:resume` |
-| 5 | O workflow pausa com o resumo da spec (escopo, FR, AC) | `/factory:resume sim, aprovado`, ou `/factory:resume mudar FR-4: …` |
-| 6 | O workflow pausa com o plano revisado e as tarefas | `/factory:resume aprovado`, ou `/factory:resume mudar: …` |
-| 7 | Só em escalonamento (rodadas de revisão esgotadas, uma tarefa falhou duas vezes, um AC não atendido) | `/factory:resume <decisão ou orientações>` |
+| 1 | Início | `/fabwright:start <pedido>` |
+| 2 | Só se o kit pedir para confirmar o modo | `/fabwright:resume sim` |
+| 3 | O workflow pausa para o discovery | `/grill-with-docs @.fabwright/workflows/<id>/discovery-brief.md` (a linha exata é mostrada para você). Depois responda às perguntas até ele terminar |
+| 4 | O discovery terminou | `/fabwright:resume` |
+| 5 | O workflow pausa com o resumo da spec (escopo, FR, AC) | `/fabwright:resume sim, aprovado`, ou `/fabwright:resume mudar FR-4: …` |
+| 6 | O workflow pausa com o plano revisado e as tarefas | `/fabwright:resume aprovado`, ou `/fabwright:resume mudar: …` |
+| 7 | Só em escalonamento (rodadas de revisão esgotadas, uma tarefa falhou duas vezes, um AC não atendido) | `/fabwright:resume <decisão ou orientações>` |
 | 8 | Depois do relatório final | revise o `git diff` e faça commit / PR você mesmo |
 
 Se o `/grill-with-docs` não estiver instalado, o passo 3 muda. O kit oferece três opções:
 - instalá-lo e retomar;
-- `/factory:resume use o fallback nativo`: o próprio orquestrador entrevista você, em rodadas, e cada resposta é um `/factory:resume <respostas>`;
+- `/fabwright:resume use o fallback nativo`: o próprio orquestrador entrevista você, em rodadas, e cada resposta é um `/fabwright:resume <respostas>`;
 - parar.
 
 ---
@@ -161,16 +161,16 @@ Se o `/grill-with-docs` não estiver instalado, o passo 3 muda. O kit oferece tr
 **Situação.** O designer desenhou no Figma chips de filtro por status para a lista de pedidos do app, com estado selecionado e estado vazio. Você tem o plugin da Figma instalado (`claude plugin install figma@claude-plugins-official`) e um seat Dev.
 
 ```text
-/factory:start Adicionar chips de filtro por status na tela OrdersList do app, como em https://www.figma.com/design/AbC123/Orders?node-id=12-34 (padrão e selecionado) e node-id=12-56 (estado vazio). O filtro acontece no cliente; sem mudança na API.
+/fabwright:start Adicionar chips de filtro por status na tela OrdersList do app, como em https://www.figma.com/design/AbC123/Orders?node-id=12-34 (padrão e selecionado) e node-id=12-56 (estado vazio). O filtro acontece no cliente; sem mudança na API.
 ```
 
 **O que acontece.** Classificação como no caso 2, e então:
 
-1. **Referência de design.** No planejamento, o orquestrador envia ao `factory:design-worker` um brief de design `D1` com os nodes `12:34` e `12:56`, o tema (`mobile/src/theme/**`) e os componentes de UI (`mobile/src/components/ui/**`). A nota volta com o layout, uma tabela de tokens, os componentes a reutilizar (o `Chip` existente tem a variante `selected`), os textos e as lacunas:
+1. **Referência de design.** No planejamento, o orquestrador envia ao `fabwright:design-worker` um brief de design `D1` com os nodes `12:34` e `12:56`, o tema (`mobile/src/theme/**`) e os componentes de UI (`mobile/src/components/ui/**`). A nota volta com o layout, uma tabela de tokens, os componentes a reutilizar (o `Chip` existente tem a variante `selected`), os textos e as lacunas:
    - "Os estados de loading e de erro não estão no design."
    - "`radius/pill` (999) não tem token no tema."
 
-   O orquestrador baixa os screenshots dos frames com `factory-state fetch-design-image` para `.factory/workflows/<id>/design/`.
+   O orquestrador baixa os screenshots dos frames com `fabwright-state fetch-design-image` para `.fabwright/workflows/<id>/design/`.
 2. **Perguntas sobre as lacunas, numa rodada.** Por exemplo:
    - "1. O design não tem estado de loading. Reutilizar o skeleton atual da lista? (recomendado: sim)"
    - "2. Não há raio pill no tema. Adicionar `radii.pill` ao tema numa task própria? (recomendado: sim)"
@@ -186,10 +186,10 @@ Se o `/grill-with-docs` não estiver instalado, o passo 3 muda. O kit oferece tr
 
 | Necessidade | Comando |
 |---|---|
-| Continuar depois de uma pausa, uma sessão fechada ou um limite de uso | `/factory:resume` (ou `/factory:resume <id>` quando há vários workflows ativos) |
-| Forçar um modo | `/factory:start --mode quick\|standard\|full_spec <pedido>` (o motivo é registrado) |
-| Ver o estado e o próximo passo | `factory-state show [id]`, dentro do Claude Code, ou `<plugin>/bin/factory-state` em um terminal |
-| Listar workflows | `factory-state list` |
-| Conferir a config | `factory-state config` |
+| Continuar depois de uma pausa, uma sessão fechada ou um limite de uso | `/fabwright:resume` (ou `/fabwright:resume <id>` quando há vários workflows ativos) |
+| Forçar um modo | `/fabwright:start --mode quick\|standard\|full_spec <pedido>` (o motivo é registrado) |
+| Ver o estado e o próximo passo | `fabwright-state show [id]`, dentro do Claude Code, ou `<plugin>/bin/fabwright-state` em um terminal |
+| Listar workflows | `fabwright-state list` |
+| Conferir a config | `fabwright-state config` |
 
 Sempre digite o slash command no **início** da mensagem. Caso contrário, nenhuma skill é executada.
