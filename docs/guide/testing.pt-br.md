@@ -6,7 +6,7 @@ O kit é testado em três níveis. Cada um diz algo diferente sobre se ele funci
 
 ## 1. Testes determinísticos: `npm test`
 
-- **O que roda:** cerca de 136 testes `node:test` sem dependências, offline e gratuitos, em poucos segundos.
+- **O que roda:** cerca de 210 testes `node:test` sem dependências, offline e gratuitos, em poucos segundos.
 
 | Arquivo | Cobre |
 |---|---|

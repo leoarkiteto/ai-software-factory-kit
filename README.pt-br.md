@@ -113,3 +113,7 @@ plugins/fabwright/                  o plugin
 tests/                            suíte node:test (npm test)
 docs/                             arquitetura, contratos, ADRs, guias, pesquisa
 ```
+
+## Licença
+
+[MIT](LICENSE)

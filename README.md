@@ -115,3 +115,7 @@ plugins/fabwright/                  the plugin
 tests/                            node:test suite (npm test)
 docs/                             architecture, contracts, ADRs, guides, research
 ```
+
+## License
+
+[MIT](LICENSE)
