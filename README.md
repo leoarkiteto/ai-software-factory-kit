@@ -98,6 +98,8 @@ The guides below are also available in Brazilian Portuguese (`*.pt-br.md`, next 
 
 **Release: 0.9.0-beta.** End-to-end tests as a validation kind, and a read-only verifier that checks the running web app through the Playwright MCP server, on by default when the server is installed ([configuration](docs/guide/configuration.md#verifier-checking-the-running-app)). Renamed from AI Software Factory Kit in 0.8; see [upgrading from 0.7](docs/guide/installation.md#from-07-or-earlier-ai-software-factory-kit). Fit for daily use under supervision; not yet a stable tool for a team. The [1.0 criteria](docs/final-report.md#8-release-status-beta-and-the-10-criteria) are tracked in the final report.
 
+[Changelog](CHANGELOG.md) · [Reporting a vulnerability](SECURITY.md)
+
 Status: [final implementation report](docs/final-report.md) · Design: [architecture](docs/architecture.md) · [contracts](docs/contracts/README.md) · [decision records](docs/adr/) · [verification research](docs/research/claude-code-capabilities.md)
 
 ## Repository layout

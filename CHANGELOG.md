@@ -1,0 +1,132 @@
+# Changelog
+
+What changed for people who use the plugin, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions before 1.0 are betas and may change behaviour in any release. Dates are the dates of the git tags; 0.8.0-beta was never tagged, so it carries its commit date.
+
+Evidence for each release (evals, real sessions, costs) is in the [testing guide](docs/guide/testing.md), [`docs/research/`](docs/research/) and the [GitHub releases](https://github.com/leoarkiteto/fabwright/releases).
+
+## [Unreleased]
+
+### Added
+
+- MIT license.
+
+## [0.9.0-beta] - 2026-12-06
+
+### Added
+
+- End-to-end tests as a validation kind: `validation.commands.e2e` runs your suite at the end of every workflow, and `fabwright-state validation --artifact` records its reports as evidence. With e2e configured, a change to a page or user flow gets an e2e criterion ([ADR-0022](docs/adr/0022-end-to-end-tests-as-a-validation-kind.md)).
+- A read-only `verifier` that opens the running web app through the Playwright MCP server, for criteria no test can check and for design states ([ADR-0023](docs/adr/0023-verifier-observes-the-running-app-through-playwright-mcp.md)).
+- A completion gate: a criterion the verifier did not observe blocks completion until it is fixed or you accept the risk.
+- A browser guard: during a workflow, only the verifier may use Playwright MCP tools, and it may navigate only to `verification.allowedOrigins`.
+
+### Changed
+
+- **The verifier is on by default**, so it can be used if you already have the Playwright MCP server. Turn it off with `"roles": { "verifier": { "enabled": false } }`.
+
+## 0.8.0-beta - 2026-12-06
+
+### Changed
+
+- **Breaking:** AI Software Factory Kit is now Fabwright. Plugin, commands and agents are `fabwright`, the CLIs are `fabwright-state` and `fabwright-install`, and state lives in `.fabwright/` ([ADR-0021](docs/adr/0021-rename-to-fabwright.md)). See [upgrading from 0.7](docs/guide/installation.md#from-07-or-earlier-ai-software-factory-kit).
+
+### Added
+
+- `fabwright-install migrate`, run through `/fabwright:init`, moves an existing `.factory/` to `.fabwright/`.
+
+Entries below use the names of their time (`factory-state`, `.factory/`).
+
+## [0.7.0-beta] - 2026-12-06
+
+### Added
+
+- Security criteria: the classification records the security areas a change touches, and a plan needs a `Security (<area>)` criterion for each ([ADR-0020](docs/adr/0020-security-as-requirements-and-scanners.md)).
+- `validation.commands.security` runs your scanners at the end of every workflow. A finding blocks completion unless you accept the risk.
+
+### Changed
+
+- A task that runs again gets one effort level more, once. Turn it off with `execution.raiseEffortOnRetry: false` ([ADR-0018](docs/adr/0018-raise-effort-on-retry.md)).
+- Reopening a completed task also reopens the completed tasks that depend on it ([ADR-0019](docs/adr/0019-reopen-dependants-on-rework.md)).
+
+## [0.6.0-beta] - 2026-12-04
+
+### Added
+
+- Subagent effort by role kind and workflow mode, set in the config ([ADR-0017](docs/adr/0017-effort-routed-by-workflow-mode.md)).
+- A guide for running a workflow in its own worktree.
+
+### Fixed
+
+- The search for `.factory/` stops at the root of a linked worktree, so a worktree no longer uses the main checkout's workflows.
+
+## [0.5.0-beta] - 2026-12-01
+
+Requires Claude Code 2.1.323 or later.
+
+### Added
+
+- `/factory:status`, a read-only overview of the workflows.
+- An invalid worker or reviewer report is sent back once, with the errors ([ADR-0015](docs/adr/0015-check-subagent-reports-at-subagent-stop.md)).
+- Workers and reviewers get their contract in context when they start ([ADR-0016](docs/adr/0016-worker-contract-from-subagent-start.md)).
+- A notice after compaction, so the orchestrator carries on with the active workflow.
+
+### Fixed
+
+- QUICK always dispatches a design brief when the request cites Figma or an image in the repository.
+- `/factory:resume` follows the right procedure for escalation and replanning.
+
+## [0.4.0-beta] - 2026-12-01
+
+### Added
+
+- A read-only `design-worker` that maps a Figma frame or an image in the repository onto the project's theme and components ([ADR-0014](docs/adr/0014-design-reference-from-read-only-design-worker.md)).
+- `factory-state fetch-design-image` stores design screenshots.
+
+### Changed
+
+- Review independence is checked against everyone who implemented a task, not only the latest.
+
+## [0.3.0-beta] - 2026-11-16
+
+### Added
+
+- A read-only `research-worker` for current external documentation ([ADR-0013](docs/adr/0013-read-only-researcher-for-external-docs.md)).
+- An optional `discovery-permissions` component in `/factory:init`.
+- Optional Mermaid diagrams in plans and specs.
+- User guides in Brazilian Portuguese.
+
+## [0.2.2-beta] - 2026-11-16
+
+### Fixed
+
+- The provider recorded as requested always comes from the current config.
+- A blocked task, once resolved, goes back to its worker instead of being finished by the orchestrator.
+- Workers and the orchestrator no longer use `cd` in monorepos.
+
+## [0.2.1-beta] - 2026-11-16
+
+### Added
+
+- `factory-state issue-status` records how an issue was resolved.
+
+### Fixed
+
+- A workflow with failing validation can be completed when you approve it and the risk is recorded as accepted.
+
+## [0.2.0-beta] - 2026-11-16
+
+First tagged release: the QUICK, STANDARD and FULL-SPEC workflows, delegated workers, independent review, safety guards and `/factory:init`. It includes the fixes of the untagged 0.1.1 to 0.1.4, found by running the kit on a real project:
+
+- The command guard treats heredoc bodies as data unless a shell runs them.
+- A workflow can be cancelled, with your approval.
+- Review findings that do not block completion are recorded as open issues.
+
+[Unreleased]: https://github.com/leoarkiteto/fabwright/compare/v0.9.0-beta...HEAD
+[0.9.0-beta]: https://github.com/leoarkiteto/fabwright/compare/v0.7.0-beta...v0.9.0-beta
+[0.7.0-beta]: https://github.com/leoarkiteto/fabwright/compare/v0.6.0-beta...v0.7.0-beta
+[0.6.0-beta]: https://github.com/leoarkiteto/fabwright/compare/v0.5.0-beta...v0.6.0-beta
+[0.5.0-beta]: https://github.com/leoarkiteto/fabwright/compare/v0.4.0-beta...v0.5.0-beta
+[0.4.0-beta]: https://github.com/leoarkiteto/fabwright/compare/v0.3.0-beta...v0.4.0-beta
+[0.3.0-beta]: https://github.com/leoarkiteto/fabwright/compare/v0.2.2-beta...v0.3.0-beta
+[0.2.2-beta]: https://github.com/leoarkiteto/fabwright/compare/v0.2.1-beta...v0.2.2-beta
+[0.2.1-beta]: https://github.com/leoarkiteto/fabwright/compare/v0.2.0-beta...v0.2.1-beta
+[0.2.0-beta]: https://github.com/leoarkiteto/fabwright/releases/tag/v0.2.0-beta
