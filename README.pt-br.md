@@ -96,6 +96,8 @@ gh issue view 12 --json number,title,body,url \
 
 **Versão: 0.9.0-beta.** Testes end-to-end como tipo de validação, e um verifier somente leitura que confere o app web rodando pelo servidor Playwright MCP, ligado por padrão quando o servidor está instalado ([configuração](docs/guide/configuration.pt-br.md#verifier-conferindo-o-app-rodando)). Renomeado a partir do AI Software Factory Kit na 0.8; veja [atualizar a partir da 0.7](docs/guide/installation.pt-br.md#a-partir-da-07-ou-anterior-ai-software-factory-kit). Adequado para uso diário com supervisão; ainda não é uma ferramenta estável para um time. Os [critérios para a 1.0](docs/final-report.md#8-release-status-beta-and-the-10-criteria) são acompanhados no relatório final.
 
+[Changelog](CHANGELOG.md) · [Relatar uma vulnerabilidade](SECURITY.md) (em inglês)
+
 A documentação de design e referência está disponível apenas em inglês: [relatório final de implementação](docs/final-report.md) · [arquitetura](docs/architecture.md) · [contratos](docs/contracts/README.md) · [registros de decisão (ADRs)](docs/adr/) · [pesquisa de verificação](docs/research/claude-code-capabilities.md)
 
 ## Estrutura do repositório
@@ -113,3 +115,7 @@ plugins/fabwright/                  o plugin
 tests/                            suíte node:test (npm test)
 docs/                             arquitetura, contratos, ADRs, guias, pesquisa
 ```
+
+## Licença
+
+[MIT](LICENSE)

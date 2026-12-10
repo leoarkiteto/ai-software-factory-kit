@@ -6,7 +6,7 @@ The kit is tested at three levels. Each one says something different about wheth
 
 ## 1. Deterministic tests: `npm test`
 
-- **What runs:** about 136 `node:test` tests with no dependencies, offline and free, in a few seconds.
+- **What runs:** about 210 `node:test` tests with no dependencies, offline and free, in a few seconds.
 
 | File | Covers |
 |---|---|
