@@ -88,7 +88,9 @@ A espera é registrada como `blockedOn` no manifest.
 
 Quando uma mudança abrange vários componentes, ou altera uma interface, uma máquina de estados ou um modelo de dados, o `plan.md` e o `spec.md` local ganham uma seção opcional `## Diagrams` com um a três diagramas [Mermaid](https://mermaid.js.org/). O GitHub, o VS Code e a maioria dos visualizadores de Markdown os exibem já desenhados. Mudanças pequenas não têm diagramas, e o QUICK não tem plano.
 
-- Os diagramas são ilustrativos. O texto continua sendo o plano oficial: se um diagrama discordar dele, o texto vale e o diagrama é corrigido. No FULL-SPEC, o revisor de arquitetura confere cada diagrama com o texto durante a revisão do plano.
+- Os diagramas são ilustrativos. O texto continua sendo o plano oficial: se um diagrama discordar dele, o texto vale e o diagrama é corrigido. O orquestrador confere cada diagrama com o texto antes de registrar o plano ou a spec. No FULL-SPEC, o revisor de arquitetura os confere de novo durante a revisão do plano.
+- Quando você é chamado a aprovar a spec ou o plano, os diagramas aparecem junto com o resumo, para que você pegue um diagrama errado antes de qualquer código ser escrito.
+- No final, o relatório final tem uma seção opcional "As built". Se o código ainda bate com os diagramas do plano, ela diz isso. Se uma interface, um componente, um estado ou um relacionamento mudou durante a execução ou o rework, ela mostra um diagrama do estado final, com o que mudou e por quê. Ela só aparece no STANDARD e no FULL-SPEC, quando o plano tinha diagramas e o workflow terminou.
 - Só são usados `flowchart`, `sequenceDiagram`, `stateDiagram-v2`, `erDiagram` e `classDiagram`, sem estilização, para que os diagramas também sirvam de entrada para outras ferramentas.
 
 **Versão interativa (opcional).** O [Archify](https://github.com/tt-a1i/archify) é uma skill de agente que transforma Mermaid em HTML interativo e autocontido. O kit não o instala nem o chama. Se você o tiver instalado, peça ao Claude **fora de um workflow ativo** (depois que o workflow terminar, ou antes de retomar um pausado), para que os arquivos dele não entrem na mudança do workflow. Por exemplo: "Use o Archify para transformar o diagrama de sequência de `.fabwright/workflows/<id>/plan.md` em um diagrama interativo." Antes disso:
@@ -102,6 +104,7 @@ Quando uma mudança abrange vários componentes, ou altera uma interface, uma m�
 
 `.fabwright/workflows/<id>/final-report.md`, que cobre:
 - o que mudou, arquivo por arquivo;
+- quando o plano tinha diagramas, se o código ainda bate com eles, com um diagrama "as built" se não bater;
 - os resultados de validação: cada comando como passou, falhou ou foi pulado, com o motivo. "Não configurado" nunca aparece como passou;
 - os resultados das revisões, e se cada revisão foi independente;
 - issues em aberto com sua severidade;

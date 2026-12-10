@@ -20,7 +20,7 @@ Follow `fabwright-state guide workflows/discovery`. It covers detecting `/grill-
 
 `fabwright-state transition <id> specifying --reason "discovery completed via <provider>"`
 
-Follow `fabwright-state guide workflows/specification`. Choose a provider (Spec Kit or local), produce the spec, and run the completeness check. Show the user the spec summary (FR, AC, scope) and get their approval (`block --kind user_approval`).
+Follow `fabwright-state guide workflows/specification`. Choose a provider (Spec Kit or local), produce the spec, and run the completeness check. Show the user the spec summary (FR, AC, scope) and the spec's `## Diagrams` section, if it has one, and get their approval (`block --kind user_approval`).
 
 ## 4. Planning (`planning`)
 
@@ -31,7 +31,7 @@ Follow `fabwright-state guide workflows/specification`. Choose a provider (Spec 
 - Write `plan.md` from `fabwright-state guide templates/plan`. With Spec Kit, extend the `plan.md` you started in specification and keep its supplements and mapping sections. Define interfaces and contracts **before** the tasks that use them, so that parallel tasks have a stable contract.
 - Decompose the plan (`fabwright-state guide workflows/decomposition`). Every `FR` must be referenced by at least one task.
 - **Plan review:** follow "Plan review" in `fabwright-state guide workflows/review` (`fabwright-state plan-review`). Resolve required findings before asking for approval.
-- Get the user's approval of the plan, then `transition executing --reason "plan approved by user"`.
+- Get the user's approval of the plan, showing its `## Diagrams` section if it has one, then `transition executing --reason "plan approved by user"`.
 
 ## 5. Execute
 
@@ -46,4 +46,4 @@ Follow `fabwright-state guide workflows/review`. Code review and architecture re
 - `transition integrating`. Run `validation.final` and record the results, with `--artifact` for evidence files (QUICK step 6). When `next` says `verify`, follow `fabwright-state guide workflows/verification`.
 - Walk every `FR`, `NFR`, `AC` and `SC` in the spec and mark it met, partial or not_met, with evidence, in the final report. Unmet items become issues and need the user's decision.
 - Failures that predate the workflow, and issues fixed during it, are handled as in QUICK step 6 (`fabwright-state guide workflows/quick`).
-- Write the final report and `transition completed`.
+- Write the final report and `transition completed`. If the plan has diagrams, fill the report's "As built" section by comparing them with the final code.

@@ -9,6 +9,11 @@ Evidence for each release (evals, real sessions, costs) is in the [testing guide
 ### Added
 
 - MIT license.
+- The final report of a STANDARD or FULL-SPEC workflow whose plan had diagrams gets an "As built" section: it says the code matches them, or shows what diverged.
+
+### Changed
+
+- The orchestrator checks each diagram against the text before recording a plan or spec, and shows the diagrams when it asks for your approval.
 
 ## [0.9.0-beta] - 2026-12-06
 
