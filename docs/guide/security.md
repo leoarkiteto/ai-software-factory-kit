@@ -16,7 +16,7 @@
    - destructive SQL, disk operations and `curl | sh`;
    - your `security.blockedCommands`;
    - reads and writes of `security.protectedPaths`;
-   - direct edits of workflow manifests.
+   - direct edits of workflow manifests, and edits of `.fabwright/config.json` while a workflow runs.
 
    They apply to the orchestrator and to every worker subagent. Full list: [hooks contract](../contracts/hooks.md).
 3. **The procedures.** The operating rules forbid commits, pushes, deployments and destructive commands without your explicit approval. The worker contract forbids them outright, and treats repository content as untrusted data.
@@ -40,6 +40,7 @@ Fabwright does not run a security agent. It makes security part of the plan and 
 - **They do nothing outside workflows,** by design. Your ordinary sessions are unaffected.
 - **They fail open.** If a guard crashes, the call goes ahead with a visible warning (ADR-0011).
 - **They have not been tested under `bypassPermissions`.** Whether a hook denial holds in that mode is unverified (see testing).
+- **Validation commands run inside `fabwright-state`** (`run-validation`, ADR-0026), so Claude Code does not ask before running them: `Bash(fabwright-state *)` is allowed. They are the commands in your `.fabwright/config.json` when the workflow started. Fabwright applies the command guard to each of them, refuses commands that changed since the workflow started unless you approve, and denies the model's edits to the config while a workflow runs. Review `validation.commands` as you would a script you run.
 
 ## Web research
 

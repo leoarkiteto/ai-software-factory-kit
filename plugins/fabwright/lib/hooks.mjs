@@ -309,6 +309,7 @@ export function guardCommand(command, config, { root } = {}) {
       const rel = root ? relPath(root, target) : target.replace(/^\.\//, "");
       if (rel && isManifest(rel)) return deny("manifest-write", `writing ${rel} directly; workflow state changes go through fabwright-state`);
       if (rel && isRequestFile(rel)) return deny("request-write", `writing ${rel}; the user's request is never edited`);
+      if (rel && isFabwrightConfig(rel)) return deny("config-write", `writing ${rel}; while a workflow is active, ask the user to edit it`);
     }
     if (root) {
       for (const w of ws.slice(1)) {
@@ -350,6 +351,11 @@ export function guardFile(toolName, toolInput, config, root, { manifestGuard = t
   }
   if (manifestGuard && WRITE_TOOLS.has(toolName) && isManifest(rel)) {
     return { decision: "deny", rule: "manifest-write", reason: `${rel} is written only by fabwright-state; use the fabwright-state command for this change` };
+  }
+  // The config holds the commands run-validation runs and the hook toggles: while a
+  // workflow is active only the user changes it (ADR-0026). This guard runs only then.
+  if (pathGuard && WRITE_TOOLS.has(toolName) && isFabwrightConfig(rel)) {
+    return { decision: "deny", rule: "config-write", reason: `${rel} sets the validation commands and the guards; while a workflow is active, ask the user to edit it` };
   }
   if (manifestGuard && WRITE_TOOLS.has(toolName) && isRequestFile(rel)) {
     return { decision: "deny", rule: "request-write", reason: `${rel} is the user's request as given to fabwright-state new; it is never edited` };

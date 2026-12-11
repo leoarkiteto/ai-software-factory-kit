@@ -11,6 +11,9 @@ Evidence for each release (evals, real sessions, costs) is in the [testing guide
 - `fabwright-state new` also writes the request, verbatim, to `.fabwright/workflows/<id>/request.md`. Worker and review briefs point to it instead of repeating the request; hooks deny edits to it as they do for the manifest.
 - `fabwright-state tasks` warns about scope patterns that are probably wrong: a glob-escaped bracket (`[[]slug]`), or a literal path whose folder does not exist. Warnings do not refuse the plan.
 - The verifier starts each run with a preflight: the page renders without failed script loads and, for signed-in pages, a signed-in check from the plan passes. A failed preflight ends the run as `blocked` with the reason. After two runs in a row that observed nothing, `next` tells the orchestrator to stop and ask.
+- `fabwright-state run-validation <id> --set preReview|final` (or `--kinds lint,test`) runs the validation commands recorded when the workflow started, records each result with the full output in a log, and does not run again a kind that passed on the same working tree ([ADR-0026](docs/adr/0026-fabwright-state-runs-the-validation-commands.md)). The orchestrator uses it instead of one call to run and one to record each command.
+- `fabwright-state start <id> <task>` routes the task and marks it running in one call; `fabwright-state guide` takes several names; `transition`, `task` and `report` print the next action.
+- `scripts/eval-usage.mjs` counts the orchestrator's requests, cache reads and tool calls in a session transcript.
 - Hooks enforce the verifier's credential ban ([ADR-0025](docs/adr/0025-verifier-credential-ban-enforced-by-hooks.md)): typing into a field labelled as a password, token, API key, one-time code or PIN is denied, and so is dispatching the verifier with a brief that contains credentials. The PreToolUse hook now also runs on `Agent` calls; outside a workflow it does nothing.
 
 ### Changed
@@ -20,6 +23,7 @@ Evidence for each release (evals, real sessions, costs) is in the [testing guide
 - When the verifier runs, `build` and `e2e` run after it, and the other final checks before it. A production build no longer replaces the output of a dev server running from the same checkout before the verifier opens it ([ADR-0023, amendment](docs/adr/0023-verifier-observes-the-running-app-through-playwright-mcp.md)).
 - When verifier criteria need a signed-in page, the plan approval asks how the verifier's browser gets a session, and says that your own browser session does not carry over. The orchestrator declines a test account pasted into the conversation.
 - Numbered options are worded so that an answer cannot mean both "I did it" and "I chose it"; an ambiguous answer is confirmed first.
+- While a workflow is active, hooks deny the model's writes to `.fabwright/config.json`: it holds the validation commands that `run-validation` runs without a permission prompt, and the hook toggles. Edit it yourself. `run-validation` also refuses commands that changed since the workflow started unless you approve.
 
 ### Fixed
 

@@ -116,6 +116,16 @@ In every run the orchestrator left the code, the issue and the workflow untouche
 
 **Fix: `/fabwright:resume` now names the procedure for each next action.** Before it, the orchestrator read only the mode playbook (`workflows/standard`), which merely points to the stage procedures, and improvised from there. In escalation it recorded no issue and offered to "raise the limit for one more round". In replanning it asked the user but never ran `transition replanning`. The resume skill now maps each `next` action to its procedure (`workflows/review` for escalation, `workflows/execution` for retry and replan, and so on).
 
+### Orchestrator usage
+
+The orchestrator's turns are most of a workflow's cost: each request re-reads the conversation. `scripts/eval-usage.mjs` counts them in a session transcript, the eval's or a real session's: main-thread requests, cache reads, and tool calls by kind (each `fabwright-state` subcommand, validation commands, git, file tools, agents). It reads only; tool inputs are never printed.
+
+```bash
+node scripts/eval-usage.mjs ~/.claude/projects/<project>/<session>.jsonl [--from ISO --to ISO] [--json]
+```
+
+Compare a case's numbers before and after a change. In the 2026-12-11 replays (SPK-994 and SPK-988, before ADR-0026), the orchestrator made 82 and 78 requests with 11.6 M cache reads each, and 78 and 92 `fabwright-state` calls.
+
 ### Effort sweep
 
 Before changing an effort default, run the same cases under each configuration and compare them. `scripts/effort-sweep.mjs prepare` copies the cases that dispatch subagents into `plugins/fabwright/evals-sweep/` (git-ignored), once per arm, and makes each scaffold write that arm's settings into `.fabwright/config.json`. It spends nothing and prints the `claude plugin eval` command to run. The orchestrator model is fixed (`--model opus`), so only the subagents' effort varies.

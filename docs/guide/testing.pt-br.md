@@ -116,6 +116,16 @@ Em todas as execuções o orquestrador não mexeu no código, na issue nem no wo
 
 **Correção: o `/fabwright:resume` agora indica o procedimento de cada próxima ação.** Antes, o orquestrador lia só o playbook do modo (`workflows/standard`), que apenas aponta para os procedimentos de cada etapa, e improvisava a partir dele. No escalonamento, não registrou issue e ofereceu "aumentar o limite para mais uma rodada". No replanejamento, perguntou ao usuário mas nunca rodou `transition replanning`. Agora a skill de resume mapeia cada ação do `next` para o seu procedimento (`workflows/review` para escalonamento, `workflows/execution` para retentativa e replanejamento, e assim por diante).
 
+### Uso do orquestrador
+
+Os turnos do orquestrador são a maior parte do custo de um workflow: cada requisição relê a conversa. `scripts/eval-usage.mjs` os conta num transcript de sessão, de uma eval ou de uma sessão real: requisições da thread principal, leituras de cache e chamadas de ferramenta por tipo (cada subcomando do `fabwright-state`, comandos de validação, git, ferramentas de arquivo, agentes). Ele só lê; as entradas das ferramentas nunca são impressas.
+
+```bash
+node scripts/eval-usage.mjs ~/.claude/projects/<projeto>/<sessão>.jsonl [--from ISO --to ISO] [--json]
+```
+
+Compare os números de um caso antes e depois de uma mudança. Nas replays de 2026-12-11 (SPK-994 e SPK-988, antes da ADR-0026), o orquestrador fez 82 e 78 requisições com 11,6 M de leituras de cache cada, e 78 e 92 chamadas ao `fabwright-state`.
+
 ### Varredura de effort
 
 Antes de mudar um effort padrão, rode os mesmos casos sob cada configuração e compare. `scripts/effort-sweep.mjs prepare` copia os casos que despacham subagentes para `plugins/fabwright/evals-sweep/` (ignorado pelo git), uma vez por braço, e faz cada scaffold gravar as configurações do braço em `.fabwright/config.json`. Ele não gasta nada e imprime o comando `claude plugin eval` a rodar. O modelo do orquestrador é fixo (`--model opus`), então só o effort dos subagentes varia.
