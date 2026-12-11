@@ -31,7 +31,8 @@
     "maxIterations": 3,
     "code":         { "quick": "on_risk", "standard": "always",  "full_spec": "always" },
     "architecture": { "quick": "never",   "standard": "on_risk", "full_spec": "always" },
-    "requireIndependentReviewer": true
+    "requireIndependentReviewer": true,
+    "fixNonRequired": "with_suggested_change"
   },
   "execution": {
     "parallel": true,

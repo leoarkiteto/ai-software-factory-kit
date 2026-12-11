@@ -84,9 +84,16 @@ The orchestrator itself runs at your session's effort (`/effort`). The `CLAUDE_C
   "maxIterations": 3,
   "code": { "quick": "on_risk", "standard": "always", "full_spec": "always" },
   "architecture": { "quick": "never", "standard": "on_risk", "full_spec": "always" },
-  "requireIndependentReviewer": true
+  "requireIndependentReviewer": true,
+  "fixNonRequired": "with_suggested_change"
 }
 ```
+
+`fixNonRequired` decides what happens when a review approves the change but still lists findings. The selected ones are fixed in one extra round, at most once per workflow and within `maxIterations`; the rest become follow-up issues ([ADR-0024](../adr/0024-fix-non-required-findings-in-one-extra-round.md)).
+
+- `with_suggested_change` (default): findings of severity `medium` or worse for which the reviewer wrote a concrete change.
+- `always`: findings of severity `low` or worse.
+- `never`: none. This is the cheapest option: the extra round runs the affected tasks and the review again.
 
 **Execution.**
 
@@ -346,7 +353,7 @@ The server's own `--allowed-origins` flag is not a security boundary, as its hel
 }
 ```
 
-- `baseUrl`: where your app runs. If it is not set, the orchestrator asks you when it is about to run the verifier.
+- `baseUrl`: where your app runs. If it is not set, the orchestrator asks you together with the plan approval, or, in QUICK, when it is about to run the verifier.
 - `allowedOrigins`: the origins the verifier may open, as `scheme://host`, with an optional port or `*` for any port. The default allows loopback only. `baseUrl` must match one of them, or the config is rejected. Add a staging host only if its data is disposable.
 - `callBudget`: about how many browser calls one run may make (5–200). Past it, the remaining criteria are `not_verifiable`.
 - To turn the verifier off: `"roles": { "verifier": { "enabled": false } }`.

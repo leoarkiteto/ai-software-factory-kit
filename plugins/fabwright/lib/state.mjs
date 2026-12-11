@@ -59,7 +59,7 @@ export function workflowId(title, now = nowIso(), existing = []) {
   for (let n = 2; ; n++) if (!existing.includes(`${base}-${n}`)) return `${base}-${n}`;
 }
 
-export function createWorkflow({ title, request, config, now = nowIso(), existingIds = [], baseRef }) {
+export function createWorkflow({ title, request, config, now = nowIso(), existingIds = [], baseRef, branch }) {
   const m = {
     schemaVersion: 1,
     id: workflowId(title, now, existingIds),
@@ -82,6 +82,7 @@ export function createWorkflow({ title, request, config, now = nowIso(), existin
     history: [{ at: now, to: "classifying", reason: "workflow created" }],
   };
   if (baseRef) m.baseRef = baseRef;
+  if (branch) m.branch = branch;
   return assertValid(m);
 }
 
@@ -227,7 +228,8 @@ function guardFailures(m, to, config, { userApproved = false } = {}) {
   }
   if (to === "executing" && from === "reviewing") {
     const round = latestRound(m);
-    if (!round.some((h) => h.outcome === "NEEDS_CHANGES")) failures.push("latest review round has no NEEDS_CHANGES outcome");
+    const polish = config && reviewDecision(m, config).action === "polish";
+    if (!polish && !round.some((h) => h.outcome === "NEEDS_CHANGES")) failures.push("latest review round has no NEEDS_CHANGES outcome and no findings to polish");
     if (m.review.attempts >= m.review.maxIterations) failures.push(`review iteration limit reached (${m.review.maxIterations}); escalate instead`);
   }
   if (to === "reviewing" && !allDone) failures.push("not all tasks are completed");
@@ -289,6 +291,10 @@ export function transition(m, to, opts = {}, config) {
   const failures = guardFailures(next, to, config, { userApproved });
   if (failures.length) throw new StateError(`cannot move ${from} -> ${to}: ${failures.join("; ")}`, failures.map((message) => ({ path: "$", message })));
 
+  // An approved round sent back to fix non-required findings: allowed once (ADR-0024).
+  if (from === "reviewing" && to === "executing" && !latestRound(m).some((h) => h.outcome === "NEEDS_CHANGES")) {
+    next.review.polishedRound = m.review.attempts;
+  }
   next.status = to;
   next.blockedOn = opts.blockedOn ?? null;
   next.updatedAt = now;
@@ -495,8 +501,25 @@ export function schedule(m, config) {
 // --------------------------------------------------------------- reviews
 
 /**
+ * Non-required findings of a valid review report that are worth fixing before
+ * integrating (ADR-0024), as [{ finding, taskId }]. `review.fixNonRequired`:
+ * never: none; with_suggested_change: medium or worse, with a suggestedChange;
+ * always: low or worse. A finding that names no task of the workflow cannot be
+ * sent back to one, so it stays a follow-up.
+ */
+export function polishableFindings(m, report, config) {
+  const policy = config.review.fixNonRequired;
+  if (policy === "never") return [];
+  const ids = new Set(m.tasks.map((t) => t.id));
+  return report.findings
+    .filter((f) => !f.required && ids.has(f.taskId) && f.severity !== "info")
+    .filter((f) => policy === "always" || (f.severity !== "low" && f.suggestedChange?.trim()))
+    .map((f) => ({ finding: f.id, taskId: f.taskId }));
+}
+
+/**
  * Record one review report in the current or a new round.
- * entry: { attempt, kind, reviewer, outcome, independent, report }
+ * entry: { attempt, kind, reviewer, outcome, independent, report, polish? }
  */
 export function addReview(m, entry, now = nowIso()) {
   // Plan reviews (FULL-SPEC) are recorded as the planReview artifact, not as review rounds.
@@ -519,7 +542,9 @@ export function addReview(m, entry, now = nowIso()) {
 
 /**
  * What to do after the current review round.
- * Returns { action: "integrate" | "rework" | "escalate" | "await_reviews", detail }.
+ * Returns { action: "integrate" | "polish" | "rework" | "escalate" | "await_reviews", detail }.
+ * `polish` happens at most once per workflow and never past the round limit,
+ * so an approved change cannot loop on optional findings (ADR-0024).
  */
 export function reviewDecision(m, config) {
   const round = latestRound(m);
@@ -534,6 +559,10 @@ export function reviewDecision(m, config) {
   if (missing.length) return { action: "await_reviews", detail: `missing ${missing.join(", ")} review` };
   if (config.review.requireIndependentReviewer && m.mode !== "quick" && round.some((h) => h.independent === false)) {
     return { action: "escalate", detail: "review was not independent" };
+  }
+  const polish = round.flatMap((h) => h.polish ?? []);
+  if (polish.length && !m.review.polishedRound && m.review.attempts < m.review.maxIterations) {
+    return { action: "polish", findings: polish, detail: `approved; fix ${polish.map((p) => `${p.finding} (${p.taskId})`).join(", ")} in one more round before integrating` };
   }
   return { action: "integrate", detail: "all required reviews approved" };
 }

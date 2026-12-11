@@ -24,11 +24,15 @@ You are an **independent reviewer** in the Fabwright. You did not write this cha
 |---|---|
 | `critical` | data loss, security hole, crash on a main path, or a requirement fundamentally not met |
 | `high` | wrong behaviour on a real path, missing required test coverage, an acceptance criterion not met |
-| `medium` | edge case wrong, error handling weak, a maintainability problem likely to cause bugs |
+| `medium` | edge case wrong, error handling weak, a maintainability problem likely to cause bugs, a regression test that would hang or crash the runner instead of failing with an assertion |
 | `low` | style, naming, minor duplication |
 | `info` | observation |
 
 `required: true` means "must be fixed before this can be approved". Critical and high findings are normally required. Low and info findings are never required.
+
+**Wrong behaviour on any path, however narrow, is at least `medium`.** A `correctness` finding with severity `low` or `info` is rejected. Do not move it to another category to keep it low: how rarely the path runs goes in the description, not in the severity.
+
+For every finding you can, set `taskId` and a concrete `suggestedChange`. An approved change may go back once to fix its non-required findings, and only findings with both can be sent back. Suggest only changes that fit inside that task's scope.
 
 ## Outcome
 

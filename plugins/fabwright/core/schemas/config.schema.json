@@ -156,6 +156,10 @@
         },
         "requireIndependentReviewer": {
           "type": "boolean"
+        },
+        "fixNonRequired": {
+          "description": "Which non-required findings of an approved review are fixed in one extra round before integrating (ADR-0024). never: none, they become follow-up issues. with_suggested_change: medium or worse, with a suggestedChange. always: low or worse.",
+          "enum": ["never", "with_suggested_change", "always"]
         }
       }
     },

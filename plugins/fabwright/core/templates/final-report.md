@@ -31,7 +31,7 @@ Run `V<n>` · Status: <completed | partial | blocked> · Note: `evidence/V<n>.md
 - <blocked: the reason, and the user's decision to go on without verification>
 
 ## Review
-<Rounds, reviewers, outcomes. State explicitly whether the review was independent. If no review ran, say so and why.>
+<Rounds, reviewers, outcomes. State explicitly whether the review was independent. If no review ran, say so and why. If a round was sent back to polish non-required findings, name them.>
 
 ## Providers
 - Discovery: <provider used / not applicable / unavailable, with fallback>
@@ -44,5 +44,5 @@ Run `V<n>` · Status: <completed | partial | blocked> · Note: `evidence/V<n>.md
 
 ## Open issues and follow-ups
 - `I<n>` (<severity>, <source>): <description> — one line per open issue from `fabwright-state show`. Then list out-of-scope problems that were noticed but not fixed.
-- If any are listed, end with the follow-up request the user can paste, because a completed workflow cannot be reopened:
-  `/fabwright:start Corrigir as issues I<n>, I<m> do workflow <id>: <one clause per issue>`
+- If any are listed, end with the follow-up request the user can paste, because a completed workflow cannot be reopened. Write it in the language of the rest of this report:
+  `/fabwright:start Fix issues I<n>, I<m> from workflow <id>: <one clause per issue>`

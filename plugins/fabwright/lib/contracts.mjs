@@ -140,6 +140,11 @@ export function resolveEffort(config, roleName, mode, { priorAttempts = 0 } = {}
 export function checkReviewReport(report) {
   const errors = schemas().validate(schemaId("review-report"), report);
   if (errors.length) return errors;
+  report.findings.forEach((f, i) => {
+    if (f.category === "correctness" && (f.severity === "low" || f.severity === "info")) {
+      errors.push({ path: `$.findings[${i}].severity`, message: `${f.id} is a correctness finding with severity ${f.severity}: wrong behaviour on any path, however narrow, is at least medium. If no behaviour is wrong, use the category that fits` });
+    }
+  });
   const required = report.findings.filter((f) => f.required);
   const severe = report.findings.filter((f) => f.severity === "critical" || f.severity === "high");
   switch (report.outcome) {

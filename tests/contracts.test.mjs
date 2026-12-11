@@ -136,6 +136,15 @@ test("review outcome must agree with findings", () => {
   assert.ok(checkReviewReport(blocked).some((e) => e.message.includes("blockedReason")));
 });
 
+test("a correctness finding is at least medium", () => {
+  const base = load(join(FIXTURES, "valid", "review-report.needs-changes.json"));
+  const report = (category, severity) => ({ ...base, outcome: "APPROVED_WITH_WARNINGS",
+    findings: [{ id: "F1", severity, category, description: "state survives logout", evidence: "src/a.js:1", required: false }] });
+  for (const s of ["low", "info"]) assert.match(JSON.stringify(checkReviewReport(report("correctness", s))), /F1 is a correctness finding.*at least medium/, s);
+  assert.deepEqual(checkReviewReport(report("correctness", "medium")), []);
+  assert.deepEqual(checkReviewReport(report("conventions", "low")), []);
+});
+
 test("a reviewer that also implemented cannot claim independence", () => {
   const base = load(join(FIXTURES, "valid", "review-report.needs-changes.json"));
   const selfReview = { ...base, reviewer: "fabwright:backend-worker" };

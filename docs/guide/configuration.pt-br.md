@@ -84,9 +84,16 @@ O próprio orquestrador roda no effort da sua sessão (`/effort`). A variável d
   "maxIterations": 3,
   "code": { "quick": "on_risk", "standard": "always", "full_spec": "always" },
   "architecture": { "quick": "never", "standard": "on_risk", "full_spec": "always" },
-  "requireIndependentReviewer": true
+  "requireIndependentReviewer": true,
+  "fixNonRequired": "with_suggested_change"
 }
 ```
+
+`fixNonRequired` decide o que acontece quando uma revisão aprova a mudança, mas ainda lista achados. Os selecionados são corrigidos em uma rodada extra, no máximo uma vez por workflow e dentro de `maxIterations`; os demais viram issues de follow-up ([ADR-0024](../adr/0024-fix-non-required-findings-in-one-extra-round.md)).
+
+- `with_suggested_change` (padrão): achados de severidade `medium` ou pior para os quais o revisor escreveu uma mudança concreta.
+- `always`: achados de severidade `low` ou pior.
+- `never`: nenhum. É a opção mais barata: a rodada extra executa de novo as tasks afetadas e a revisão.
 
 **Execução.**
 
@@ -346,7 +353,7 @@ A flag `--allowed-origins` do próprio servidor não é uma barreira de seguran�
 }
 ```
 
-- `baseUrl`: onde o seu app roda. Se não estiver definida, o orquestrador pergunta quando estiver para rodar o verifier.
+- `baseUrl`: onde o seu app roda. Se não estiver definida, o orquestrador pergunta junto com a aprovação do plano ou, no QUICK, quando estiver para rodar o verifier.
 - `allowedOrigins`: as origens que o verifier pode abrir, no formato `scheme://host`, com porta opcional ou `*` para qualquer porta. O padrão permite só loopback. A `baseUrl` precisa casar com uma delas, senão a config é recusada. Acrescente um host de staging só se os dados dele forem descartáveis.
 - `callBudget`: aproximadamente quantas chamadas ao navegador uma execução pode fazer (5–200). Passado o limite, os critérios restantes ficam `not_verifiable`.
 - Para desligar o verifier: `"roles": { "verifier": { "enabled": false } }`.

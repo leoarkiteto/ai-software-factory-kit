@@ -243,6 +243,55 @@ test("new records the git HEAD as baseRef when available", () => {
   assert.equal(json(["show", data.id]).data.manifest.baseRef, head);
 });
 
+test("new records the branch and warns about uncommitted changes; completed notes a branch change", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fabwright-cli-branch-"));
+  const git = (...a) => execFileSync("git", ["-c", "user.email=t@example.com", "-c", "user.name=t", ...a], { cwd: dir, stdio: "pipe" });
+  const run = (...a) => spawnSync(cli, [...a, "--root", dir], { encoding: "utf8" });
+  try {
+    git("init", "-q", "-b", "trunk");
+    writeFileSync(join(dir, "a.txt"), "a\n");
+    git("add", "a.txt");
+    git("commit", "-q", "-m", "initial");
+    mkdirSync(join(dir, ".fabwright"));
+    writeFileSync(join(dir, ".fabwright", "config.json"), '{ "schemaVersion": 1 }\n');
+    writeFileSync(join(dir, "notes.txt"), "untracked\n");
+    const clean = run("new", "--title", "Clean", "--request", "r");
+    assert.equal(clean.stderr, "", ".fabwright/ and untracked files do not count");
+    writeFileSync(join(dir, "a.txt"), "b\n");
+    const dirty = run("new", "--title", "Dirty", "--request", "r");
+    assert.equal(dirty.status, 0);
+    assert.match(dirty.stdout.trim(), /^wf-\d{8}-dirty$/, "stdout is the ID alone");
+    assert.match(dirty.stderr, /1 tracked file\(s\) with uncommitted changes.*a\.txt/);
+
+    const id = clean.stdout.trim();
+    const path = join(dir, ".fabwright", "workflows", id, "manifest.json");
+    const m = JSON.parse(readFileSync(path, "utf8"));
+    assert.equal(m.branch, "trunk");
+    writeFileSync(path, JSON.stringify({ ...m, status: "integrating", artifacts: { finalReport: "r.md" } }));
+    git("checkout", "-q", "-b", "other");
+    assert.match(run("transition", id, "completed", "--reason", "done").stdout, /checkout is on other; the workflow started on trunk/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("review stores the findings to polish and prints the decision", () => {
+  const { data: { id } } = json(["new", "--title", "Polish", "--request", "r"]);
+  fs(["classify", id, "--file", file("c.json", { scores: scores({ scope: 1, components: 1, risk: 1, testing: 1, complexity: 1 }), confidence: "high", rationale: "r" })]);
+  const path = join(repo, ".fabwright", "workflows", id, "manifest.json");
+  const m = JSON.parse(readFileSync(path, "utf8"));
+  const task = { id: "T1", title: "t", role: "backend-worker", dependsOn: [], status: "completed", scope: { files: ["src/**"] }, acceptanceCriteria: ["a"] };
+  writeFileSync(path, JSON.stringify({ ...m, status: "reviewing", tasks: [task] }));
+  const rev = { schemaVersion: 1, kind: "code", reviewer: "fabwright:code-reviewer", attempt: 1, outcome: "APPROVED_WITH_WARNINGS",
+    independence: { independent: true, implementedBy: [] }, subject: { taskIds: ["T1"] }, validationStatus: { status: "passed" },
+    findings: [{ id: "F1", severity: "medium", category: "correctness", description: "d", evidence: "src/a.js:1", required: false, suggestedChange: "c", taskId: "T1" }] };
+  const r = json(["review", id, "--file", "-"], JSON.stringify(rev));
+  assert.equal(r.code, 0, r.err);
+  assert.equal(r.data.decision.action, "polish");
+  assert.deepEqual(JSON.parse(readFileSync(path, "utf8")).review.history[0].polish, [{ finding: "F1", taskId: "T1" }]);
+  assert.equal(fs(["transition", id, "executing", "--reason", "polish after review round 1: F1"]).code, 0);
+});
+
 test("a missing input file is a clean rejection, not a crash", () => {
   const { data } = json(["new", "--title", "Missing input", "--request", "x"]);
   const r = fs(["classify", data.id, "--file", join(repo, "nope.json")]);

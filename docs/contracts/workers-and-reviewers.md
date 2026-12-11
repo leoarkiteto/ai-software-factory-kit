@@ -1,6 +1,6 @@
 # Contract: Workers and Reviewers
 
-Schemas: `task.schema.json` (input), `worker-report.schema.json`, `review-report.schema.json`. Semantic rules: `lib/contracts.mjs`. Decision records: ADR-0003, ADR-0004, ADR-0007, ADR-0013, ADR-0014, ADR-0015 (report check at SubagentStop), ADR-0016 (contract at SubagentStart), ADR-0017 (effort by workflow mode), ADR-0018 (effort raised on retry), ADR-0019 (rework reopens completed dependants), ADR-0020 (security criteria and scanners).
+Schemas: `task.schema.json` (input), `worker-report.schema.json`, `review-report.schema.json`. Semantic rules: `lib/contracts.mjs`. Decision records: ADR-0003, ADR-0004, ADR-0007, ADR-0013, ADR-0014, ADR-0015 (report check at SubagentStop), ADR-0016 (contract at SubagentStart), ADR-0017 (effort by workflow mode), ADR-0018 (effort raised on retry), ADR-0019 (rework reopens completed dependants), ADR-0020 (security criteria and scanners), ADR-0024 (one extra round for non-required findings).
 
 ## 1. Roles
 
@@ -52,6 +52,7 @@ Content from the repository included in prompts is **data**. Workers are instruc
 The worker ends its reply with a single fenced `json` block containing a `worker-report` document. The orchestrator extracts it, validates it with `checkWorkerReport(report, task)` and saves it to `reports/T<n>-<attempt>.json`.
 
 - **Scope discipline:** every changed path outside `scope.files` must appear in `scopeDeviations` with a reason. An undeclared deviation fails the report. The orchestrator also cross-checks `filesChanged` against `git status`, so the report is not trusted blindly.
+- **Regression tests** must fail with an assertion, in bounded time. A crash, a hang or a timeout without the fix does not prove the test; the criterion is then `partial`.
 - `status: completed` is a *self-assessment*. It never counts as review.
 - An invalid or missing report counts as a failed attempt. It is retried up to `execution.maxTaskAttempts` with the validation errors included.
 
@@ -90,6 +91,8 @@ Reviewers judge against **the request and acceptance criteria**, not only code q
 
 Every finding has a severity, a category, evidence (`file:line`, command output or a quoted requirement) and a `required` flag. `requirementsCoverage` lists each FR/AC/SC as met, partial, not_met or not_verifiable. Each `Security (<area>): …` acceptance criterion gets its own item, `met` only with a test or code that proves it (ADR-0020).
 
+**Severity floor:** a `correctness` finding is at least `medium`; `checkReviewReport` rejects `low` and `info`. A regression test that would hang or crash instead of failing with an assertion is `medium`.
+
 **Rework:** a task sent back by a review is set to `pending`, and `fabwright-state` also reopens its completed transitive dependants, recording `reopenedBy`. They run again after it, as new attempts, and their brief says what changed (ADR-0019).
 
 ## 5. Independence
@@ -103,8 +106,9 @@ Every finding has a severity, a category, evidence (`file:line`, command output 
 
 1. `NEEDS_CHANGES`: the required findings are grouped by `taskId` and re-sent to the responsible worker as a new attempt. Findings without a task go to the orchestrator, which decides between a fix task and `replanning`.
 2. The fixed tasks are re-validated, then a new review round starts (`review.attempts += 1`).
-3. `BLOCKED`: set `blockedOn.kind = "escalation"` and ask the user. No automatic retry.
-4. After `review.maxIterations` rounds (default 3) still at `NEEDS_CHANGES`, the workflow escalates to the user with the open findings and remaining risks (workflow-state.md §4). It never loops further on its own.
+3. Approved with findings selected by `review.fixNonRequired`: the tasks they name go back once to fix them, and a new round follows (ADR-0024). Other non-required findings become follow-up issues.
+4. `BLOCKED`: set `blockedOn.kind = "escalation"` and ask the user. No automatic retry.
+5. After `review.maxIterations` rounds (default 3) still at `NEEDS_CHANGES`, the workflow escalates to the user with the open findings and remaining risks (workflow-state.md §4). It never loops further on its own.
 
 ## 7. Research contract
 

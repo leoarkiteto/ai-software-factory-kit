@@ -407,12 +407,41 @@
       "legend.lifecycle.success": "sucesso",
       "legend.lifecycle.failure": "falha / saída",
       "legend.lifecycle.neutral": "neutro",
-      "legend.lifecycle.final": "estado final"
+      "legend.lifecycle.final": "estado final",
+      "diagram.description.workflow": "Um diagrama de fluxo de trabalho gerado pelo Archify.",
+      "node.context.workflow": "Nó do fluxo",
+      "legend.workflow.frontend": "Interface do usuário",
+      "legend.workflow.backend": "Lógica do agente",
+      "legend.workflow.security": "Política",
+      "legend.workflow.messagebus": "Ação de ferramenta",
+      "legend.workflow.database": "Contexto / rastro",
+      "legend.workflow.cloud": "Serviço de nuvem",
+      "legend.workflow.external": "Sistema externo",
+      "legend.lifecycle.waiting": "em espera",
+      "legend.lifecycle.external": "externo",
+      "viewer.passport.explain": "Explicar",
+      "viewer.passport.explain.show": "Mostrar a explicação deste nó",
+      "viewer.passport.explanation": "Explicação",
+      "viewer.passport.explanation.back": "Explicação de {label}. Ative para voltar ao passaporte",
+      "viewer.passport.explanation.backLink": "Voltar ao passaporte",
+      "viewer.passport.drilldowns": "Diagramas filhos",
+      "viewer.passport.drilldowns.list": "Abrir um diagrama filho",
+      "viewer.passport.drilldowns.hint": "Ctrl+clique ou duplo clique abre a primeira entrada",
+      "viewer.passport.drilldowns.open": "Abrir {label}",
+      "viewer.passport.back": "Voltar ao pai",
+      "viewer.passport.back.aria": "Voltar ao diagrama pai",
+      "viewer.nav.back": "Voltar",
+      "viewer.nav.back.title": "Voltar ao diagrama pai",
+      "legend.change.added": "+ Adicionado",
+      "legend.change.modified": "~ Modificado",
+      "legend.change.removed": "− Removido",
+      "legend.change.unchanged": "Sem mudança"
     },
     "output": "workflow-states.pt-br.html",
     "animation": "trace",
     "visual_preset": "classic",
-    "quality_profile": "showcase"
+    "quality_profile": "showcase",
+    "feedback_links": false
   },
   "mainPath": [
     "classifying",
@@ -565,7 +594,7 @@
       "id": "reviewing-executing",
       "from": "reviewing",
       "to": "executing",
-      "label": "retrabalho"
+      "label": "retrabalho ou polish"
     },
     {
       "id": "reviewing-replanning",

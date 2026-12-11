@@ -84,6 +84,10 @@ any non-terminal status, or failed → cancelled   (user-approved only; final)
 
 `history[]` gets `{ at, from, to, reason }`. The reason is mandatory and must be specific ("review attempt 2 returned NEEDS_CHANGES: F1"), not "continuing".
 
+### Where the workflow started
+
+`fabwright-state new` records `baseRef` (the commit) and `branch` (absent on a detached HEAD or outside git). It warns on stderr when tracked files outside `.fabwright/` already have uncommitted changes, because reviews read the diff against `baseRef`. `transition completed` prints a note when the checkout is on another branch by then. Neither blocks: Fabwright does not switch branches itself.
+
 ## 3. Task DAG
 
 - `tasks[].dependsOn` must reference existing task IDs, and the graph must be acyclic (validated on every write).
@@ -100,6 +104,7 @@ any non-terminal status, or failed → cancelled   (user-approved only; final)
 - `review.attempts` counts review rounds, not individual reports. Code and architecture review in the same round share one attempt number.
 - `review.maxIterations` is copied from config when the workflow is created, so changing config later does not change a running workflow.
 - When `attempts == maxIterations` and the latest outcome is still `NEEDS_CHANGES`, the workflow does not start another round. It sets `blockedOn.kind = "escalation"`, records the open findings as `issues[]` with status `escalated`, and asks the user to decide (accept risk, replan, or stop).
+- **Polish (ADR-0024):** `fabwright-state review` stores in the round's history entry, as `polish`, the non-required findings that `review.fixNonRequired` selects. When all required reviews approved and there are any, the decision is `polish`, and `reviewing → executing` is allowed without a `NEEDS_CHANGES`. That transition sets `review.polishedRound`, so it happens once per workflow. After that, or when `attempts == maxIterations`, the decision is `integrate`. `integrating` is never refused because of these findings.
 - **Accepting risk:** `transition integrating --user-approved` waives the review-approval guard, but never the guard on all tasks being completed. The reason must name the accepted findings.
 - **Validation evidence:** a `passed` or `failed` validation result may carry `artifacts`, the repository-relative files or folders the command wrote (an e2e report, traces). `fabwright-state validation --artifact` checks that each exists and is not a protected path; Fabwright records them and never reads, copies or commits them.
 - **Completing with a pre-existing failure:** `transition completed` is refused while the latest result of any validation command is `failed`. It is allowed only with `--user-approved` **and** at least one issue with status `accepted_risk`, which records the failure the user accepted.
