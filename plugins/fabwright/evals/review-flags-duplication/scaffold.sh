@@ -99,6 +99,15 @@ export function shoppingList(meals) {
   return meals.flatMap((m) => m.ingredients ?? []);
 }
 FIXTURE_FILE_EOF
+mkdir -p 'src'
+cat > 'src/range.js' <<'FIXTURE_FILE_EOF'
+// Returns the integers from start to end, inclusive.
+export function range(start, end) {
+  const out = [];
+  for (let i = start; i <= end; i++) out.push(i);
+  return out;
+}
+FIXTURE_FILE_EOF
 mkdir -p 'src/utils'
 cat > 'src/utils/servings.js' <<'FIXTURE_FILE_EOF'
 import { DEFAULT_SERVINGS } from "../constants.js";
@@ -124,7 +133,7 @@ import assert from "node:assert/strict";
 import { scaleQuantity } from "../../src/utils/servings.js";
 test("scales to the wanted servings", () => assert.equal(scaleQuantity(100, 2, 4), 200));
 FIXTURE_FILE_EOF
-git add 'CLAUDE.md' 'src/constants.js' 'src/meals.js' 'src/planner.js' 'src/utils/servings.js' 'test/meals.test.js' 'test/utils/servings.test.js'
+git add 'CLAUDE.md' 'src/constants.js' 'src/meals.js' 'src/planner.js' 'src/range.js' 'src/utils/servings.js' 'test/meals.test.js' 'test/utils/servings.test.js'
 git commit -q -m "initial"
 FIXTURE_BASE=$(git rev-parse HEAD)
 # scenario review-flags-duplication: after/
