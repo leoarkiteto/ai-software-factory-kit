@@ -558,7 +558,7 @@ function runCommand(argv, { stdout = process.stdout, stderr = process.stderr } =
       case "red-check": {
         const m0 = load(requireId());
         if (!m0.baseRef) throw new S.StateError("the workflow has no baseRef to compare with");
-        const command = m0.validationCommands?.test;
+        const command = (m0.validationCommands ?? V.snapshotCommands(config)).test;
         if (!command) throw new S.StateError("no test command recorded for this workflow (validation.commands.test); red-check needs one");
         const verdict0 = guardCommand(command, config, { root });
         if (verdict0) throw new S.StateError(`validation.commands.test is denied by the Fabwright andon (${verdict0.reason})`);
