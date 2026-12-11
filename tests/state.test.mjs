@@ -11,6 +11,8 @@ const task = (id, dependsOn = [], files = [`src/${id}/**`], role = "backend-work
   ({ id, title: `task ${id}`, role, dependsOn, status: "pending", scope: { files }, acceptanceCriteria: ["works"] });
 const wf = () => S.createWorkflow({ title: "Add partial refunds", request: "Allow partial refunds", config, now: T0 });
 const go = (m, to, extra = {}, c = config) => S.transition(m, to, { reason: `to ${to}`, ...extra }, c);
+// (Re)record the final report: it must postdate the last issue, validation and verifier change.
+const report = (m) => S.setArtifact(m, "finalReport", ".fabwright/workflows/x/final-report.md");
 
 function classified(mode, over = {}) {
   const sc = { quick: scores(), standard: scores({ scope: 1, components: 1, risk: 1, testing: 1, complexity: 1 }), full_spec: scores({ architecturalImpact: 2 }) }[mode];
@@ -445,7 +447,9 @@ test("completion requires a final report and no failing validation", () => {
   m = S.addValidation(m, { kind: "test", command: "npm test", status: "failed", exitCode: 1 });
   assert.throws(() => go(m, "completed"), /validation failing: npm test/);
   m = S.addValidation(m, { kind: "test", command: "npm test", status: "passed", exitCode: 0 });
-  assert.equal(go(m, "completed").status, "completed");
+  assert.throws(() => go(m, "completed"), /final report predates later changes: 2 new validation result\(s\)/);
+  assert.match(S.nextAction(m, config).detail, /final report is out of date/);
+  assert.equal(go(report(m), "completed").status, "completed");
 });
 
 test("a pre-existing validation failure can be accepted by the user, recorded as accepted_risk", () => {
@@ -461,7 +465,7 @@ test("a pre-existing validation failure can be accepted by the user, recorded as
   m = S.addIssue(m, { severity: "medium", source: "orchestrator: final validation", description: "pre-existing failure in finance tests" });
   assert.throws(() => go(m, "completed", { userApproved: true }), /accepted_risk/);
   m = S.setIssueStatus(m, "I1", "accepted_risk", "user accepted: fails on the base commit, unrelated");
-  assert.equal(go(m, "completed", { userApproved: true }).status, "completed");
+  assert.equal(go(report(m), "completed", { userApproved: true }).status, "completed");
 });
 
 test("issues can be resolved or accepted, with a reason", () => {
@@ -572,7 +576,7 @@ test("verifier criteria make next say verify, and completion waits for a run", (
   const done = S.addVerification(m, fix(vrun("V1", [{ ref: "AC-2", status: "observed", evidence: ev("V1"), detail: "three items" }])));
   assert.equal(S.nextAction(done, withVerifier).action, "integrate");
   assert.deepEqual(done.artifacts.verification, [`.fabwright/workflows/${m.id}/evidence/V1.md`]);
-  assert.equal(go(done, "completed", {}, withVerifier).status, "completed");
+  assert.equal(go(report(done), "completed", {}, withVerifier).status, "completed");
 });
 
 test("a not_observed outcome opens an issue and blocks completion until fixed or accepted", () => {
@@ -588,7 +592,7 @@ test("a not_observed outcome opens an issue and blocks completion until fixed or
   assert.throws(() => go(resolved, "completed", {}, withVerifier), /did not observe/);
   v = S.setIssueStatus(v, "I1", "accepted_risk", "user accepted: seed data differs locally");
   assert.throws(() => go(v, "completed", {}, withVerifier), /--user-approved/);
-  assert.equal(go(v, "completed", { userApproved: true }, withVerifier).status, "completed");
+  assert.equal(go(report(v), "completed", { userApproved: true }, withVerifier).status, "completed");
 });
 
 test("a run recorded before the workflow re-entered integrating does not count", () => {
@@ -598,7 +602,7 @@ test("a run recorded before the workflow re-entered integrating does not count",
   assert.equal(S.nextAction(v, withVerifier).action, "verify");
   assert.throws(() => go(v, "completed", {}, withVerifier), /has not run since/);
   v = S.addVerification(v, fix(vrun("V2", [{ ref: "AC-2", status: "observed", evidence: ev("V2") }])));
-  assert.equal(go(v, "completed", {}, withVerifier).status, "completed");
+  assert.equal(go(report(v), "completed", {}, withVerifier).status, "completed");
 });
 
 test("a blocked run needs the user's approval to complete", () => {
@@ -607,7 +611,7 @@ test("a blocked run needs the user's approval to complete", () => {
   const v = S.addVerification(m, fix(vrun("V1", [], { status: "blocked", blockedReason: "connection refused at http://localhost:3000/" })));
   assert.match(S.nextAction(v, withVerifier).detail, /blocked \(connection refused/);
   assert.throws(() => go(v, "completed", {}, withVerifier), /was blocked/);
-  assert.equal(go(v, "completed", { userApproved: true }, withVerifier).status, "completed");
+  assert.equal(go(report(v), "completed", { userApproved: true }, withVerifier).status, "completed");
 });
 
 test("verifier runs are checked: sequence, note path, refs, evidence and fields fabwright-state owns", () => {

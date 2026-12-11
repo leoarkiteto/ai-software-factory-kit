@@ -69,7 +69,7 @@ The worker ends its reply with a single fenced `json` block containing a `worker
 
 **Input:**
 
-- the original request, verbatim;
+- the original request: the path of `request.md`, which holds it verbatim;
 - the spec (or the task's acceptance criteria in STANDARD/QUICK);
 - the plan;
 - the diff against `manifest.baseRef`;

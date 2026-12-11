@@ -163,6 +163,11 @@ test("worker report must declare files outside task scope", () => {
   const declared = { ...strayed, scopeDeviations: [{ path: "src/ledger/index.ts", reason: "export needed helper" }] };
   assert.deepEqual(checkWorkerReport(declared, task), []);
   assert.ok(checkWorkerReport({ ...report, taskId: "T9" }, task).some((e) => e.message.includes("expected T1")));
+  // A scope that escapes brackets is named as the cause.
+  const escaped = { ...task, scope: { files: ["app/recipes/[[]slug]/page.tsx"] } };
+  const page = { ...report, filesChanged: [{ path: "app/recipes/[slug]/page.tsx", change: "modified" }], scopeDeviations: [] };
+  assert.ok(checkWorkerReport(page, escaped).some((e) => /escapes brackets/.test(e.message)));
+  assert.deepEqual(checkWorkerReport(page, { ...task, scope: { files: ["app/recipes/[slug]/page.tsx"] } }), []);
 });
 
 test("requirement IDs accept Fabwright and Spec Kit forms", () => {

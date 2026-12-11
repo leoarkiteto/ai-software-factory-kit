@@ -56,6 +56,9 @@ export function isProtected(rel, config) {
 
 const MANIFEST = /^\.fabwright\/workflows\/[^/]+\/manifest\.json$/;
 export const isManifest = (rel) => MANIFEST.test(stripWorktree(rel));
+// The request as the user gave it; written once by fabwright-state new.
+const REQUEST = /^\.fabwright\/workflows\/[^/]+\/request\.md$/;
+export const isRequestFile = (rel) => REQUEST.test(stripWorktree(rel));
 export const isFabwrightConfig = (rel) => stripWorktree(rel) === ".fabwright/config.json";
 
 // ---------------------------------------------------------------------------
@@ -305,6 +308,7 @@ export function guardCommand(command, config, { root } = {}) {
     for (const target of [...redirects, ...(writes ? ws.slice(1) : [])]) {
       const rel = root ? relPath(root, target) : target.replace(/^\.\//, "");
       if (rel && isManifest(rel)) return deny("manifest-write", `writing ${rel} directly; workflow state changes go through fabwright-state`);
+      if (rel && isRequestFile(rel)) return deny("request-write", `writing ${rel}; the user's request is never edited`);
     }
     if (root) {
       for (const w of ws.slice(1)) {
@@ -346,6 +350,9 @@ export function guardFile(toolName, toolInput, config, root, { manifestGuard = t
   }
   if (manifestGuard && WRITE_TOOLS.has(toolName) && isManifest(rel)) {
     return { decision: "deny", rule: "manifest-write", reason: `${rel} is written only by fabwright-state; use the fabwright-state command for this change` };
+  }
+  if (manifestGuard && WRITE_TOOLS.has(toolName) && isRequestFile(rel)) {
+    return { decision: "deny", rule: "request-write", reason: `${rel} is the user's request as given to fabwright-state new; it is never edited` };
   }
   return null;
 }

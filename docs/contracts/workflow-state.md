@@ -12,6 +12,7 @@ Enforcement: schema validation in `lib/schema.mjs`; transition rules in `lib/sta
 └── workflows/
     └── wf-YYYYMMDD-<slug>/
         ├── manifest.json        # machine state (single source of truth)
+        ├── request.md           # the request verbatim, written once by `new`; briefs point here
         ├── classification.md    # human-readable rationale
         ├── discovery-brief.md   # FULL-SPEC only: input to discovery
         ├── discovery-summary.md # FULL-SPEC only: Fabwright's digest of discovery
@@ -86,7 +87,17 @@ any non-terminal status, or failed → cancelled   (user-approved only; final)
 
 ### Where the workflow started
 
-`fabwright-state new` records `baseRef` (the commit) and `branch` (absent on a detached HEAD or outside git). It warns on stderr when tracked files outside `.fabwright/` already have uncommitted changes, because reviews read the diff against `baseRef`. `transition completed` prints a note when the checkout is on another branch by then. Neither blocks: Fabwright does not switch branches itself.
+`fabwright-state new` records `baseRef` (the commit) and `branch` (absent on a detached HEAD or outside git), and writes the request, verbatim, to `request.md` (`artifacts.request`). Worker and review briefs point to that file instead of repeating the request; hooks deny edits to it as they do for the manifest. It warns on stderr when tracked files outside `.fabwright/` already have uncommitted changes, because reviews read the diff against `baseRef`. `transition completed` prints a note when the checkout is on another branch by then. Neither blocks: Fabwright does not switch branches itself.
+
+### The final report must be current
+
+Recording the `finalReport` artifact also records `reportBasis`: each issue's status and the number of validation results and verifier runs at that moment. `transition completed` is refused when:
+
+- anything in that basis changed since (an issue added or its status changed, a new validation result, a new verifier run): the report was written before the last decision, so it is rewritten and recorded again. `next` says so too;
+- the report file is missing;
+- the report does not mention an unresolved issue (`open`, `accepted_risk` or `escalated`) by its ID.
+
+The header and the tables stay the model's text; these checks catch a report written before a refused completion (for example "Status: COMPLETED" while a failing build waits for the user).
 
 ## 3. Task DAG
 

@@ -6,8 +6,8 @@
 - See the change with `git diff <baseRef>` run as written from your working directory, which is the repository root (not `git -C <path>`).
 - Implemented by (copy into `independence.implementedBy`): <agents from task assignments>
 
-## Original request (verbatim)
-> <request>
+## Original request
+Read `.fabwright/workflows/<workflowId>/request.md`: the request exactly as the user gave it. (Give this path; do not paste the request here.)
 
 ## Requirements and acceptance criteria
 <Spec path plus the FR/NFR/AC/SC list; or the plan's inline requirements; or the QUICK task's acceptance criteria>

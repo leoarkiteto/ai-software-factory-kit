@@ -19,7 +19,7 @@ Write `.fabwright/workflows/<id>/inbox/tasks.json`:
 ```json
 [{ "id": "T1", "title": "<imperative, ≤ 80 chars>", "role": "<closest worker role, e.g. backend-worker>",
    "dependsOn": [], "status": "pending",
-   "scope": { "files": ["<paths or globs you will modify>"] },
+   "scope": { "files": ["<paths or globs you will modify: **, * and ? only; brackets are literal, so app/[slug]/page.tsx is written as it is>"] },
    "acceptanceCriteria": ["<observable outcome 1>", "..."] }]
 ```
 
@@ -69,9 +69,9 @@ fabwright-state transition <id> integrating --reason "..."
   - **fix it here**: a scope extension the user approves. Add a task, re-validate, then `fabwright-state issue-status <id> I<n> --status resolved --resolution 'fixed in T<k>'`;
   - **accept it**: `fabwright-state issue-status <id> I<n> --status accepted_risk --resolution 'user accepted: <their words>'`, then complete with `--user-approved`. The CLI refuses completion with failing validation unless both are done.
 - Mark every issue this workflow fixed as `resolved` (`issue-status … --resolution '<task or file>'`), so the manifest matches the final report.
-- Write `.fabwright/workflows/<id>/final-report.md` from `fabwright-state guide templates/final-report`. Keep it short for QUICK.
+- Write `.fabwright/workflows/<id>/final-report.md` from `fabwright-state guide templates/final-report` only once every decision above is made: no failing validation waiting for the user, no open verifier question. Keep it short for QUICK.
 - `fabwright-state artifact <id> finalReport .fabwright/workflows/<id>/final-report.md`
-- `fabwright-state transition <id> completed --reason "<validation summary>"`
+- `fabwright-state transition <id> completed --reason "<validation summary>"`. If it is refused, the report is out of date: after the decision, rewrite it and record the artifact again. The CLI refuses a report older than the last issue, validation or verifier change, or one that leaves out an unresolved issue ID.
 - Give the user a 3–6 line summary: what changed, files, validation results, anything not verified.
 
 ## Escalation

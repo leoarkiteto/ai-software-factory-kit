@@ -37,7 +37,7 @@ Every handler **fails open**. An internal error turns into a `systemMessage` vis
 | Command guard | `hooks.commandGuard` | `Bash` | The rules in §3.1 |
 | Protected paths | `hooks.commandGuard` | `Read`, `Edit`, `Write`, `MultiEdit`, `NotebookEdit`, and path arguments of `Bash` commands | Paths that match `security.protectedPaths` (default `.env`, `.env.*`, `**/*.pem`, `**/*.key`, `**/secrets/**`, `**/credentials*`). `.env.example`, `.sample`, `.template`, `.dist` and `.defaults` stay readable. Paths outside the repository are left to Claude Code's permissions |
 | Browser guard | `hooks.commandGuard` | Playwright MCP browser tools, `mcp__<server>__browser_*` under any server name | Every caller but `roles.verifier.agent` (default `fabwright:verifier`), including the main session; `browser_evaluate`, `browser_run_code_unsafe`, `browser_file_upload`, `browser_tabs` and `browser_install`; `browser_navigate` to a URL outside `verification.allowedOrigins`; a `filename` outside the active workflow's `evidence/` folder or on a protected path (ADR-0023). Links clicked, redirects and the page's own requests are not checked |
-| Manifest writes | `hooks.manifestValidation` | `Edit`, `Write`, `MultiEdit`, and `Bash` redirections or write commands (`tee`, `cp`, `mv`, `sed -i`, …) | Direct writes to `.fabwright/workflows/*/manifest.json`. `fabwright-state` is the only writer. Reads are allowed |
+| Manifest writes | `hooks.manifestValidation` | `Edit`, `Write`, `MultiEdit`, and `Bash` redirections or write commands (`tee`, `cp`, `mv`, `sed -i`, …) | Direct writes to `.fabwright/workflows/*/manifest.json` and `.fabwright/workflows/*/request.md`. `fabwright-state` is the only writer. Reads are allowed |
 
 ### 3.1 Command guard rules
 
