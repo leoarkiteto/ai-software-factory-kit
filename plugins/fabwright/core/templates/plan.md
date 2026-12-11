@@ -12,6 +12,7 @@ Workflow: `<id>` · Mode: <STANDARD|FULL-SPEC> · Spec: <link, or "inline below"
 ## Requirements (STANDARD: inline spec. FULL-SPEC: reference the spec instead.)
 - **FR-1:** …
 - **AC-1** (FR-1): Given … when … then …
+<When the change involves state with a lifecycle (ref, cache, session flag): one AC per relevant transition, including the same entity coming back. See `workflows/decomposition`, "State with a lifecycle".>
 
 ## Approach
 <The chosen design. Mention rejected alternatives only when the choice is not obvious.>
@@ -43,7 +44,7 @@ Illustrative only: the text of this plan is the plan of record. If a diagram dis
 |---|---|---|---|
 
 ## Validation strategy
-<Which configured commands run when; new tests required; how each AC is verified. If criteria are `verified by verifier`, list them and say that the app must be running at `verification.baseUrl` when the workflow reaches integrating.>
+<Which configured commands run when; new tests required; how each AC is verified. If criteria are `verified by verifier`, list them and say that the app must be running at `verification.baseUrl` when the workflow reaches integrating. If `baseUrl` is not set, write the URL the user gave with the plan approval, or that they chose to go on without the verifier.>
 
 ## Risks
 | Risk | Mitigation |

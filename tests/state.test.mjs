@@ -363,6 +363,51 @@ test("integration requires approved, independent reviews per policy", () => {
   assert.equal(go(ok, "integrating").status, "integrating");
 });
 
+// ADR-0024: an approved round goes back once to fix selected non-required findings.
+test("polishableFindings follows review.fixNonRequired", () => {
+  const m = standardExecuting();
+  const f = (id, over = {}) => ({ id, severity: "medium", category: "correctness", required: false, suggestedChange: "x", taskId: "T1", ...over });
+  const report = { findings: [f("F1"), f("F2", { required: true }), f("F3", { suggestedChange: undefined }), f("F4", { severity: "low", category: "conventions" }),
+    f("F5", { taskId: undefined }), f("F6", { taskId: "T9" }), f("F7", { severity: "info", category: "testing" }), f("F8", { suggestedChange: " " })] };
+  const ids = (fixNonRequired) => S.polishableFindings(m, report, resolveConfig({ schemaVersion: 1, review: { fixNonRequired } }).config).map((p) => p.finding);
+  assert.equal(config.review.fixNonRequired, "with_suggested_change");
+  assert.deepEqual(S.polishableFindings(m, report, config), [{ finding: "F1", taskId: "T1" }]);
+  assert.deepEqual(ids("never"), []);
+  assert.deepEqual(ids("always"), ["F1", "F3", "F4", "F8"]);
+  assert.ok(resolveConfig({ schemaVersion: 1, review: { fixNonRequired: "sometimes" } }).errors.length);
+});
+
+test("an approved round with polishable findings goes back once, then integrates", () => {
+  const polish = [{ finding: "F1", taskId: "T1" }];
+  let m = go(completeAll(standardExecuting()), "reviewing");
+  m = S.addReview(m, { ...review(1, "APPROVED_WITH_WARNINGS"), polish });
+  assert.equal(S.nextAction(m, config).action, "polish");
+  assert.match(S.reviewDecision(m, config).detail, /F1 \(T1\)/);
+  assert.equal(go(m, "integrating").status, "integrating", "a recommendation, not a gate");
+  m = go(m, "executing");
+  assert.equal(m.review.polishedRound, 1);
+  m = S.updateTask(m, "T1", { status: "pending" }, config);
+  assert.equal(m.tasks[1].reopenedBy, "T1", "dependants are reopened, as in any rework");
+  m = go(completeAll(m), "reviewing");
+  m = S.addReview(m, { ...review(2, "APPROVED_WITH_WARNINGS"), polish });
+  assert.equal(S.reviewDecision(m, config).action, "integrate", "only once");
+  assert.throws(() => go(m, "executing"), /no findings to polish/);
+});
+
+test("polish gives way to required changes, missing reviews and the round limit", () => {
+  const polish = [{ finding: "F1", taskId: "T1" }];
+  const base = go(completeAll(standardExecuting()), "reviewing");
+  const nc = S.addReview(base, { ...review(1, "NEEDS_CHANGES"), polish });
+  assert.equal(S.reviewDecision(nc, config).action, "rework");
+  assert.equal(go(nc, "executing").review.polishedRound, undefined, "rework does not use up the polish");
+  const one = { ...base, review: { ...base.review, maxIterations: 1 } };
+  assert.equal(S.reviewDecision(S.addReview(one, { ...review(1, "APPROVED_WITH_WARNINGS"), polish }), config).action, "integrate", "at the limit it integrates, never escalates");
+  const notIndependent = S.addReview(base, { ...review(1, "APPROVED_WITH_WARNINGS", "code", false), polish });
+  assert.equal(S.reviewDecision(notIndependent, config).action, "escalate");
+  const risky = { ...base, classification: { ...base.classification, scores: { ...base.classification.scores, risk: 2 } } };
+  assert.equal(S.reviewDecision(S.addReview(risky, { ...review(1, "APPROVED_WITH_WARNINGS"), polish }), config).action, "await_reviews");
+});
+
 test("architecture review is awaited when required", () => {
   let m = go(classified("standard", { risk: 2 }), "planning");
   m = go(S.setTasks(m, [task("T1")]), "executing");

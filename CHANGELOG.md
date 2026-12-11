@@ -9,9 +9,20 @@ Evidence for each release (evals, real sessions, costs) is in the [testing guide
 ### Added
 
 - MIT license.
+- An approved review's non-required findings can be fixed before the workflow ends: by default, findings of severity `medium` or worse with a suggested change go back to their task once, followed by a new review round. This can add a worker run and a review to a workflow; `"review": { "fixNonRequired": "never" }` turns it off ([ADR-0024](docs/adr/0024-fix-non-required-findings-in-one-extra-round.md)).
+- `fabwright-state new` records the current branch and warns about uncommitted changes to tracked files, which the review would read as part of the workflow's diff.
+
+### Changed
+
+- A review report with a `correctness` finding rated `low` or `info` is rejected: wrong behaviour is at least `medium`.
+- Regression tests must fail with an assertion in bounded time. A hang or a crash no longer counts as proof.
+- Plans need a criterion per transition when a change involves state with a lifecycle (login, logout, the same user again, another user), and the QA worker derives edge cases from the requirement.
+- A missing `verification.baseUrl` no longer leads to skipping the verifier: the plan approval asks for the URL.
+- The orchestrator stays on the checked-out branch unless you or the repository's instructions ask for another.
 
 ### Fixed
 
+- The final report's follow-up request was always in Portuguese. It now uses the report's language.
 - A FULL-SPEC workflow can no longer skip discovery and specification: `fabwright-state` refuses `planning` and `executing` until both are done. This was only a prompt rule before. A workflow that escalates to FULL-SPEC now goes `replanning → discovering`.
 
 ## [0.9.0-beta] - 2026-12-06

@@ -31,7 +31,7 @@ Follow `fabwright-state guide workflows/specification`. Choose a provider (Spec 
 - Write `plan.md` from `fabwright-state guide templates/plan`. With Spec Kit, extend the `plan.md` you started in specification and keep its supplements and mapping sections. Define interfaces and contracts **before** the tasks that use them, so that parallel tasks have a stable contract.
 - Decompose the plan (`fabwright-state guide workflows/decomposition`). Every `FR` must be referenced by at least one task.
 - **Plan review:** follow "Plan review" in `fabwright-state guide workflows/review` (`fabwright-state plan-review`). Resolve required findings before asking for approval.
-- Get the user's approval of the plan, then `transition executing --reason "plan approved by user"`.
+- Get the user's approval of the plan (if it has verifier criteria and `verification.baseUrl` is not set, ask for the URL in the same message: `workflows/verification`, "No `baseUrl` yet"), then `transition executing --reason "plan approved by user"`.
 
 ## 5. Execute
 

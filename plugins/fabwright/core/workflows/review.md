@@ -33,21 +33,32 @@ Runs an independent review round while the workflow is `reviewing`. It also cove
    |---|---|
    | `await_reviews` | A required review kind is still missing. Run it now. |
    | `integrate` | Record the follow-ups (below), then `fabwright-state transition <id> integrating --reason "review round <n>: <outcomes>"` |
+   | `polish` | Approved, with findings worth fixing now. See "Polish" below |
    | `rework` | See "Rework" below |
    | `escalate` | See "Escalation" below |
 
 ## Follow-ups (non-required findings)
 
-A review can pass with findings that were not required, for example in `APPROVED_WITH_WARNINGS`. They must not exist only in the final report's prose. Before moving to `integrating`, record each non-required finding of the **last round** with severity `medium` or `low` as an open issue, one call each:
+A review can pass with findings that were not required, for example in `APPROVED_WITH_WARNINGS`. They must not exist only in the final report's prose. Before moving to `integrating`, record each non-required finding of the **last round** with severity `low` or worse as an open issue, one call each:
 
 `fabwright-state issue <id> --severity <s> --source "<reviewer> round <n> <F-id>" --description "<the finding, with its file:line>"`
 
 Skip `info` findings, and findings that a later round shows as already fixed. The final report lists these issues by ID with a ready-to-use follow-up request (see the final report template).
 
+## Polish
+
+`polish` means every required review approved the change, and `review.fixNonRequired` selected non-required findings to fix before integrating (by default: `medium` or worse, with a `suggestedChange` and a `taskId`). It saves the user a second workflow for a small fix. It happens **once per workflow** and uses one round of `review.maxIterations` (ADR-0024). You do not need to ask the user.
+
+1. Check each listed finding. If its fix needs a file outside the task's `scope.files`, or a decision about behaviour the plan does not settle, it is a follow-up, not a polish. If none is left, go to `integrating` as for `integrate`, and say why in the `--reason`.
+2. Record the round's other non-required findings as issues now ("Follow-ups" above): the next round may not repeat them.
+3. `fabwright-state transition <id> executing --reason "polish after review round <n>: <finding IDs>"`
+4. Follow "Rework" from step 2, with the polished findings in place of the required ones. Tell the worker to make only those changes.
+5. In the next review brief, list the polished findings under "Previous review rounds". Whatever that round leaves non-required becomes a follow-up.
+
 ## Rework
 
 1. `fabwright-state transition <id> executing --reason "review round <n> NEEDS_CHANGES: <required finding IDs>"`
-2. For each task with required findings: `fabwright-state task <id> <T> --status pending`. Its next brief carries those findings verbatim in "Previous attempt feedback".
+2. For each task with required findings: `fabwright-state task <id> <T> --status pending`. Its next brief carries those findings verbatim in "Previous attempt feedback". Add the same task's non-required findings of severity `medium` that have a `suggestedChange`, marked as not required: the task runs again anyway. Do not reopen a task only for those.
    - The CLI also reopens the task's completed transitive dependants (for example the integration task that tested it) and prints `reopened dependants: …`. They run again after it, with `reopenedBy` set; brief them as in `execution.md` ("Reopened dependants"). Do not set them back to `completed` without running them.
 3. Required findings that have no `taskId`: if a fix fits inside an existing task's scope, attach the finding to that task. Otherwise, go to replanning and add a fix task.
 4. Continue with `execution.md`. When the tasks complete, a new review round starts. The CLI enforces the limit of `review.maxIterations` rounds (default 3).

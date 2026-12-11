@@ -85,6 +85,7 @@ flowchart TD
     RV --> CR["code-reviewer (sempre)<br/>+ architecture-reviewer (em caso de risco)"]
     CR --> D{"Decisão"}
     D -- "NEEDS_CHANGES,<br/>restam rodadas" --> E
+    D -- "APPROVED, com achados<br/>que vale corrigir (uma vez)" --> E
     D -- "limite de rodadas atingido,<br/>ou BLOCKED" --> U3[/"⏸ Escalonamento: aceitar o risco,<br/>replanejar ou parar"/]
     D -- "APPROVED<br/>(com ou sem avisos)" --> FU["Registrar achados não obrigatórios<br/>como issues em aberto"]
     FU --> IN(["integrating"])
@@ -96,6 +97,7 @@ flowchart TD
 
 - A execução e a revisão são detalhadas no §5.
 - O limite de rodadas é `review.maxIterations`, 3 por padrão.
+- Uma mudança aprovada pode voltar uma vez para corrigir achados não obrigatórios, para que você não precise de um segundo workflow só para isso. `review.fixNonRequired` controla esse comportamento ([configuração](configuration.pt-br.md)).
 - Um critério de aceite não atendido bloqueia a conclusão, a menos que você o aceite.
 
 ## 4. FULL-SPEC
@@ -159,6 +161,8 @@ flowchart TD
     CHK -- sim --> SUB["fabwright-state review<br/>imprime a decisão"]
     SUB -- rework --> RW["Tarefas com achados obrigatórios<br/>voltam para pending, com suas<br/>dependentes já concluídas"]
     RW --> N
+    SUB -- polish --> PO["Tarefas com os achados não obrigatórios<br/>selecionados voltam para pending, com suas<br/>dependentes já concluídas (uma vez)"]
+    PO --> N
     SUB -- integrate --> IN(["integrating"])
     SUB -- escalate --> ESC[/"⏸ Escalonamento"/]
 ```
@@ -185,7 +189,7 @@ stateDiagram-v2
     executing --> reviewing
     executing --> integrating
     executing --> replanning
-    reviewing --> executing: retrabalho
+    reviewing --> executing: retrabalho ou polish
     reviewing --> replanning
     reviewing --> integrating
     replanning --> discovering: escalou para FULL-SPEC

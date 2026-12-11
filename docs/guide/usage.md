@@ -107,14 +107,14 @@ When a change spans several components, or changes an interface, a state machine
 - open issues with their severity;
 - anything the orchestrator had to do itself.
 
-The workflow never commits, pushes or deploys. It tells you what is ready and leaves it to you.
+The workflow never commits, pushes or deploys, and it stays on the branch you have checked out unless you or the repository's `CLAUDE.md` ask for another one. If tracked files have uncommitted changes when you start, it warns you, because the review would read them as part of the change. It tells you what is ready and leaves it to you.
 
 ## After completion: follow-ups
 
-A workflow can complete with open issues, for example review findings that were not required. They are recorded in the manifest (`fabwright-state show <id>`) and listed in the final report with a ready-to-paste request.
+A workflow can complete with open issues, for example review findings that were not required and were not fixed in the extra round ([configuration](configuration.md)). They are recorded in the manifest (`fabwright-state show <id>`) and listed in the final report with a ready-to-paste request.
 
 - A `completed` workflow is final. `/fabwright:resume` does not reopen it.
-- **To fix the follow-ups with the Fabwright**, commit (or stash) the finished change first, so the new workflow's diff holds only the fixes. Then start a new workflow that names them, for example `/fabwright:start Corrigir as issues I1, I2 do workflow wf-…: …`. It is classified like any request, usually QUICK. You get validation, the guards and, when risk calls for it, a review.
+- **To fix the follow-ups with the Fabwright**, commit (or stash) the finished change first, so the new workflow's diff holds only the fixes. Then start a new workflow that names them, for example `/fabwright:start Fix issues I1, I2 from workflow wf-…: …`. It is classified like any request, usually QUICK. You get validation, the guards and, when risk calls for it, a review.
 - **To fix them without the Fabwright**, ask Claude directly, without a slash command. That is fine for small changes, but no workflow is active, so nothing is tracked, the guards are inactive, and there is no independent review.
 
 ## Running a workflow in its own worktree

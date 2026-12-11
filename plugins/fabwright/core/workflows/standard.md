@@ -23,7 +23,7 @@ Decompose the work into tasks (`fabwright-state guide workflows/decomposition`) 
 
 ## 4. Approval
 
-Show the user the plan summary and the task table, then `block --kind user_approval`. When they approve: `fabwright-state transition <id> executing --reason "plan approved by user"`. If they request changes, revise and ask again.
+Show the user the plan summary and the task table, then `block --kind user_approval`. If criteria are marked `verified by verifier` and `verification.baseUrl` is not set, ask for the URL in the same message (`workflows/verification`, "No `baseUrl` yet"). When they approve: `fabwright-state transition <id> executing --reason "plan approved by user"`. If they request changes, revise and ask again.
 
 ## 5. Execute
 

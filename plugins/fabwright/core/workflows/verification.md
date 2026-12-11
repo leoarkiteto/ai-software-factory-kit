@@ -19,10 +19,12 @@ Write each criterion so it can be followed without guessing: `<label>: <what the
 
 If the conditions do not hold, do not mark criteria for the verifier. They are checked another way or reported `not_verifiable`.
 
+**No `baseUrl` yet.** A missing `verification.baseUrl` is not a reason to skip the verifier, and not one of the conditions above. Mark the criteria, and ask together with the plan approval (STANDARD and FULL-SPEC), naming what you would check: "I can check <criteria> in the browser if the app is running when the code is ready. At which URL, and does the page need a signed-in session?" Write the answer in the plan's Validation strategy. If the user prefers to go without it, remove the `verified by verifier` mark from those criteria, record the tasks again, and report them `not_verifiable` with "the user chose to go on without the verifier". In QUICK there is no plan approval: ask at step 2 of the procedure.
+
 ## Procedure (in integrating, when `next` says `verify`)
 
 1. **Run final validation first** (QUICK step 6), so the verifier looks at the code as it will be reported.
-2. **Find the app.** `verification.baseUrl` from `fabwright-state config`. If it is not set, ask the user for the URL where the app is running, and suggest they set it in `.fabwright/config.json` (`block --kind user_input`). Never start the app yourself: no `npm run dev`, no background servers.
+2. **Find the app.** `verification.baseUrl` from `fabwright-state config`. If it is not set, use the URL the user gave with the plan approval (the plan's Validation strategy). If there is none, ask the user for the URL where the app is running, and suggest they set it in `.fabwright/config.json` (`block --kind user_input`). Never start the app yourself: no `npm run dev`, no background servers.
 3. **Write the brief** from `fabwright-state guide templates/verifier-brief`. The run id is `V<n>`, one more than the runs recorded (`fabwright-state show <id> --json`, `verification`). List every criterion marked `verified by verifier` with its steps, and give each one an evidence slug, for example `ac-4`.
 4. **Dispatch** one Agent call: `subagent_type`, `model` and `effort` from `fabwright-state route verifier <id>` (omit `model` or `effort` when `route` says so), `prompt` the filled brief.
 5. **Save the note unchanged** with the Write tool to `.fabwright/workflows/<id>/evidence/V<n>.md`, whatever its status.

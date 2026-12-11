@@ -36,6 +36,12 @@ These apply whenever you read or change code yourself: QUICK, a task you take on
 - **End-to-end suites (`validation.commands.e2e`)** run like any other configured command. The command starts and stops what it needs: never start a dev server, database or simulator yourself, and never leave one running. If it fails, you may rerun it once, recording both results. Never edit or skip a test to make the suite pass unless a task's scope covers that test. When the run wrote reports, traces or screenshots, record them with `--artifact <path>` (`fabwright-state validation <id> --kind e2e … --artifact playwright-report`).
 - If a needed command is denied, do not try another form of it. Tell the user which command you need and why, and wait.
 
+## Branches and the user's checkout
+
+- Work on the branch that is checked out. **Do not create or switch branches** unless the user, or the repository's own instructions (`CLAUDE.md`), ask for it. Build output and generated files of another branch make validation fail for reasons that have nothing to do with the change.
+- If they do ask for a branch, say which one before you create it, and do it before the first code change. Do not switch back at the end: the workflow does not commit, so its changes would move along. In the final summary, name the branch the changes are on and the one the workflow started from (`branch` in `fabwright-state show <id> --json`).
+- Never stash, commit or discard changes that were there before the workflow.
+
 ## Honesty
 
 - Never report a check as passed unless you ran it and saw it pass. Record an unconfigured kind as `fabwright-state validation <id> --kind lint --status skipped`, with no command, and the CLI records it as "lint: not configured". To see a command's exit code, read it from the tool result rather than appending `; echo $?`.

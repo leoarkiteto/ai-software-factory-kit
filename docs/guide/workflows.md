@@ -85,6 +85,7 @@ flowchart TD
     RV --> CR["code-reviewer (always)<br/>+ architecture-reviewer (on risk)"]
     CR --> D{"Decision"}
     D -- "NEEDS_CHANGES,<br/>rounds left" --> E
+    D -- "APPROVED, with findings<br/>worth fixing (once)" --> E
     D -- "round limit reached,<br/>or BLOCKED" --> U3[/"⏸ Escalation: accept the risk,<br/>replan, or stop"/]
     D -- "APPROVED<br/>(with or without warnings)" --> FU["Record non-required findings<br/>as open issues"]
     FU --> IN(["integrating"])
@@ -96,6 +97,7 @@ flowchart TD
 
 - Execution and review are detailed in §5.
 - The round limit is `review.maxIterations`, 3 by default.
+- An approved change can go back once to fix non-required findings, so that you do not need a second workflow for them. `review.fixNonRequired` controls it ([configuration](configuration.md)).
 - An acceptance criterion that is not met blocks completion unless you accept it.
 
 ## 4. FULL-SPEC
@@ -159,6 +161,8 @@ flowchart TD
     CHK -- yes --> SUB["fabwright-state review<br/>prints the decision"]
     SUB -- rework --> RW["Tasks with required findings<br/>back to pending, with their<br/>completed dependants"]
     RW --> N
+    SUB -- polish --> PO["Tasks with the selected<br/>non-required findings back to pending,<br/>with their completed dependants (once)"]
+    PO --> N
     SUB -- integrate --> IN(["integrating"])
     SUB -- escalate --> ESC[/"⏸ Escalation"/]
 ```
@@ -185,7 +189,7 @@ stateDiagram-v2
     executing --> reviewing
     executing --> integrating
     executing --> replanning
-    reviewing --> executing: rework
+    reviewing --> executing: rework or polish
     reviewing --> replanning
     reviewing --> integrating
     replanning --> discovering: escalated to FULL-SPEC

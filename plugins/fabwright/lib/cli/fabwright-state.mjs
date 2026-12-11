@@ -169,9 +169,15 @@ function runCommand(argv, { stdout = process.stdout, stderr = process.stderr } =
         const request = rf ? readFileSync(rf === "-" ? 0 : rf, "utf8").trim() : need(flags, "request");
         if (!request) throw new UsageError("empty request");
         const baseRef = typeof flags["base-ref"] === "string" ? flags["base-ref"] : gitHead(root);
-        const m = S.createWorkflow({ title, request, config, existingIds: store.listWorkflowIds(root), baseRef });
+        const m = S.createWorkflow({ title, request, config, existingIds: store.listWorkflowIds(root), baseRef, branch: gitBranch(root) });
+        const uncommitted = gitUncommitted(root);
         save(m);
-        out(m.id, { id: m.id, dir: store.workflowDir(root, m.id) });
+        // On stderr: stdout stays the workflow ID alone.
+        if (uncommitted.length) {
+          const shown = uncommitted.slice(0, 5).join(", ");
+          stderr.write(`warning: ${uncommitted.length} tracked file(s) with uncommitted changes from before this workflow (${shown}${uncommitted.length > 5 ? ", …" : ""}); reviews read the diff against baseRef and will see them as part of it\n`);
+        }
+        out(m.id, { id: m.id, dir: store.workflowDir(root, m.id), branch: m.branch ?? null, uncommitted });
         return 0;
       }
       case "list": {
@@ -325,7 +331,9 @@ function runCommand(argv, { stdout = process.stdout, stderr = process.stderr } =
         }
         const m = S.transition(m0, to, { reason: need(flags, "reason"), mode: flags.mode, userApproved: flags["user-approved"] === true }, config);
         save(m);
-        out(S.summary(m), { manifest: m, next: S.nextAction(m, config) });
+        const branch = to === "completed" ? gitBranch(root) : undefined;
+        const moved = m.branch && branch && branch !== m.branch;
+        out(`${S.summary(m)}${moved ? `\nnote: the checkout is on ${branch}; the workflow started on ${m.branch}. Tell the user` : ""}`, { manifest: m, next: S.nextAction(m, config) });
         return 0;
       }
       case "block": {
@@ -403,6 +411,8 @@ function runCommand(argv, { stdout = process.stdout, stderr = process.stderr } =
         if (errors.length) throw new S.StateError("review report rejected", errors);
         const rel = `${store.FABWRIGHT_DIR}/workflows/${m0.id}/reviews/${report.attempt}-${report.kind}.json`;
         const entry = { attempt: report.attempt, kind: report.kind, reviewer: report.reviewer, outcome: report.outcome, independent: report.independence.independent, report: rel };
+        const polish = S.polishableFindings(m0, report, config);
+        if (polish.length) entry.polish = polish;
         const m = S.addReview(m0, entry);
         store.writeJsonAtomic(join(root, rel), report);
         save(m);
@@ -583,6 +593,29 @@ function gitHead(root) {
     return execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   } catch {
     return undefined; // not a git repo, or no commits yet
+  }
+}
+
+/** Current branch, or undefined outside git or on a detached HEAD. */
+function gitBranch(root) {
+  try {
+    return execFileSync("git", ["symbolic-ref", "--short", "-q", "HEAD"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Tracked files with uncommitted changes, without Fabwright's own .fabwright/.
+ * Untracked files are left out: most checkouts have some, and they are not in
+ * the `git diff` that reviews read.
+ */
+function gitUncommitted(root) {
+  try {
+    return execFileSync("git", ["status", "--porcelain", "--untracked-files=no"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+      .split("\n").filter(Boolean).map((l) => l.slice(3)).filter((p) => !/(^|\/)\.fabwright\//.test(p));
+  } catch {
+    return [];
   }
 }
 

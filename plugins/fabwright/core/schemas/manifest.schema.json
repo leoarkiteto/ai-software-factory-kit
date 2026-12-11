@@ -85,6 +85,10 @@
       "description": "Git commit or branch the workflow started from.",
       "type": "string"
     },
+    "branch": {
+      "description": "Branch checked out when the workflow was created. Absent on a detached HEAD, outside git, and in older manifests.",
+      "type": "string"
+    },
     "classification": {
       "$ref": "fabwright/classification.schema.json"
     },
@@ -128,6 +132,11 @@
           "minimum": 1,
           "maximum": 10
         },
+        "polishedRound": {
+          "description": "The approved round that was sent back to fix non-required findings. Set at most once (ADR-0024).",
+          "type": "integer",
+          "minimum": 1
+        },
         "history": {
           "type": "array",
           "items": {
@@ -165,6 +174,19 @@
               },
               "independent": {
                 "type": "boolean"
+              },
+              "polish": {
+                "description": "Non-required findings that review.fixNonRequired selected when the report was recorded (ADR-0024).",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["finding", "taskId"],
+                  "properties": {
+                    "finding": { "type": "string" },
+                    "taskId": { "$ref": "fabwright/common.schema.json#/$defs/taskId" }
+                  }
+                }
               },
               "report": {
                 "$ref": "fabwright/common.schema.json#/$defs/relativePath"

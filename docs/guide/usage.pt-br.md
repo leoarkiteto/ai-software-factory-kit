@@ -107,11 +107,11 @@ Quando uma mudança abrange vários componentes, ou altera uma interface, uma m�
 - issues em aberto com sua severidade;
 - qualquer coisa que o orquestrador precisou fazer por conta própria.
 
-O workflow nunca faz commit, push ou deploy. Ele diz o que está pronto e deixa isso com você.
+O workflow nunca faz commit, push ou deploy, e permanece na branch em que você está, a menos que você ou o `CLAUDE.md` do repositório peçam outra. Se arquivos rastreados tiverem mudanças não commitadas no início, ele avisa, porque a revisão as leria como parte da mudança. Ele diz o que está pronto e deixa isso com você.
 
 ## Após a conclusão: follow-ups
 
-Um workflow pode terminar com issues em aberto, por exemplo achados de revisão que não eram obrigatórios. Eles ficam registrados no manifest (`fabwright-state show <id>`) e listados no relatório final com um pedido pronto para colar.
+Um workflow pode terminar com issues em aberto, por exemplo achados de revisão que não eram obrigatórios e não foram corrigidos na rodada extra ([configuração](configuration.pt-br.md)). Eles ficam registrados no manifest (`fabwright-state show <id>`) e listados no relatório final com um pedido pronto para colar.
 
 - Um workflow `completed` é final. O `/fabwright:resume` não o reabre.
 - **Para corrigir os follow-ups com o Fabwright**, faça commit (ou stash) da mudança concluída primeiro, para que o diff do novo workflow contenha só as correções. Depois inicie um novo workflow que os cite, por exemplo `/fabwright:start Corrigir as issues I1, I2 do workflow wf-…: …`. Ele é classificado como qualquer pedido, geralmente QUICK. Você ganha validação, os guards e, quando o risco pede, uma revisão.

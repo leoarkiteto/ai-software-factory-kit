@@ -24,7 +24,7 @@ Request: $ARGUMENTS
    - If the state output above shows an error running `fabwright-state`, it is probably missing Node ≥18. Tell the user and stop.
    - If the request above is empty, ask for it and stop.
 
-3. **Check for related active workflows.** If one is listed above and this request continues it, suggest `/fabwright:resume <id>` instead and wait. Unrelated active workflows can coexist.
+3. **Check for related active workflows.** If one is listed above and this request continues it, suggest `/fabwright:resume <id>` instead and wait. Unrelated active workflows can coexist, but they share this checkout: if one has started to change code, tell the user that the diffs will mix, and that `claude --worktree <name>` starts a session where a second workflow runs on its own. Let them choose.
 
 4. **Parse the mode override.** A leading `--mode <quick|standard|full_spec>` forces the mode. Remove it from the request text.
 
@@ -34,7 +34,7 @@ Request: $ARGUMENTS
    <the request, exactly as written, without the --mode flag>
    REQUEST
    ```
-   Note the printed workflow ID. Run `fabwright-state config` once and keep the effective configuration in mind (validation commands, roles, review policy, protected paths). If it reports config errors, tell the user that defaults are in use and why.
+   Note the printed workflow ID. If the command warned about uncommitted changes, show the user the files and ask before you go on: stash or commit them first (they do it, not you), run the request in `claude --worktree <name>` instead, or continue with them in the diff the reviewer reads. After a commit or a move to a worktree, cancel this workflow (`transition <id> cancelled --user-approved`) and create a new one, because this one's `baseRef` is the old commit. If they continue, list those files in the review brief as not part of the change. Run `fabwright-state config` once and keep the effective configuration in mind (validation commands, roles, review policy, protected paths). If it reports config errors, tell the user that defaults are in use and why.
 
 6. **Inspect the repository, read-only and focused.**
    - Locate the code the request touches, its tests, relevant `CLAUDE.md` and rules conventions, and existing domain docs.
