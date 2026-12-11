@@ -5,6 +5,7 @@ Runs an independent review round while the workflow is `reviewing`. It also cove
 ## Change review (each round)
 
 1. **Pre-review validation.** `fabwright-state run-validation <id> --set preReview` runs and records the configured `validation.preReview` commands in one call, and does not run again a kind that already passed on the same working tree. Failures do not cancel the review: the reviewer receives them as evidence, with the log path.
+   For every criterion `… verified by red-check`, run `fabwright-state red-check <id> --tests <test file>[,<helper the change added>]` once the tests exist. It never touches the working tree. Its result goes in the brief: `passed` (the tests fail without the fix), `failed` (they pass without it, or hang: send the task back with that output), or `not_run` (the scratch copy could not run them, for example without an untracked env file: the test stays unproven, and the final report says so).
 
 2. **Decide which reviews this round needs.** Read `fabwright-state next <id>`, or the previous review decision. Code review is required by the policy for this mode. Architecture review is required in FULL-SPEC, and when the classification flagged risk. If a review kind is required, run it in every round.
 

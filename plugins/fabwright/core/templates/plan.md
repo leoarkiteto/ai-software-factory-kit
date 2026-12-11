@@ -15,7 +15,7 @@ Workflow: `<id>` · Mode: <STANDARD|FULL-SPEC> · Spec: <link, or "inline below"
 <When the change involves state with a lifecycle (ref, cache, session flag): one AC per relevant transition, including the same entity coming back. See `workflows/decomposition`, "State with a lifecycle".>
 
 ## Approach
-<The chosen design. Mention rejected alternatives only when the choice is not obvious.>
+<The chosen design. Mention rejected alternatives only when the choice is not obvious. Name the shared types, constants and helpers the change introduces, and where they live according to the repository's instructions (`CLAUDE.md`), so tasks reuse them instead of writing them out again.>
 
 ## Components affected
 - `path/or/module`: what changes
