@@ -30,6 +30,17 @@ Confira com `fabwright-state config`. **Uma config inválida nunca é aplicada p
 }
 ```
 
+**Variáveis de placeholder para uma verificação (`validation.env`).** Um build que precisa de variáveis de ambiente falha num checkout sem o seu arquivo de env não versionado, enquanto o CI passa com valores fictícios. O Fabwright nunca lê arquivos `.env`. Para ter o comportamento do CI, declare os mesmos placeholders por tipo; o `run-validation` os define só para aquele comando, e o relatório final diz que a verificação rodou com eles.
+
+```json
+"validation": {
+  "commands": { "build": "yarn --cwd client build" },
+  "env": { "build": { "NEXT_PUBLIC_SUPABASE_ENDPOINT": "https://placeholder.supabase.co" } }
+}
+```
+
+Use só placeholders: os valores ficam guardados no config e no manifest de cada workflow. Eles têm precedência sobre os arquivos de env do próprio app naquele comando (no Next.js, as variáveis do processo vencem o `.env.local`). Um workflow mantém os valores com que começou; uma mudança no meio dele precisa da sua aprovação.
+
 **Scanners de segurança.** `security` roda os seus scanners: auditoria de dependências, SAST, varredura de segredos. O Fabwright nunca escolhe um scanner por você, e o `init` só propõe um a partir de um script `security` no `package.json` ou de um alvo do Makefile. O comando precisa sair com código diferente de zero quando encontra algo. Ele está no `final` por padrão, então uma falha bloqueia a conclusão até você aceitar o risco. Acrescente-o ao `preReview` para os revisores receberem a saída dele. Exemplos completos para React + Go e GoTTH: [Scanners de segurança por stack](#scanners-de-segurança-por-stack).
 
 ```json

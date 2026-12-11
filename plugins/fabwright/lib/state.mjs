@@ -85,6 +85,7 @@ export function createWorkflow({ title, request, config, now = nowIso(), existin
   m.artifacts.request = `.fabwright/workflows/${m.id}/request.md`;
   // The commands run-validation may run, fixed when the workflow starts (ADR-0026).
   m.validationCommands = Object.fromEntries(Object.entries(config.validation?.commands ?? {}).filter(([, c]) => typeof c === "string" && c.trim()));
+  if (Object.keys(config.validation?.env ?? {}).length) m.validationEnv = structuredClone(config.validation.env);
   if (baseRef) m.baseRef = baseRef;
   if (branch) m.branch = branch;
   return assertValid(m);
@@ -576,9 +577,11 @@ export function reviewDecision(m, config) {
 // ------------------------------------------------------------ validation
 
 /** Adopt new validation commands mid-workflow (run-validation --user-approved). */
-export function setValidationCommands(m, commands, now = nowIso()) {
+export function setValidationCommands(m, commands, env = {}, now = nowIso()) {
   const next = clone(m);
   next.validationCommands = { ...commands };
+  if (Object.keys(env).length) next.validationEnv = structuredClone(env);
+  else delete next.validationEnv;
   next.updatedAt = now;
   return assertValid(next);
 }

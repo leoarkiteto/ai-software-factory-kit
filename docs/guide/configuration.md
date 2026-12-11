@@ -30,6 +30,17 @@ Check it with `fabwright-state config`. **An invalid config is never partially a
 }
 ```
 
+**Placeholder variables for a check (`validation.env`).** A build that needs environment variables fails in a checkout without your untracked env file, while CI passes with dummy values. Fabwright never reads `.env` files. To get CI's behaviour, declare the same placeholders per kind; `run-validation` sets them for that command only, and the final report says the check ran with them.
+
+```json
+"validation": {
+  "commands": { "build": "yarn --cwd client build" },
+  "env": { "build": { "NEXT_PUBLIC_SUPABASE_ENDPOINT": "https://placeholder.supabase.co" } }
+}
+```
+
+Use placeholders only: the values are stored in the config and in each workflow's manifest. They override the app's own env files for that command (for Next.js, process variables win over `.env.local`). A workflow keeps the values it started with; a change in the middle of one needs your approval.
+
 **Security scanners.** `security` runs your scanners: a dependency audit, SAST, secret scanning. Fabwright never picks a scanner for you, and `init` proposes one only from a `security` script in `package.json` or a Makefile target. The command must exit non-zero on a finding. It is in `final` by default, so a failure blocks completion until you accept the risk. Add it to `preReview` to give the reviewers its output. Worked examples for React + Go and GoTTH: [Security scanners by stack](#security-scanners-by-stack).
 
 ```json
