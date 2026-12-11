@@ -10,6 +10,10 @@ Evidence for each release (evals, real sessions, costs) is in the [testing guide
 
 - MIT license.
 
+### Fixed
+
+- A FULL-SPEC workflow can no longer skip discovery and specification: `fabwright-state` refuses `planning` and `executing` until both are done. This was only a prompt rule before. A workflow that escalates to FULL-SPEC now goes `replanning → discovering`.
+
 ## [0.9.0-beta] - 2026-12-06
 
 ### Added

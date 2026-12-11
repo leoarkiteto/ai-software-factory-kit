@@ -91,6 +91,42 @@ test("discovery must be completed before specifying; spec before planning", () =
   assert.equal(go(m, "planning").status, "planning");
 });
 
+/** A full_spec workflow that went through discovery and specification, in planning. */
+function fullSpecPlanning(m = go(classified("full_spec"), "discovering")) {
+  m = S.setProvider(m, "discovery", { requested: "native", used: "native", status: "completed", evidence: "user confirmed" });
+  m = S.setArtifact(go(m, "specifying"), "spec", ".fabwright/workflows/x/spec.md");
+  return go(m, "planning");
+}
+
+test("full_spec cannot skip discovery and specification from classifying", () => {
+  const m = classified("full_spec");
+  assert.throws(() => go(m, "planning"), /discovery and specification first/);
+  assert.throws(() => go(classified("standard"), "planning", { mode: "full_spec" }), /discovery and specification first/);
+  // Recording the results without visiting the stages is not enough.
+  const recorded = S.setArtifact(S.setProvider(m, "discovery", { requested: "native", used: "native", status: "completed", evidence: "x" }), "spec", "spec.md");
+  assert.throws(() => go(recorded, "planning"), /discovery and specification first/);
+  // Choosing a lighter mode is still possible, and recorded.
+  assert.equal(go(m, "planning", { mode: "standard" }).history.at(-1).modeChange.to, "standard");
+});
+
+test("escalating to full_spec in replanning goes through discovery", () => {
+  const m = go(standardExecuting(), "replanning");
+  for (const to of ["planning", "executing"]) {
+    assert.throws(() => go(m, to, { mode: "full_spec" }), /discovery and specification first/);
+  }
+  assert.throws(() => go(m, "discovering"), /not visited in mode standard/);
+  const planned = fullSpecPlanning(go(m, "discovering", { mode: "full_spec" }));
+  assert.equal(planned.status, "planning");
+  assert.equal(go(planned, "executing").status, "executing");
+});
+
+test("a full_spec workflow that passed the spec gate replans without repeating it", () => {
+  const m = go(go(S.setTasks(fullSpecPlanning(), [task("T1")]), "executing"), "replanning");
+  assert.equal(go(m, "planning").status, "planning");
+  assert.equal(go(m, "executing").status, "executing");
+  assert.equal(go(m, "discovering").status, "discovering");
+});
+
 test("failed is terminal unless the user approves a resume", () => {
   const m = go(classified("standard"), "failed");
   assert.throws(() => go(m, "replanning"), /requires user approval/);
