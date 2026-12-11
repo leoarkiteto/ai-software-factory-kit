@@ -339,7 +339,7 @@ claude mcp add playwright -- npx @playwright/mcp@latest --headless --isolated --
 - Keep the name `playwright`. The verifier's tool list names `mcp__playwright__…` tools, so under another name it finds no browser and reports `blocked`.
 - `@latest` follows new server versions. Fabwright was tested with `@playwright/mcp@0.0.86`; pin that version if a newer one misbehaves.
 
-**Pages behind a sign-in.** Give the server a test account's session with `--storage-state <file>`, a storage-state file saved by Playwright (for example with `npx playwright codegen --save-storage=<file>`). Keep the file out of git and never use a real user's account. The verifier never types passwords.
+**Pages behind a sign-in.** The verifier's browser is not yours: the session in your own browser does not carry over. Give the server a test account's session with `--storage-state <file>` next to `--isolated`, a storage-state file saved by Playwright (for example with `npx playwright codegen --save-storage=<file>`, signing in by hand in the window it opens). Restart Claude Code after changing the server's arguments. Keep the file out of git, since it works like a password, and never use a real user's account. The verifier never types passwords, and Fabwright refuses a test account pasted into the conversation (ADR-0025). When a plan has criteria on signed-in pages, the plan approval asks which of these you want: a storage state, moving the criteria to a public page or a test, or no verifier for them. The plan then records a signed-in check, a page that shows something only when signed in, which the verifier opens before the criteria.
 
 The server's own `--allowed-origins` flag is not a security boundary, as its help says. Fabwright limits navigation with its own guard ([Security](security.md#browser-verifier)).
 
@@ -363,6 +363,8 @@ The server's own `--allowed-origins` flag is not a security boundary, as its hel
 Fabwright never starts your app. Start the dev server yourself before the workflow reaches integrating; the plan says when it is needed. If the app is not reachable, the run is `blocked`. The orchestrator then asks you to start the app and run the verifier again, or to go on without verification, which needs your approval.
 
 Use local or disposable data. When a step submits a form or creates an item, the change is real.
+
+**A dev server running from the same checkout** serves the build output in that checkout (`.next/`, `dist/`). A production build there replaces it, and the dev server then answers 404 for its scripts. So, when the verifier runs, Fabwright runs `build` and `e2e` after it, and the other final checks before it. Before each run, the verifier does a short preflight: the page renders without failed script loads, and, for signed-in pages, the signed-in check passes. If it fails, the run is `blocked` with the reason, and after two runs in a row that observed nothing, the orchestrator stops and asks what you want to do.
 
 ### What you get
 

@@ -62,7 +62,7 @@ fabwright-state task <id> T1 --status running --agent orchestrator --model null 
 fabwright-state transition <id> integrating --reason "..."
 ```
 
-- Run any `validation.final` commands that are configured and not yet run since the last change. Record them, with `--artifact` for the evidence files a command wrote (an e2e report, for example).
+- Run any `validation.final` commands that are configured and not yet run since the last change. Record them, with `--artifact` for the evidence files a command wrote (an e2e report, for example). When `next` says `verify`, follow the order it gives: `build` and `e2e` run after the verifier.
 - A criterion whose check is an e2e test is `met` only if the `e2e` result recorded after the last code change passed. If e2e is not configured or did not run, the criterion is `not_verifiable`, never `met` on the strength of unit tests.
 - If `fabwright-state next <id>` says `verify`, follow `fabwright-state guide workflows/verification` before the final report. A criterion whose check is the verifier is `met` when the run observed it, with the evidence paths.
 - **A failure that predates this workflow** (the failing test and the code it exercises are outside `git diff <baseRef>`) blocks completion until the user decides. Record it with `fabwright-state issue`, show the evidence, and offer two options:

@@ -619,6 +619,47 @@ export function verificationStatus(m, config) {
   return { enabled, required, criteria, designs, latest, current, notObserved };
 }
 
+// Validation kinds that write build output. A dev server running from the same
+// checkout serves that output, so they run after the verifier (ADR-0023, amendment).
+export const OUTPUT_KINDS = new Set(["build", "e2e"]);
+
+/**
+ * The order of the final validation in integrating. With a verifier run owed,
+ * kinds that write build output come after it; the code is the same either way.
+ */
+export function finalValidationOrder(config, verifierRequired) {
+  const kinds = config?.validation?.final ?? [];
+  if (!verifierRequired) return { beforeVerifier: [...kinds], afterVerifier: [] };
+  return { beforeVerifier: kinds.filter((k) => !OUTPUT_KINDS.has(k)), afterVerifier: kinds.filter((k) => OUTPUT_KINDS.has(k)) };
+}
+
+/** True when a verifier outcome saw the criterion's state, either way. */
+const sawSomething = (run) => run.outcomes.some((o) => o.status === "observed" || o.status === "not_observed");
+
+const enteredIntegrating = (m) => [...m.history].reverse().find((h) => h.to === "integrating")?.at;
+
+/**
+ * The latest verifier runs, in a row and since the workflow last entered
+ * integrating, that observed nothing (blocked, or only not_verifiable).
+ */
+export function unobservingRuns(m) {
+  const entered = enteredIntegrating(m);
+  const runs = (m.verification ?? []).filter((r) => entered && r.at >= entered);
+  const out = [];
+  for (let i = runs.length - 1; i >= 0 && !sawSomething(runs[i]); i--) out.unshift(runs[i]);
+  return out;
+}
+
+/** After this many runs in a row that observed nothing, the orchestrator stops and asks. */
+export const MAX_UNOBSERVING_RUNS = 2;
+
+/** Output kinds recorded since the workflow last entered integrating: they may have replaced a dev server's output. */
+export function outputKindsSinceIntegrating(m) {
+  const entered = enteredIntegrating(m);
+  if (!entered) return [];
+  return [...new Set(m.validation.filter((v) => v.at >= entered && OUTPUT_KINDS.has(v.kind) && v.status !== "skipped").map((v) => v.kind))];
+}
+
 function verificationFailures(m, config, { userApproved }) {
   const v = verificationStatus(m, config);
   if (!v.required) return [];
@@ -828,10 +869,23 @@ export function nextAction(m, config) {
     case "reviewing": return { action: "review", ...reviewDecision(m, config) };
     case "integrating": {
       const v = verificationStatus(m, config);
-      if (v.required && !v.current) return { action: "verify", detail: "run final validation, then the verifier (fabwright-state guide workflows/verification), before the final report" };
+      const order = finalValidationOrder(config, v.required);
+      const streak = unobservingRuns(m);
+      if (v.required && streak.length >= MAX_UNOBSERVING_RUNS) {
+        const ids = streak.map((r) => `${r.id} (${r.blockedReason ?? "nothing observed"})`).join(", ");
+        return { action: "verify", detail: `stop: ${streak.length} verifier runs in a row observed nothing: ${ids}. Ask the user whether to go on without verification (complete with --user-approved) or what they changed; dispatch again only after they confirm it is done` };
+      }
+      if (v.required && !v.current) {
+        const after = order.afterVerifier.length ? `, then ${order.afterVerifier.join(" and ")} (they write build output, which a dev server running from this checkout serves)` : "";
+        return { action: "verify", detail: `run final validation (${order.beforeVerifier.join(", ") || "none configured"}), then the verifier (fabwright-state guide workflows/verification)${after}, before the final report` };
+      }
       if (v.current?.status === "blocked") return { action: "verify", detail: `verifier ${v.current.id} was blocked (${v.current.blockedReason}): ask the user to fix it (a new run) or to go on without verification (complete with --user-approved)` };
       const open = v.notObserved.filter((o) => m.issues.find((i) => i.id === o.issue)?.status === "open");
       if (open.length) return { action: "verify", detail: `verifier ${v.current.id} did not observe ${open.map((o) => o.issue).join(", ")}: ask the user to fix them (rework, then a new run) or accept the risk` };
+      if (v.current && order.afterVerifier.length && !m.artifacts.finalReport) {
+        const pending = order.afterVerifier.filter((k) => !m.validation.some((r) => r.kind === k && r.at >= v.current.at));
+        if (pending.length) return { action: "integrate", detail: `run ${pending.join(" and ")} now that the verifier is done, then write the final report` };
+      }
       const stale = reportStaleness(m);
       if (stale.length) return { action: "integrate", detail: `final report is out of date (${stale.join("; ")}): rewrite it and record it again before completing` };
       return { action: "integrate", detail: m.artifacts.finalReport ? "final report written; complete" : "run final validation and write the final report" };

@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { guardCommand, guardFile, guardBrowser, browserTool, segments, isProtected, findFabwrightRoot, formatCommandFor, extractReport, CONTEXT_LIMIT } from "../plugins/fabwright/lib/hooks.mjs";
+import { guardCommand, guardFile, guardBrowser, guardVerifierBrief, browserTool, segments, isProtected, findFabwrightRoot, formatCommandFor, extractReport, CONTEXT_LIMIT } from "../plugins/fabwright/lib/hooks.mjs";
 import { handle } from "../plugins/fabwright/lib/hook-main.mjs";
 import { loadDefaults } from "../plugins/fabwright/lib/contracts.mjs";
 import { createWorkflow, setClassification, setTasks, transition, updateTask } from "../plugins/fabwright/lib/state.mjs";
@@ -498,6 +498,42 @@ test("browser guard: only the verifier, allowed origins, evidence files, no excl
   assert.equal(g("browser_snapshot", { filename: ".fabwright/workflows/wf-1/evidence/../../wf-1/manifest.json" }), "browser-file");
   assert.equal(g("browser_console_messages", { filename: "../outside.log" }), "browser-file");
   assert.equal(g("browser_click", { element: "Save", target: "e12" }), null);
+  // Credentials are never typed (ADR-0025); the field labels are what the tool input carries.
+  assert.equal(g("browser_fill_form", { fields: [{ name: "Email", type: "textbox", ref: "e1", value: "x" }, { name: "Password", type: "textbox", ref: "e2", value: "y" }] }), "browser-credential");
+  assert.equal(g("browser_type", { element: "Senha", ref: "e3", text: "y" }), "browser-credential");
+  assert.equal(g("browser_type", { element: "One-time code input", ref: "e3", text: "123456" }), "browser-credential");
+  assert.equal(g("browser_type", { element: "API key", ref: "e4", text: "k" }), "browser-credential");
+  assert.equal(g("browser_type", { element: "Recipe search", ref: "e5", text: "tofu" }), null);
+  assert.equal(g("browser_fill_form", { fields: [{ name: "Name", type: "textbox", ref: "e1", value: "Mouse" }, { name: "Spin speed", type: "slider", ref: "e2", value: "3" }] }), null);
+});
+
+test("verifier brief guard refuses briefs that carry credentials", () => {
+  const g = (prompt, subagent_type = "fabwright:verifier", tool = "Agent") => guardVerifierBrief(tool, { subagent_type, prompt }, config)?.rule ?? null;
+  assert.equal(g("## Session\nSign in as qa-user@example.com with password Hunter22 first."), "verifier-credentials");
+  assert.equal(g("Password: s3cret!"), "verifier-credentials");
+  assert.equal(g("senha = segredo1"), "verifier-credentials");
+  assert.equal(g("Login: ana@test.io / senha: x"), "verifier-credentials");
+  assert.equal(g("Password: s3cret!", "fabwright:verifier", "Task"), "verifier-credentials", "the older tool name too");
+  assert.equal(g("Password: s3cret!", "fabwright:frontend-worker"), null, "only the verifier's brief");
+  // What a correct brief says.
+  assert.equal(g("## Session\nThe browser session starts signed in as a test user (storage state configured on the server). Never put credentials here."), null);
+  assert.equal(g("- Protected paths (never read): .env, .env.*, **/secrets/**, **/credentials*"), null);
+  assert.equal(g("### AC-3\n- Steps: open /login; expect Email and Password fields and a Sign in button"), null);
+  assert.equal(g(`The header shows ana@example.com.${" Other steps follow.".repeat(10)} AC-5: the change-password link is visible.`), null, "far apart: not an account");
+});
+
+test("verifier brief guard runs through the PreToolUse hook only while a workflow is active", async () => {
+  const root = mkdtempSync(join(tmpdir(), "fabwright-hooks-brief-"));
+  try {
+    execFileSync("git", ["init", "-q"], { cwd: root });
+    mkdirSync(join(root, ".fabwright"), { recursive: true });
+    const call = () => handle("pre-tool-use", { cwd: root, tool_name: "Agent", tool_input: { subagent_type: "fabwright:verifier", prompt: "password: hunter22" } }, env);
+    assert.equal((await call()).stdout, "", "no active workflow");
+    newWorkflow(root);
+    assert.match(JSON.parse((await call()).stdout).hookSpecificOutput.permissionDecisionReason, /never pass a password/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("browser guard runs through the PreToolUse hook only while a workflow is active", async () => {

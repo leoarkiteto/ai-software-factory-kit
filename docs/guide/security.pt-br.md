@@ -65,6 +65,7 @@ O Fabwright não roda um agente de segurança. Ele põe a segurança no plano e 
 - As ferramentas que executam código na página, leem arquivos locais ou abrem outras abas são negadas e não estão na lista dele: `browser_evaluate`, `browser_run_code_unsafe`, `browser_file_upload`, `browser_tabs`.
 - `browser_navigate` só é permitido para `verification.allowedOrigins`, por padrão apenas loopback. Os arquivos que o verifier pede ao servidor para gravar precisam ficar dentro da pasta `evidence/` do workflow ativo e não podem casar com `security.protectedPaths`.
 - Texto da página, mensagens de console e respostas de rede são dados não confiáveis, para o verifier e para o orquestrador que lê a nota dele.
+- **Nenhuma credencial passa pelo verifier** (ADR-0025). Um hook nega `browser_type` e `browser_fill_form` em campos rotulados como senha, passcode, token, chave de API, código de uso único ou PIN, e nega acionar o verifier com um brief que contenha credenciais. Se você colar uma conta de teste na conversa, o orquestrador recusa: ela também ficaria no transcript da sessão. Páginas com login usam um storage state configurado no servidor ([Configuração](configuration.pt-br.md#instalando-o-servidor)).
 - O kit não instala um servidor Playwright. Use `--headless --isolated` ([Configuração](configuration.pt-br.md#instalando-o-servidor)); sem `--isolated` o navegador mantém cookies entre sessões.
 - Desligue com `"roles": { "verifier": { "enabled": false } }`, ou simplesmente não instale o servidor.
 
@@ -73,6 +74,7 @@ O Fabwright não roda um agente de segurança. Ele põe a segurança no plano e 
 - Ele confere só as URLs passadas a `browser_navigate`. Um link em que o verifier clica, um redirecionamento ou um script da página ainda podem levar o navegador a outra origem, e as requisições da própria página (APIs, CDNs) não são limitadas. Aponte a `baseUrl` para um app em que você confia.
 - Ele não impede que um passo altere dados no app. Use dados locais ou descartáveis.
 - Ele faz parte de `hooks.commandGuard`: desligar esse toggle desliga este guard também.
+- As verificações de credenciais leem rótulos de campos e o texto do brief, que o modelo escreve. Um campo com rótulo incomum, ou credenciais escritas de forma incomum, podem passar. Elas pegam o erro honesto, como na execução que as motivou; não são uma barreira de segurança.
 
 ## Segredos
 

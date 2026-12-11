@@ -339,7 +339,7 @@ claude mcp add playwright -- npx @playwright/mcp@latest --headless --isolated --
 - Mantenha o nome `playwright`. A lista de ferramentas do verifier usa ferramentas `mcp__playwright__…`, então com outro nome ele não encontra navegador e reporta `blocked`.
 - `@latest` acompanha as novas versões do servidor. O Fabwright foi testado com `@playwright/mcp@0.0.86`; fixe essa versão se uma mais nova se comportar mal.
 
-**Páginas que exigem login.** Dê ao servidor a sessão de uma conta de teste com `--storage-state <arquivo>`, um arquivo de storage state salvo pelo Playwright (por exemplo com `npx playwright codegen --save-storage=<arquivo>`). Mantenha o arquivo fora do git e nunca use a conta de um usuário real. O verifier nunca digita senhas.
+**Páginas que exigem login.** O navegador do verifier não é o seu: a sessão do seu navegador não é herdada. Dê ao servidor a sessão de uma conta de teste com `--storage-state <arquivo>` junto com `--isolated`, um arquivo de storage state salvo pelo Playwright (por exemplo com `npx playwright codegen --save-storage=<arquivo>`, fazendo login à mão na janela que ele abre). Reinicie o Claude Code depois de mudar os argumentos do servidor. Mantenha o arquivo fora do git, porque ele funciona como uma senha, e nunca use a conta de um usuário real. O verifier nunca digita senhas, e o Fabwright recusa uma conta de teste colada na conversa (ADR-0025). Quando um plano tem critérios em páginas com login, a aprovação do plano pergunta qual destas você quer: um storage state, levar os critérios para uma página pública ou para um teste, ou nenhum verifier para eles. O plano então registra uma verificação de login, uma página que só mostra algo com o usuário logado, que o verifier abre antes dos critérios.
 
 A flag `--allowed-origins` do próprio servidor não é uma barreira de segurança, como diz a ajuda dele. O Fabwright limita a navegação com o próprio guard ([Segurança](security.pt-br.md#navegador-verifier)).
 
@@ -363,6 +363,8 @@ A flag `--allowed-origins` do próprio servidor não é uma barreira de seguran�
 O Fabwright nunca inicia o seu app. Suba o servidor de desenvolvimento você mesmo antes de o workflow chegar a integrating; o plano diz quando ele é necessário. Se o app não responder, a execução fica `blocked`. O orquestrador então pede que você suba o app e rode o verifier de novo, ou que siga sem verificação, o que exige a sua aprovação.
 
 Use dados locais ou descartáveis. Quando um passo envia um formulário ou cria um item, a alteração é real.
+
+**Um servidor de desenvolvimento rodando do mesmo checkout** serve a saída de build desse checkout (`.next/`, `dist/`). Um build de produção ali a substitui, e o servidor de desenvolvimento passa a responder 404 para os scripts. Por isso, quando o verifier roda, o Fabwright roda `build` e `e2e` depois dele, e as outras verificações finais antes. Antes de cada execução, o verifier faz um preflight curto: a página renderiza sem falhas ao carregar scripts e, para páginas com login, a verificação de login passa. Se falhar, a execução fica `blocked` com o motivo, e depois de duas execuções seguidas que não observaram nada o orquestrador para e pergunta o que você quer fazer.
 
 ### O que você recebe
 

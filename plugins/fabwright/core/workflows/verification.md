@@ -19,22 +19,33 @@ Write each criterion so it can be followed without guessing: `<label>: <what the
 
 If the conditions do not hold, do not mark criteria for the verifier. They are checked another way or reported `not_verifiable`.
 
-**No `baseUrl` yet.** A missing `verification.baseUrl` is not a reason to skip the verifier, and not one of the conditions above. Mark the criteria, and ask together with the plan approval (STANDARD and FULL-SPEC), naming what you would check: "I can check <criteria> in the browser if the app is running when the code is ready. At which URL, and does the page need a signed-in session?" Write the answer in the plan's Validation strategy. If the user prefers to go without it, remove the `verified by verifier` mark from those criteria, record the tasks again, and report them `not_verifiable` with "the user chose to go on without the verifier". In QUICK there is no plan approval: ask at step 2 of the procedure.
+**No `baseUrl` yet.** A missing `verification.baseUrl` is not a reason to skip the verifier, and not one of the conditions above. Mark the criteria, and ask together with the plan approval (STANDARD and FULL-SPEC), naming what you would check: "I can check <criteria> in the browser if the app is running when the code is ready. At which URL?" Write the answer in the plan's Validation strategy.
+
+**Signed-in pages.** When a criterion's page needs a signed-in user, ask in the same message how the verifier's browser gets a session, and say that it is a separate browser: the user's own browser session does not carry over, so "I'm already signed in" is not an answer. The options:
+1. a storage state for a test account, configured on the Playwright MCP server (`--isolated --storage-state=<file>`; the configuration guide shows how to save one). Configuring it means restarting Claude Code, so it is done before integrating;
+2. the criterion moves to a public page, or to a test;
+3. no verifier for those criteria: they are reported `not_verifiable`.
+
+Write the answer in the Validation strategy, with a **signed-in check**: a path and what it shows only when signed in (for example "/account shows the user's email"). The verifier's preflight uses it. **Never put credentials in a brief**, not even a test account the user offers: decline, and point to option 1. The verifier refuses to type them, and a hook denies a verifier brief that contains them (ADR-0025).
+
+If the user prefers to go without the verifier, remove the `verified by verifier` mark from those criteria, record the tasks again, and report them `not_verifiable` with "the user chose to go on without the verifier". In QUICK there is no plan approval: ask at step 2 of the procedure.
 
 ## Procedure (in integrating, when `next` says `verify`)
 
-1. **Run final validation first** (QUICK step 6), so the verifier looks at the code as it will be reported.
+1. **Run final validation, except `build` and `e2e`** (QUICK step 6). Those two write build output, and a dev server running from this checkout serves that output: a production build under it makes every script 404 and the page never hydrates. `next` gives the order. The code is the same either way, so the verifier still sees the code as it will be reported. Run `build` and `e2e` after the verifier (step 7).
 2. **Find the app.** `verification.baseUrl` from `fabwright-state config`. If it is not set, use the URL the user gave with the plan approval (the plan's Validation strategy). If there is none, ask the user for the URL where the app is running, and suggest they set it in `.fabwright/config.json` (`block --kind user_input`). Never start the app yourself: no `npm run dev`, no background servers.
-3. **Write the brief** from `fabwright-state guide templates/verifier-brief`. The run id is `V<n>`, one more than the runs recorded (`fabwright-state show <id> --json`, `verification`). List every criterion marked `verified by verifier` with its steps, and give each one an evidence slug, for example `ac-4`.
+3. **Write the brief** from `fabwright-state guide templates/verifier-brief`. The run id is `V<n>`, one more than the runs recorded (`fabwright-state show <id> --json`, `verification`). Fill the preflight with the signed-in check from the plan, if any. List every criterion marked `verified by verifier` with its steps, and give each one an evidence slug, for example `ac-4`.
 4. **Dispatch** one Agent call: `subagent_type`, `model` and `effort` from `fabwright-state route verifier <id>` (omit `model` or `effort` when `route` says so), `prompt` the filled brief.
 5. **Save the note unchanged** with the Write tool to `.fabwright/workflows/<id>/evidence/V<n>.md`, whatever its status.
 6. **Submit the run.** Copy the note's JSON block to `.fabwright/workflows/<id>/inbox/verification-V<n>.json` and run `fabwright-state verification <id> --file .fabwright/workflows/<id>/inbox/verification-V<n>.json`. If it is rejected (a ref that is not a planned criterion, evidence outside `evidence/V<n>/`, a missing file), fix the JSON from what the note says, never by inventing outcomes, and resubmit.
 7. **Act on the result** (`next` repeats it):
-   - **`blocked`** (no browser tools, app unreachable): tell the user the reason and offer to start the app and run the verifier again (a new run `V<n+1>`), or to go on without verification. Going on is only the user's choice. It leaves the criteria `not_verifiable` and needs `transition completed --user-approved`.
+   - **`blocked`** (no browser tools, app unreachable, a failed preflight): tell the user the reason and offer, as options that cannot be misread: "I fixed it (<what>); run the verifier again" (a new run `V<n+1>`), or "go on without verification". Going on is only the user's choice. It leaves the criteria `not_verifiable` and needs `transition completed --user-approved`. Before a new run, make sure the cause is gone: the user said they did it, in words, not only a number.
+   - **Two runs in a row that observed nothing** (blocked, or only `not_verifiable`): `next` says stop. Do not dispatch again until the user has said what they changed, or chose to go on without verification.
    - **`not_observed`**: the CLI opened an issue per outcome. The message that asks must let the user decide from it alone: for each outcome, the criterion, what the verifier saw instead, and the evidence paths (`evidence/V<n>/…`). Then offer:
      - **fix it**: `transition executing`, a task for the fix, then back to `integrating`. Final validation and the verifier run again; a run recorded before the fix no longer counts;
      - **accept it**: `fabwright-state issue-status <id> I<n> --status accepted_risk --resolution 'user accepted: <their words>'`, then complete with `--user-approved`.
    - **`observed` and `not_verifiable` only**: go on to the final report.
+   - In every case, then run `build` and `e2e` (step 1), before the final report.
 8. **Never rerun the verifier to get a different answer** for the same code. A second run is for a fix, or after the user fixed what blocked the first one.
 
 ## Reading the note

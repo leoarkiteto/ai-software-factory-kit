@@ -10,7 +10,11 @@
 <1–3 sentences: what the workflow built, which pages it touched. No code, no internal names beyond page paths.>
 
 ## Session
-<"The app starts signed out." or "The browser session starts signed in as a test user (storage state configured on the server)." Never put credentials here.>
+<"The app starts signed out." or "The browser session starts signed in as a test user (storage state configured on the server)." Never put credentials here, not even ones the user offered: a hook denies the brief.>
+
+## Preflight
+- Open the base URL. The page must render the app (not a blank page or an error) and the console must show no failed script or chunk loads.
+- Signed-in check: <path; what it shows only when signed in, from the plan's Validation strategy. Or "none: the criteria need no session">
 
 ## Criteria
 <one block per criterion marked "verified by verifier", in plan order>
