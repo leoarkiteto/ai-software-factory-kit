@@ -470,8 +470,12 @@ function runCommand(argv, { stdout = process.stdout, stderr = process.stderr } =
       }
       case "run-validation": {
         let m = load(requireId());
-        if (!m.validationCommands) throw new S.StateError("this workflow started before run-validation recorded its commands; run each command yourself and record it with fabwright-state validation");
         const userApproved = flags["user-approved"] === true;
+        // A workflow created before ADR-0026 has no recorded commands: record the current ones now, as the orchestrator used them before.
+        if (!m.validationCommands) {
+          m = save(S.setValidationCommands(m, V.snapshotCommands(config)));
+          stderr.write("note: this workflow started before run-validation; it now records the current validation.commands and runs only those\n");
+        }
         const drift = V.commandDrift(m.validationCommands, config);
         if (drift.length) {
           if (!userApproved) throw new S.StateError(`validation.commands changed since the workflow started (${drift.join(", ")}); run-validation runs only the commands recorded then. If the user made this change, repeat with --user-approved to adopt the current commands`);

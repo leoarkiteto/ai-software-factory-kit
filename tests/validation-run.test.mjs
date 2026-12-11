@@ -217,3 +217,23 @@ test("run-validation --set final leaves build and e2e for after the verifier", (
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a workflow created before run-validation records the current commands on first use", () => {
+  const dir = repoWith({ lint: node("console.log('lint ok')"), e2e: node("process.exit(1)") });
+  try {
+    const { run, json } = fsIn(dir);
+    const id = quickWorkflow(dir);
+    // Simulate an older manifest: no recorded commands.
+    const path = join(dir, ".fabwright", "workflows", id, "manifest.json");
+    const m = JSON.parse(readFileSync(path, "utf8"));
+    delete m.validationCommands;
+    writeFileSync(path, JSON.stringify(m));
+    const r = run(["run-validation", id, "--kinds", "lint,e2e"]);
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.err, /started before run-validation; it now records the current validation.commands/);
+    assert.match(r.out, /lint: passed[\s\S]*e2e: failed/);
+    assert.deepEqual(Object.keys(json(["show", id]).data.manifest.validationCommands).sort(), ["e2e", "lint"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
