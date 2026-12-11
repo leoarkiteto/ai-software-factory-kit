@@ -64,7 +64,7 @@ specifying   → planning | discovering | failed
 planning     → executing | specifying | failed
 executing    → reviewing | integrating | replanning | failed
 reviewing    → executing | replanning | integrating | failed
-replanning   → planning | executing | failed
+replanning   → discovering | planning | executing | failed
 integrating  → completed | executing | replanning | failed
 failed       → replanning              (explicit user-approved resume only)
 any non-terminal status, or failed → cancelled   (user-approved only; final)
@@ -76,7 +76,7 @@ any non-terminal status, or failed → cancelled   (user-approved only; final)
 |---|---|---|
 | `quick` | classifying → executing → [reviewing if `review.code.quick` triggers] → integrating → completed | Usually a single task done in the main thread, with no delegation |
 | `standard` | classifying → planning → executing ⇄ reviewing → integrating → completed | Brief clarification happens inside `planning` |
-| `full_spec` | classifying → discovering → specifying → planning → executing ⇄ reviewing → integrating → completed | `discovering → specifying` requires discovery completion (discovery-provider.md) |
+| `full_spec` | classifying → discovering → specifying → planning → executing ⇄ reviewing → integrating → completed | `discovering → specifying` requires discovery completion (discovery-provider.md). `planning` and `executing` are refused until the workflow has gone `specifying → planning` once, whether it starts as `full_spec` or escalates to it |
 
 `lib/state.mjs` rejects transitions into stages the current mode does not visit. A mode change (escalation, for example quick → standard when the task turns out bigger) is only allowed through `replanning` or from `classifying`. It is recorded as `history[].modeChange` and as `classification.override.by = "escalation"`.
 

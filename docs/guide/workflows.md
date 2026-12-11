@@ -188,6 +188,7 @@ stateDiagram-v2
     reviewing --> executing: rework
     reviewing --> replanning
     reviewing --> integrating
+    replanning --> discovering: escalated to FULL-SPEC
     replanning --> planning
     replanning --> executing
     integrating --> executing
@@ -202,6 +203,7 @@ stateDiagram-v2
 [Interactive version](../diagrams/workflow-states.en.html)
 
 - Every open status can also move to `failed` or `cancelled`. Those edges are left out of the diagram for readability.
+- A FULL-SPEC workflow cannot reach `planning` or `executing` before discovery and specification, even when it escalates from another mode.
 - `failed` means the work could not be done. It can be resumed into `replanning` with your approval.
 - `cancelled` means you abandoned the workflow. It needs `--user-approved` and is final.
 - `completed` is final. Follow-ups start a new workflow: see [usage](usage.md#after-completion-follow-ups).

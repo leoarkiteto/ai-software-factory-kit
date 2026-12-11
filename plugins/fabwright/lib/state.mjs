@@ -24,7 +24,7 @@ export const TRANSITIONS = {
   planning: ["executing", "specifying", "failed", "cancelled"],
   executing: ["reviewing", "integrating", "replanning", "failed", "cancelled"],
   reviewing: ["executing", "replanning", "integrating", "failed", "cancelled"],
-  replanning: ["planning", "executing", "failed", "cancelled"],
+  replanning: ["discovering", "planning", "executing", "failed", "cancelled"],
   integrating: ["completed", "executing", "replanning", "failed", "cancelled"],
   completed: [],
   failed: ["replanning", "cancelled"],
@@ -199,6 +199,9 @@ function latestRound(m) {
   return m.review.history.filter((h) => h.attempt === m.review.attempts);
 }
 
+/** The workflow left `specifying` for `planning`: discovery and the spec passed their checks. */
+const specGatePassed = (m) => m.history.some((h) => h.from === "specifying" && h.to === "planning");
+
 /** Guards beyond the transition table. Returns a list of reasons it is not allowed. */
 function guardFailures(m, to, config, { userApproved = false } = {}) {
   const failures = [];
@@ -208,6 +211,10 @@ function guardFailures(m, to, config, { userApproved = false } = {}) {
 
   if (to === "specifying" && from === "discovering" && m.providers.discovery.status !== "completed") {
     failures.push("discovery is not completed (providers.discovery.status)");
+  }
+  // Also covers escalation: a workflow that becomes full_spec in replanning still owes both stages.
+  if (m.mode === "full_spec" && (from === "classifying" || from === "replanning") && (to === "planning" || to === "executing") && !specGatePassed(m)) {
+    failures.push(`full_spec goes through discovery and specification first (transition ${m.id} discovering)`);
   }
   if (to === "planning" && from === "specifying" && !m.artifacts.spec) {
     failures.push("no spec artifact recorded");

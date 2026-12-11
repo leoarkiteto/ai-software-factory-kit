@@ -94,6 +94,6 @@ When `next` says `replan` (a task failed permanently or a task is blocked):
 1. `fabwright-state transition <id> replanning --reason "<T> failed <n> times: <cause>"`. Tasks blocked by a failed dependency are already marked.
 2. Decide on the fix: change the approach, split the failing task, add a missing prerequisite, or ask the user.
 3. Write the revised DAG and submit it with `fabwright-state tasks <id> --file …`. Keep completed tasks as they are. Mark redefined tasks `pending`.
-4. If the scope, requirements or approach changed, get the user's approval. Then `transition planning` (STANDARD/FULL-SPEC, to re-approve) or straight to `executing` (for small corrections).
+4. If the scope, requirements or approach changed, get the user's approval. Then `transition planning` (STANDARD/FULL-SPEC, to re-approve) or straight to `executing` (for small corrections). If the work now needs FULL-SPEC, tell the user, then `transition <id> discovering --mode full_spec --reason "escalated: <why>"` and continue with `fabwright-state guide workflows/full-spec` from step 2: the CLI refuses `planning` and `executing` until discovery and specification are done.
 
 **Never silently drop a failing task or weaken its acceptance criteria.** Any reduction of scope needs the user's explicit approval, and is recorded as an issue with status `accepted_risk`.
