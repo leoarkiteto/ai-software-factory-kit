@@ -6,10 +6,12 @@ Evidence for each release (evals, real sessions, costs) is in the [testing guide
 
 ## [Unreleased]
 
+## [0.10.0-beta] - 2026-12-11
+
 ### Added
 
 - MIT license.
-- An approved review's non-required findings can be fixed before the workflow ends: by default, findings of severity `medium` or worse with a suggested change go back to their task once, followed by a new review round. This can add a worker run and a review to a workflow; `"review": { "fixNonRequired": "never" }` turns it off ([ADR-0024](docs/adr/0024-fix-non-required-findings-in-one-extra-round.md)).
+- An approved review's non-required findings can be fixed before the workflow ends: by default, findings of severity `medium` or worse with a suggested change go back to their task once, followed by a new review round. **On by default**; it can add worker runs and a review to a workflow. `"review": { "fixNonRequired": "never" }` turns it off ([ADR-0024](docs/adr/0024-fix-non-required-findings-in-one-extra-round.md)).
 - `fabwright-state new` records the current branch and warns about uncommitted changes to tracked files, which the review would read as part of the workflow's diff.
 
 ### Changed
@@ -135,7 +137,8 @@ First tagged release: the QUICK, STANDARD and FULL-SPEC workflows, delegated wor
 - A workflow can be cancelled, with your approval.
 - Review findings that do not block completion are recorded as open issues.
 
-[Unreleased]: https://github.com/leoarkiteto/fabwright/compare/v0.9.0-beta...HEAD
+[Unreleased]: https://github.com/leoarkiteto/fabwright/compare/v0.10.0-beta...HEAD
+[0.10.0-beta]: https://github.com/leoarkiteto/fabwright/compare/v0.9.0-beta...v0.10.0-beta
 [0.9.0-beta]: https://github.com/leoarkiteto/fabwright/compare/v0.7.0-beta...v0.9.0-beta
 [0.7.0-beta]: https://github.com/leoarkiteto/fabwright/compare/v0.6.0-beta...v0.7.0-beta
 [0.6.0-beta]: https://github.com/leoarkiteto/fabwright/compare/v0.5.0-beta...v0.6.0-beta
