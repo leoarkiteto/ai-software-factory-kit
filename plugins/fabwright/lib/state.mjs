@@ -861,7 +861,7 @@ export function nextAction(m, config) {
       const failed = m.tasks.filter((t) => t.status === "failed");
       if (m.tasks.length && m.tasks.every((t) => t.status === "completed")) {
         const needsReview = ["code", "architecture"].some((k) => reviewRequired(k, m.mode, m.classification, config));
-        return { action: needsReview ? "review" : "integrate", detail: "all tasks completed" };
+        return { action: needsReview ? "review" : "integrate", detail: needsReview ? `all tasks completed; go on now: transition ${m.id} reviewing, then follow workflows/review` : `all tasks completed; go on now: transition ${m.id} integrating` };
       }
       const { start, deferred } = schedule(m, config);
       if (start.length) {

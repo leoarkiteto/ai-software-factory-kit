@@ -9,7 +9,7 @@ Counted from the two transcripts (orchestrator tool calls, SPK-994 / SPK-988): `
 
 ## Decision
 
-- **`fabwright-state run-validation <id> (--set preReview|final | --kinds K,K)`** runs the kinds in one call, records each result (`kind`, `command`, `status`, `exitCode`, a `summary` with the time taken, `durationMs`), writes the full output to `.fabwright/workflows/<id>/validation/<kind>-<n>.log` and prints the end of a failing command's output. Unconfigured kinds are recorded as skipped, once. `--set final` follows the verifier's order (ADR-0023, amendment): with a verifier run owed, it runs the kinds before the verifier and says which wait.
+- **`fabwright-state run-validation <id> (--set preReview|final | --kinds K,K)`** runs the kinds in one call, records each result (`kind`, `command`, `status`, `exitCode`, a `summary` with the time taken, `durationMs`), writes the full output to `.fabwright/workflows/<id>/validation/<kind>-<n>.log` and prints the end of a failing command's output. Unconfigured kinds are recorded as skipped, once. For `e2e`, the usual report folders the suite wrote during the run (`playwright-report`, `e2e-report`, `test-results`, `blob-report`, Cypress screenshots and videos) are recorded as evidence, with any `--artifact` given. `--set final` follows the verifier's order (ADR-0023, amendment): with a verifier run owed, it runs the kinds before the verifier and says which wait.
 - **A pass on the same tree is reused.** Each result records `treeHash`, a hash of `HEAD`, the diff against `HEAD` and the untracked files that are not ignored, all outside `.fabwright/`. A kind whose latest result passed with the same command on the same hash is not run again. A command that changed the working tree while it ran (a formatter, a build that writes tracked files) gets no hash, so it is never reused.
 - **It runs only the commands recorded when the workflow started.** `fabwright-state new` copies the configured `validation.commands` into the manifest (`validationCommands`). If `.fabwright/config.json` has different commands later, `run-validation` refuses until it is repeated with `--user-approved`, which adopts the current ones. The procedures say to ask the user first.
 - **The andon rules still apply.** These commands do not pass through Claude Code's Bash tool, so neither its permission check nor the PreToolUse hook sees them. `run-validation` applies the same command guard (`guardCommand`) to each command, and refuses one the hook would deny (`git push`, a deployment, `curl | sh`…).
@@ -19,7 +19,7 @@ Counted from the two transcripts (orchestrator tool calls, SPK-994 / SPK-988): `
 Two smaller changes for the same reason:
 - **`fabwright-state start <id> <T> [--orchestrator]`** routes the task's role and marks it running in one call (it replaces `route --task` followed by `task --status running`).
 - **`fabwright-state guide A B C`** prints several guides in one call. The procedures load the guides of a stage together, not all of them up front: a guide loaded early is re-read by every later request.
-- `transition`, `task` and `report` print the next action, so a separate `next` is rarely needed.
+- `transition`, `task` and `report` print the next action, so a separate `next` is rarely needed. In the eval suite that line first read as a place to stop: after "next: review — all tasks completed" the orchestrator ended its turn in 3 of 5 runs of two cases. The detail now says "go on now", and the operating rules say a `next:` line is a step, not a stopping point.
 
 ## Consequences
 

@@ -197,6 +197,23 @@ test("run-validation records e2e evidence that the suite wrote", () => {
   }
 });
 
+test("run-validation records the report folders an e2e suite wrote, without --artifact", () => {
+  const dir = repoWith({ e2e: node("const fs=require('fs'); fs.mkdirSync('e2e-report',{recursive:true}); fs.writeFileSync('e2e-report/index.html','1 failed'); process.exit(1)") });
+  try {
+    const { run, json } = fsIn(dir);
+    mkdirSync(join(dir, "test-results"));
+    writeFileSync(join(dir, "test-results", "old.txt"), "from an earlier run");
+    const old = new Date(Date.now() - 60_000);
+    execFileSync("touch", ["-t", `${old.getFullYear()}01010000`, join(dir, "test-results", "old.txt"), join(dir, "test-results")]);
+    const id = quickWorkflow(dir);
+    const r = run(["run-validation", id, "--kinds", "e2e"]);
+    assert.match(r.out, /e2e: failed .*; evidence e2e-report/);
+    assert.deepEqual(json(["show", id]).data.manifest.validation.at(-1).artifacts, ["e2e-report"], "an untouched report folder is not this run's evidence");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("run-validation --set final leaves build and e2e for after the verifier", () => {
   const dir = repoWith({ lint: node("0"), build: node("0") });
   try {

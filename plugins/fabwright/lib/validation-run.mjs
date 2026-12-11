@@ -6,7 +6,7 @@
 
 import { createHash } from "node:crypto";
 import { spawnSync, execFileSync } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 /** The commands a workflow may run: configured (non-null) kinds only. */
@@ -78,6 +78,23 @@ export function treeFingerprint(root) {
   } catch {
     return null;
   }
+}
+
+// Folders where end-to-end runners write reports, traces and screenshots.
+export const E2E_EVIDENCE = ["playwright-report", "e2e-report", "test-results", "blob-report", "cypress/screenshots", "cypress/videos"];
+
+/** Evidence folders under `root` that the run started at `since` (ms) wrote: the folder or a direct child changed. */
+export function freshEvidence(root, since, candidates = E2E_EVIDENCE) {
+  const changed = (p) => {
+    try {
+      const st = statSync(p);
+      if (st.mtimeMs >= since) return true;
+      return st.isDirectory() && readdirSync(p).some((n) => statSync(join(p, n)).mtimeMs >= since);
+    } catch {
+      return false;
+    }
+  };
+  return candidates.filter((rel) => changed(join(root, rel)));
 }
 
 /** The last `lines` lines of `text`, at most `chars` characters. */

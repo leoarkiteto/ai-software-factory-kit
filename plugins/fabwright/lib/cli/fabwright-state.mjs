@@ -521,6 +521,7 @@ function runCommand(argv, { stdout = process.stdout, stderr = process.stderr } =
             continue;
           }
           const before = V.treeFingerprint(root);
+          const startedAt = Date.now() - 1000;
           const r = V.runShell(step.command, { root, timeoutSeconds: config.validation.timeoutSeconds ?? 600, env: {} });
           const after = V.treeFingerprint(root);
           const status = r.exitCode === 0 && !r.timedOut ? "passed" : "failed";
@@ -531,11 +532,17 @@ function runCommand(argv, { stdout = process.stdout, stderr = process.stderr } =
           const result = { kind: step.kind, command: step.command, status, exitCode: r.exitCode, summary, durationMs: r.durationMs, log };
           // A command that changed the working tree did not run on the tree that is there now: never reuse it.
           if (before && before === after) result.treeHash = after;
-          // Evidence files exist only once the suite ran.
-          if (step.kind === "e2e" && flags.artifact) result.artifacts = evidencePaths(root, flags.artifact, config);
+          // Evidence exists only once the suite ran: the paths given, and the usual report folders it wrote.
+          if (step.kind === "e2e") {
+            const found = V.freshEvidence(root, startedAt).filter((p) => !isProtected(p, config));
+            const given = flags.artifact ? evidencePaths(root, flags.artifact, config) : [];
+            const all = [...new Set([...given, ...found])];
+            if (all.length) result.artifacts = all;
+          }
           m = save(S.addValidation(m, result));
           const changed = before !== after ? "; it changed files in the working tree" : "";
-          lines.push(`${step.kind}: ${status} (${summary})${changed}; log ${log}${status === "failed" ? `\n  last lines:\n${V.tail(r.output).replace(/^/gm, "    ")}` : ""}`);
+          const evidence = result.artifacts ? `; evidence ${result.artifacts.join(", ")}` : "";
+          lines.push(`${step.kind}: ${status} (${summary})${changed}; log ${log}${evidence}${status === "failed" ? `\n  last lines:\n${V.tail(r.output).replace(/^/gm, "    ")}` : ""}`);
           results.push({ kind: step.kind, status, exitCode: r.exitCode, log, changedTree: before !== after });
         }
         if (waiting.length) lines.push(`${waiting.join(", ")}: not run yet; they run after the verifier`);

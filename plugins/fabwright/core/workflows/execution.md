@@ -14,8 +14,8 @@ Repeat until `fabwright-state next <id>` returns something other than `run_tasks
 |---|---|
 | `run_tasks` + task IDs | Start all of them **in parallel** (step 2). The scheduler has already checked that their file scopes do not overlap. |
 | `retry_tasks` + task IDs | For each one, run `fabwright-state task <id> <T> --status pending`, then start it again as in step 2, with the failure feedback in the brief. |
-| `review` | Go to `review.md`. |
-| `integrate` | Return to the playbook's integrate step. |
+| `review` | Go on to the review in the same turn: `transition <id> reviewing`, then `workflows/review`. |
+| `integrate` | Go on to the playbook's integrate step in the same turn. |
 | `replan` | Go to "Failures and replanning" below. |
 | `await_tasks` | A task is still `running` from an interrupted session. See `resume` step 5. |
 
