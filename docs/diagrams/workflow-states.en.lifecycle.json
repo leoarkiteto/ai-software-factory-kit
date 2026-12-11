@@ -6,7 +6,8 @@
     "output": "workflow-states.en.html",
     "animation": "trace",
     "visual_preset": "classic",
-    "quality_profile": "showcase"
+    "quality_profile": "showcase",
+    "feedback_links": false
   },
   "mainPath": [
     "classifying",
@@ -159,7 +160,7 @@
       "id": "reviewing-executing",
       "from": "reviewing",
       "to": "executing",
-      "label": "rework"
+      "label": "rework or polish"
     },
     {
       "id": "reviewing-replanning",
