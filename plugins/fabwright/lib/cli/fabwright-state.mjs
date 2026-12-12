@@ -541,8 +541,8 @@ function runCommand(argv, { stdout = process.stdout, stderr = process.stderr } =
           }
           m = save(S.addValidation(m, result));
           const changed = before !== after ? "; it changed files in the working tree" : "";
-          const evidence = result.artifacts ? `; evidence ${result.artifacts.join(", ")}` : "";
-          lines.push(`${step.kind}: ${status} (${summary})${changed}; log ${log}${evidence}${status === "failed" ? `\n  last lines:\n${V.tail(r.output).replace(/^/gm, "    ")}` : ""}`);
+          const evidence = result.artifacts ? `; evidence to cite: ${result.artifacts.join(", ")}` : "";
+          lines.push(`${step.kind}: ${status} (${summary})${changed}${evidence}; log ${log}${status === "failed" ? `\n  last lines:\n${V.tail(r.output).replace(/^/gm, "    ")}` : ""}`);
           results.push({ kind: step.kind, status, exitCode: r.exitCode, log, changedTree: before !== after });
         }
         if (waiting.length) lines.push(`${waiting.join(", ")}: not run yet; they run after the verifier`);

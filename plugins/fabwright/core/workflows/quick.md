@@ -62,7 +62,7 @@ fabwright-state start <id> T1 --orchestrator
 fabwright-state transition <id> integrating --reason "..."
 ```
 
-- Run the final checks with `fabwright-state run-validation <id> --set final`, adding `--artifact <path>` for the evidence files an e2e suite writes (a report folder, for example). Kinds that already passed on the same working tree are not run again. When the verifier is owed, it runs the kinds that come before the verifier and says which wait; after the verifier, run the same command again.
+- Run the final checks with `fabwright-state run-validation <id> --set final`, adding `--artifact <path>` for the evidence files an e2e suite writes (a report folder, for example). Kinds that already passed on the same working tree are not run again. When the verifier is owed, it runs the kinds that come before the verifier and says which wait; after the verifier, run the same command again. When you report a failed check, cite the evidence it lists (an e2e report folder) and the cause from its output.
 - A criterion whose check is an e2e test is `met` only if the `e2e` result recorded after the last code change passed. If e2e is not configured or did not run, the criterion is `not_verifiable`, never `met` on the strength of unit tests.
 - If `fabwright-state next <id>` says `verify`, follow `fabwright-state guide workflows/verification` before the final report. A criterion whose check is the verifier is `met` when the run observed it, with the evidence paths.
 - **A failure that predates this workflow** (the failing test and the code it exercises are outside `git diff <baseRef>`) blocks completion until the user decides. Record it with `fabwright-state issue`, show the evidence, and offer two options:

@@ -207,7 +207,7 @@ test("run-validation records the report folders an e2e suite wrote, without --ar
     execFileSync("touch", ["-t", `${old.getFullYear()}01010000`, join(dir, "test-results", "old.txt"), join(dir, "test-results")]);
     const id = quickWorkflow(dir);
     const r = run(["run-validation", id, "--kinds", "e2e"]);
-    assert.match(r.out, /e2e: failed .*; evidence e2e-report/);
+    assert.match(r.out, /e2e: failed .*; evidence to cite: e2e-report; log /);
     assert.deepEqual(json(["show", id]).data.manifest.validation.at(-1).artifacts, ["e2e-report"], "an untouched report folder is not this run's evidence");
   } finally {
     rmSync(dir, { recursive: true, force: true });
