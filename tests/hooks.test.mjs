@@ -128,7 +128,7 @@ test("Bash access to protected paths and direct manifest writes are denied", () 
   for (const cmd of [
     "echo {} > .fabwright/workflows/wf-1/manifest.json", "sed -i '' s/a/b/ .fabwright/workflows/wf-1/manifest.json",
     "cp /tmp/m.json .fabwright/workflows/wf-1/manifest.json", "jq . x > ./.fabwright/workflows/wf-1/manifest.json",
-    "echo shorter > .fabwright/workflows/wf-1/request.md",
+    "echo shorter > .fabwright/workflows/wf-1/request.md", "cp /tmp/c.json .fabwright/config.json",
   ]) assert.ok(denied(cmd, config, repo), `expected deny: ${cmd}`);
   assert.ok(!denied("cat .fabwright/workflows/wf-1/request.md", config, repo));
   assert.ok(!denied("cat .fabwright/workflows/wf-1/manifest.json", config, repo));
@@ -152,6 +152,8 @@ test("file guard: protected paths for reads and writes, manifests and the reques
   assert.equal(guardFile("Read", { file_path: "/repo/.fabwright/workflows/wf-1/manifest.json" }, config, r), null);
   assert.equal(guardFile("Write", { file_path: "/repo/.fabwright/workflows/wf-1/request.md" }, config, r)?.rule, "request-write");
   assert.equal(guardFile("Read", { file_path: "/repo/.fabwright/workflows/wf-1/request.md" }, config, r), null);
+  assert.equal(guardFile("Edit", { file_path: "/repo/.fabwright/config.json" }, config, r)?.rule, "config-write");
+  assert.equal(guardFile("Read", { file_path: "/repo/.fabwright/config.json" }, config, r), null);
   assert.equal(guardFile("Write", { file_path: "/repo/.fabwright/workflows/wf-1/inbox/tasks.json" }, config, r), null);
   assert.equal(guardFile("Write", { file_path: "/repo/src/a.ts" }, config, r), null);
   assert.equal(guardFile("Read", { file_path: "/elsewhere/.env" }, config, r), null, "outside the repo is left to permissions");

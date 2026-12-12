@@ -83,6 +83,8 @@ export function createWorkflow({ title, request, config, now = nowIso(), existin
   };
   // The request, verbatim, also lives in a file that briefs can point to (fabwright-state new writes it).
   m.artifacts.request = `.fabwright/workflows/${m.id}/request.md`;
+  // The commands run-validation may run, fixed when the workflow starts (ADR-0026).
+  m.validationCommands = Object.fromEntries(Object.entries(config.validation?.commands ?? {}).filter(([, c]) => typeof c === "string" && c.trim()));
   if (baseRef) m.baseRef = baseRef;
   if (branch) m.branch = branch;
   return assertValid(m);
@@ -573,6 +575,14 @@ export function reviewDecision(m, config) {
 
 // ------------------------------------------------------------ validation
 
+/** Adopt new validation commands mid-workflow (run-validation --user-approved). */
+export function setValidationCommands(m, commands, now = nowIso()) {
+  const next = clone(m);
+  next.validationCommands = { ...commands };
+  next.updatedAt = now;
+  return assertValid(next);
+}
+
 export function addValidation(m, result, now = nowIso()) {
   const next = clone(m);
   next.validation.push({ at: now, ...result });
@@ -851,7 +861,7 @@ export function nextAction(m, config) {
       const failed = m.tasks.filter((t) => t.status === "failed");
       if (m.tasks.length && m.tasks.every((t) => t.status === "completed")) {
         const needsReview = ["code", "architecture"].some((k) => reviewRequired(k, m.mode, m.classification, config));
-        return { action: needsReview ? "review" : "integrate", detail: "all tasks completed" };
+        return { action: needsReview ? "review" : "integrate", detail: needsReview ? `all tasks completed; go on now: transition ${m.id} reviewing, then follow workflows/review` : `all tasks completed; go on now: transition ${m.id} integrating` };
       }
       const { start, deferred } = schedule(m, config);
       if (start.length) {

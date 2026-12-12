@@ -4,7 +4,7 @@ Runs an independent review round while the workflow is `reviewing`. It also cove
 
 ## Change review (each round)
 
-1. **Pre-review validation.** Run each configured `validation.preReview` command, one Bash call each, and record it with `fabwright-state validation …`. Failures do not cancel the review: the reviewer receives them as evidence.
+1. **Pre-review validation.** `fabwright-state run-validation <id> --set preReview` runs and records the configured `validation.preReview` commands in one call, and does not run again a kind that already passed on the same working tree. Failures do not cancel the review: the reviewer receives them as evidence, with the log path.
 
 2. **Decide which reviews this round needs.** Read `fabwright-state next <id>`, or the previous review decision. Code review is required by the policy for this mode. Architecture review is required in FULL-SPEC, and when the classification flagged risk. If a review kind is required, run it in every round.
 
@@ -14,7 +14,7 @@ Runs an independent review round while the workflow is `reviewing`. It also cove
    - **Independence:** never send the work to an agent that implemented any of it. If you (`orchestrator`) implemented a task, the reviewer is still a fresh `fabwright:code-reviewer` context, which counts as independent.
    - Run `git status --porcelain` and keep the output: this is the **before snapshot**. Run it exactly like that, as its own Bash call: no pipes, hashing (`| md5`), `&&` chains or `git -C`. Those need permissions the user may not have granted.
 
-4. **Brief and launch.** Fill `fabwright-state guide templates/review-brief`. Then launch the required reviewers as **parallel Agent calls** in one message:
+4. **Brief and launch.** Fill the review brief template (`templates/review-brief`; load it with this procedure when you have not). Then launch the required reviewers as **parallel Agent calls** in one message:
    - `subagent_type` from `fabwright-state route code-reviewer <id>` / `fabwright-state route architecture-reviewer <id>`;
    - `model` and `effort` from `route`, each omitted when `route` says so.
 

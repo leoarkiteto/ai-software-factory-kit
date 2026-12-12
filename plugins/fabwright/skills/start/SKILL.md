@@ -18,7 +18,7 @@ Request: $ARGUMENTS
 
 ## Steps
 
-1. **Load the rules.** Run `fabwright-state guide operating-rules` and follow it throughout.
+1. **Load the rules.** Run `fabwright-state guide operating-rules rubric` (one call, both guides) and follow the operating rules throughout. The rubric is for step 7.
 
 2. **Check prerequisites.**
    - If the state output above shows an error running `fabwright-state`, it is probably missing Node ≥18. Tell the user and stop.
@@ -41,7 +41,7 @@ Request: $ARGUMENTS
    - Stop as soon as you can score the rubric with evidence. This step is not discovery.
    - If the user pasted an image of the UI instead of citing a file, note it: the design procedure asks them to save it in the repository before planning.
 
-7. **Classify.** Run `fabwright-state guide rubric` and score each dimension.
+7. **Classify.** Score each dimension of the rubric loaded in step 1.
    - Write `.fabwright/workflows/<id>/inbox/classification.json`:
      `{ "scores": { …all ten dimensions… }, "confidence": "low|medium|high", "rationale": "…", "evidence": ["path: fact", …], "discoveryJustified": false, "securityAreas": ["authorization", …] }` (omit `securityAreas` when the change touches no security area in the rubric)
    - If the user forced a mode, add `"forceMode": "<mode>", "forceReason": "user requested --mode <mode>"`.
@@ -55,6 +55,6 @@ Request: $ARGUMENTS
    - STANDARD: `fabwright-state guide workflows/standard`
    - FULL-SPEC: `fabwright-state guide workflows/full-spec`
 
-   Read referenced procedure files only when you reach that step.
+   Read referenced procedure files only when you reach that step. When a step names several guides, load them in one call: `fabwright-state guide workflows/execution templates/worker-brief`.
 
 9. **Pausing.** If the workflow must wait for the user, make sure `blockedOn` is recorded, then end your turn by telling the user exactly what you need. They continue with `/fabwright:resume`.

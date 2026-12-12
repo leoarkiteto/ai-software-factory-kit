@@ -17,9 +17,9 @@ Stages: `classifying → planning → executing ⇄ reviewing → integrating �
 
 If the approach depends on an external framework or library whose current documentation matters (for example a version-specific caching or routing API), research it first: `fabwright-state guide workflows/research`. If the request cites a Figma link or an image of the UI, read it first: `fabwright-state guide workflows/design`.
 
-Write `.fabwright/workflows/<id>/plan.md` from `fabwright-state guide templates/plan`. In STANDARD the spec lives inside the plan, in its reduced form (Summary, Scope, FR, AC, Validation). Then record it with `fabwright-state artifact <id> plan .fabwright/workflows/<id>/plan.md`.
+Load the plan template and the decomposition rules together: `fabwright-state guide templates/plan workflows/decomposition`. Write `.fabwright/workflows/<id>/plan.md` from the template. In STANDARD the spec lives inside the plan, in its reduced form (Summary, Scope, FR, AC, Validation). Then record it with `fabwright-state artifact <id> plan .fabwright/workflows/<id>/plan.md`.
 
-Decompose the work into tasks (`fabwright-state guide workflows/decomposition`) and write them to `.fabwright/workflows/<id>/inbox/tasks.json` and record them with `fabwright-state tasks <id> --file .fabwright/workflows/<id>/inbox/tasks.json`.
+Decompose the work into tasks (`workflows/decomposition`, loaded above) and write them to `.fabwright/workflows/<id>/inbox/tasks.json` and record them with `fabwright-state tasks <id> --file .fabwright/workflows/<id>/inbox/tasks.json`.
 
 ## 4. Approval
 
@@ -27,11 +27,11 @@ Show the user the plan summary and the task table, then `block --kind user_appro
 
 ## 5. Execute
 
-Follow `fabwright-state guide workflows/execution`.
+Follow `fabwright-state guide workflows/execution templates/worker-brief`.
 
 ## 6. Review
 
-When `fabwright-state next <id>` says `review`: `fabwright-state transition <id> reviewing --reason "all tasks completed"`. Then follow `fabwright-state guide workflows/review`. Code review is always required in STANDARD. Architecture review is required when the classification flagged risk.
+When `fabwright-state next <id>` says `review`: `fabwright-state transition <id> reviewing --reason "all tasks completed"`. Then follow `fabwright-state guide workflows/review templates/review-brief`. Code review is always required in STANDARD. Architecture review is required when the classification flagged risk.
 
 ## 7. Integrate and finish
 
