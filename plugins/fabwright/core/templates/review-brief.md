@@ -15,6 +15,9 @@ Read `.fabwright/workflows/<workflowId>/request.md`: the request exactly as the 
 ## Plan
 <path to plan.md, plus a 3–5 line summary of the approach>
 
+## Repository instructions
+<paths of the `CLAUDE.md` and rules files that apply to the changed paths, with the lines about where logic, helpers, types and tests belong quoted. Or "none found">
+
 ## Research notes
 <paths in `manifest.artifacts.research` (`.fabwright/workflows/<id>/research/R<n>.md`), each with its topic and the dependency versions it covers; check the change against them. Or "none">
 
@@ -30,7 +33,7 @@ Read `.fabwright/workflows/<workflowId>/request.md`: the request exactly as the 
 <per task: status, summary, tests reported, limitations, scope deviations>
 
 ## Validation already run by the orchestrator
-<kind: command → result, run after the last code change or not; for e2e, also the `--artifact` evidence paths. Or "none">
+<kind: command → result, run after the last code change or not; for e2e, also the `--artifact` evidence paths; for `regression` (red-check), the result, its summary and its log path. Or "none">
 
 ## Validation commands you may run
 <configured commands, except `e2e`: reviewers never run end-to-end suites>

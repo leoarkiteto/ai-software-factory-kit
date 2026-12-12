@@ -15,6 +15,7 @@ import { formatErrors } from "../schema.mjs";
 import { checkDesignId, nodeSlug, fetchDesignImage, readSavedDesignImage, writeBytesAtomic } from "../design.mjs";
 import { isProtected, guardCommand } from "../hooks.mjs";
 import * as V from "../validation-run.mjs";
+import { redCheck } from "../red-check.mjs";
 import { scopeWarnings } from "../glob.mjs";
 
 const USAGE = `fabwright-state <command> [args] [--root DIR] [--json]
@@ -63,6 +64,10 @@ Discovery and specification
                                          run the workflow's validation commands and record each result; a kind
                                          that passed on the same working tree is reused, not run again; full
                                          output goes to validation/<kind>-<n>.log (ADR-0026)
+  red-check ID --tests F,F [--task T]    does a regression test fail without the fix? Runs the recorded
+                                         test command on the files F in a scratch copy: with the change
+                                         (must pass), then with the other changed files at baseRef (must
+                                         fail). Records a "regression" result (ADR-0027)
   validation ID --kind K --status S [--command C] [--exit N] [--summary T] [--artifact PATH]...
                                          (omit --command only for skipped; --artifact, repeatable, records
                                          evidence files the command wrote, e.g. playwright-report)
@@ -548,6 +553,30 @@ function runCommand(argv, { stdout = process.stdout, stderr = process.stderr } =
         if (waiting.length) lines.push(`${waiting.join(", ")}: not run yet; they run after the verifier`);
         const nextV = S.nextAction(m, config);
         out(`${lines.join("\n")}\nnext: ${nextV.action} — ${nextV.detail}`, { results, waiting, next: nextV });
+        return 0;
+      }
+      case "red-check": {
+        const m0 = load(requireId());
+        if (!m0.baseRef) throw new S.StateError("the workflow has no baseRef to compare with");
+        const command = (m0.validationCommands ?? V.snapshotCommands(config)).test;
+        if (!command) throw new S.StateError("no test command recorded for this workflow (validation.commands.test); red-check needs one");
+        const verdict0 = guardCommand(command, config, { root });
+        if (verdict0) throw new S.StateError(`validation.commands.test is denied by the Fabwright andon (${verdict0.reason})`);
+        const tests = String(need(flags, "tests")).split(",").map((p) => p.trim()).filter(Boolean).map((p) => store.repoRelative(root, p));
+        for (const p of tests) {
+          if (isProtected(p, config)) throw new UsageError(`--tests ${p}: matches security.protectedPaths`);
+          if (!existsSync(join(root, p))) throw new UsageError(`--tests ${p}: no such file`);
+        }
+        const taskId = typeof flags.task === "string" ? flags.task : null;
+        if (taskId && !m0.tasks.some((t) => t.id === taskId)) throw new S.StateError(`unknown task ${taskId}`);
+        const r = redCheck({ root, baseRef: m0.baseRef, tests, command, timeoutSeconds: config.validation.timeoutSeconds ?? 600, isProtected: (p) => isProtected(p, config) });
+        const log = `${store.FABWRIGHT_DIR}/workflows/${m0.id}/validation/regression-${m0.validation.length + 1}.log`;
+        store.writeTextAtomic(join(root, log), `$ ${r.command}\n\n## With the change (must pass): exit ${r.control.exitCode}${r.control.timedOut ? " (timed out)" : ""}\n${r.control.output}\n\n## Without the fix (must fail): exit ${r.red.exitCode}${r.red.timedOut ? " (timed out)" : ""}\nRestored to baseRef: ${r.restored.join(", ") || "none"}\n${r.red.output}\n`);
+        const result = { kind: "regression", command: `red-check${taskId ? ` ${taskId}` : ""}: ${r.command}`, status: r.verdict.status, exitCode: r.red.exitCode, summary: r.verdict.summary, durationMs: r.control.durationMs + r.red.durationMs, log };
+        const m = save(S.addValidation(m0, result));
+        const shown = r.verdict.status === "passed" ? r.red.output : r.verdict.status === "failed" && r.red.exitCode === 0 ? "" : r.verdict.status === "not_run" ? r.control.output : r.red.output;
+        const nextC = S.nextAction(m, config);
+        out(`regression: ${r.verdict.status}: ${r.verdict.summary}; log ${log}${shown ? `\n  last lines:\n${V.tail(shown).replace(/^/gm, "    ")}` : ""}\nnext: ${nextC.action} — ${nextC.detail}`, { result, restored: r.restored, linked: r.linked, next: nextC });
         return 0;
       }
       case "validation": {

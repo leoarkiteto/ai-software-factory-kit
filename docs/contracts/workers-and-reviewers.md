@@ -76,9 +76,9 @@ The worker ends its reply with a single fenced `json` block containing a `worker
 - the worker reports;
 - validation results.
 
-Reviewers judge against **the request and acceptance criteria**, not only code quality.
+Reviewers judge against **the request and acceptance criteria**, not only code quality. They also check what the criteria rarely say: duplication the change adds, whether code sits where the repository's own instructions (`CLAUDE.md`, rules; quoted in the brief) put it, and what a removed or rewritten test used to protect.
 
-**Pre-review validation:** before a review round, the orchestrator runs `validation.preReview` commands. Failures are given to the reviewer as evidence. They do not skip the review.
+**Pre-review validation:** before a review round, the orchestrator runs `validation.preReview` commands (`run-validation`), and `red-check` for each criterion `… verified by red-check` (ADR-0027). Failures are given to the reviewer as evidence. They do not skip the review. A `regression` result of `failed` (the test passes, or hangs, without the fix) is a finding; with `not_run` or no result, the regression test is reported as not proven.
 
 **Output:** a `review-report` JSON, validated by `checkReviewReport`:
 
