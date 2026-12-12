@@ -6,6 +6,8 @@ Evidence for each release (evals, real sessions, costs) is in the [testing guide
 
 ## [Unreleased]
 
+## [0.11.0-beta] - 2026-12-12
+
 ### Added
 
 - `fabwright-state new` also writes the request, verbatim, to `.fabwright/workflows/<id>/request.md`. Worker and review briefs point to it instead of repeating the request; hooks deny edits to it as they do for the manifest.
@@ -167,7 +169,8 @@ First tagged release: the QUICK, STANDARD and FULL-SPEC workflows, delegated wor
 - A workflow can be cancelled, with your approval.
 - Review findings that do not block completion are recorded as open issues.
 
-[Unreleased]: https://github.com/leoarkiteto/fabwright/compare/v0.10.0-beta...HEAD
+[Unreleased]: https://github.com/leoarkiteto/fabwright/compare/v0.11.0-beta...HEAD
+[0.11.0-beta]: https://github.com/leoarkiteto/fabwright/compare/v0.10.0-beta...v0.11.0-beta
 [0.10.0-beta]: https://github.com/leoarkiteto/fabwright/compare/v0.9.0-beta...v0.10.0-beta
 [0.9.0-beta]: https://github.com/leoarkiteto/fabwright/compare/v0.7.0-beta...v0.9.0-beta
 [0.7.0-beta]: https://github.com/leoarkiteto/fabwright/compare/v0.6.0-beta...v0.7.0-beta
