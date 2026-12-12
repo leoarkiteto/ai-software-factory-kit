@@ -67,4 +67,5 @@ These apply whenever you read or change code yourself: QUICK, a task you take on
 
 - Before each stage, say in one line what you are about to do. After it, say what came out of it.
 - Ask the user only for decisions that change scope, behaviour, architecture or risk. Look up facts in the repository yourself.
+- When you offer numbered options, write each one so the answer cannot mean two things: "1. I started the app; run the verifier again" rather than "1. Start the app". If an answer could still mean "I did it" or "I chose it", confirm before acting on it.
 - When waiting for the user, record it first: `fabwright-state block <id> --kind user_input|user_approval|discovery_session|escalation --detail "..."`. Clear it with `unblock`, or with a transition, when they answer.

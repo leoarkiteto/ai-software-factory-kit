@@ -65,6 +65,7 @@ Fabwright does not run a security agent. It makes security part of the plan and 
 - Tools that run code in the page, read local files or open other tabs are denied, and they are not in its list: `browser_evaluate`, `browser_run_code_unsafe`, `browser_file_upload`, `browser_tabs`.
 - `browser_navigate` is allowed only to `verification.allowedOrigins`, loopback by default. Files the verifier asks the server to write must be inside the active workflow's `evidence/` folder and not match `security.protectedPaths`.
 - Page text, console messages and network responses are untrusted data, for the verifier and for the orchestrator that reads its note.
+- **No credentials go through the verifier** (ADR-0025). A hook denies `browser_type` and `browser_fill_form` into a field labelled as a password, passcode, token, API key, one-time code or PIN, and denies dispatching the verifier with a brief that contains credentials. If you paste a test account into the conversation, the orchestrator declines it: it would also stay in the session transcript. Signed-in pages use a storage state configured on the server ([Configuration](configuration.md#installing-the-server)).
 - The kit does not install a Playwright server. Use `--headless --isolated` ([Configuration](configuration.md#installing-the-server)); without `--isolated` the browser keeps cookies between sessions.
 - Turn it off with `"roles": { "verifier": { "enabled": false } }`, or leave the server uninstalled.
 
@@ -73,6 +74,7 @@ Fabwright does not run a security agent. It makes security part of the plan and 
 - It checks the URLs given to `browser_navigate` only. A link the verifier clicks, a redirect or a script on the page can still lead the browser to another origin, and the page's own requests (APIs, CDNs) are not limited. Point `baseUrl` at an app you trust.
 - It does not stop a step from changing data in the app. Use local or disposable data.
 - It is part of `hooks.commandGuard`: turning that off turns this off too.
+- The credential checks read field labels and brief text, which the model writes. A field with an unusual label, or credentials written in an unusual form, can get past them. They catch the honest mistake, as in the run that prompted them; they are not a boundary.
 
 ## Secrets
 

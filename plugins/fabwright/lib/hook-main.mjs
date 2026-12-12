@@ -5,7 +5,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { findFabwrightRoot, guardCommand, guardFile, guardBrowser, browserTool, preToolDeny, sessionNotice, compactNotice, relPath, isManifest, isFabwrightConfig, toolPath, formatCommandFor, runFormat, extractReport, reportBlock, contractContext } from "./hooks.mjs";
+import { findFabwrightRoot, guardCommand, guardFile, guardBrowser, browserTool, guardVerifierBrief, isAgentTool, preToolDeny, sessionNotice, compactNotice, relPath, isManifest, isFabwrightConfig, toolPath, formatCommandFor, runFormat, extractReport, reportBlock, contractContext } from "./hooks.mjs";
 import { mayFallBackTo } from "./worktree.mjs";
 
 const SILENT = { exitCode: 0, stdout: "" };
@@ -63,6 +63,8 @@ export async function handle(event, input = {}, env = process.env) {
         let verdict = null;
         if (tool === "Bash") {
           if (toggles.commandGuard) verdict = guardCommand(input.tool_input?.command, config, { root });
+        } else if (isAgentTool(tool)) {
+          if (toggles.commandGuard) verdict = guardVerifierBrief(tool, input.tool_input, config);
         } else if (browserTool(tool)) {
           if (toggles.commandGuard) {
             const { originAllowed } = await import("./verification.mjs");

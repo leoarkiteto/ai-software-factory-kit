@@ -642,3 +642,47 @@ test("design notes alone do not require a run, but their states are valid refs",
     outcomes: [{ ref: "D1: empty state", status: "observed", evidence: [`.fabwright/workflows/${m.id}/evidence/V1/d1-empty.png`] }] };
   assert.equal(S.nextAction(S.addVerification(m, run), withVerifier).action, "integrate");
 });
+
+// ------------------------------------------- verifier order and preconditions
+
+test("final validation order: kinds that write build output run after the verifier", () => {
+  assert.deepEqual(S.finalValidationOrder(config, true), { beforeVerifier: ["lint", "typecheck", "test", "security"], afterVerifier: ["build", "e2e"] });
+  assert.deepEqual(S.finalValidationOrder(config, false).afterVerifier, [], "no verifier run owed: the usual order");
+  let m = go(S.setTasks(classified("quick"), [verifierTask()]), "executing", {}, withVerifier);
+  m = go(completeAll(m), "integrating", {}, withVerifier);
+  assert.match(S.nextAction(m, withVerifier).detail, /run final validation \(lint, typecheck, test, security\), then the verifier .*, then build and e2e \(they write build output/);
+  const fix = (r) => ({ ...r, note: r.note.replace("WF", m.id), outcomes: r.outcomes.map((o) => ({ ...o, evidence: o.evidence.map((p) => p.replace("WF", m.id)) })) });
+  m = S.addVerification(m, fix(vrun("V1", [{ ref: "AC-2", status: "observed", evidence: ev("V1") }])));
+  assert.match(S.nextAction(m, withVerifier).detail, /run build and e2e now that the verifier is done/);
+  m = S.addValidation(m, { kind: "build", command: "npm run build", status: "passed" });
+  assert.match(S.nextAction(m, withVerifier).detail, /run e2e now/);
+  m = S.addValidation(m, { kind: "e2e", command: "e2e: not configured", status: "skipped" });
+  assert.match(S.nextAction(m, withVerifier).detail, /write the final report/);
+});
+
+test("a build recorded in integrating before the verifier is reported", () => {
+  let m = go(S.setTasks(classified("quick"), [verifierTask()]), "executing", {}, withVerifier);
+  m = S.addValidation(m, { kind: "build", command: "npm run build", status: "passed" }, "2026-01-01T00:00:00.000Z");
+  m = go(completeAll(m), "integrating", {}, withVerifier);
+  assert.deepEqual(S.outputKindsSinceIntegrating(m), [], "a build before integrating does not count");
+  m = S.addValidation(m, { kind: "e2e", command: "e2e: not configured", status: "skipped" });
+  m = S.addValidation(m, { kind: "build", command: "npm run build", status: "passed" });
+  assert.deepEqual(S.outputKindsSinceIntegrating(m), ["build"], "skipped kinds wrote nothing");
+});
+
+test("after two verifier runs in a row that observed nothing, next says stop and ask", () => {
+  const { m, fix } = integratingWithVerifierCriteria();
+  const nothing = (id) => fix(vrun(id, [{ ref: "AC-2", status: "not_verifiable", detail: "page never hydrated" }], { status: "partial" }));
+  let v = S.addVerification(m, nothing("V1"));
+  assert.equal(S.unobservingRuns(v).length, 1);
+  assert.doesNotMatch(S.nextAction(v, withVerifier).detail, /^stop/);
+  v = S.addVerification(v, fix(vrun("V2", [], { status: "blocked", blockedReason: "not signed in: /subscription redirected to /login" })));
+  const next = S.nextAction(v, withVerifier);
+  assert.equal(next.action, "verify");
+  assert.match(next.detail, /^stop: 2 verifier runs in a row observed nothing: V1 \(nothing observed\), V2 \(not signed in/);
+  assert.match(next.detail, /dispatch again only after they confirm/);
+  // A run that saw the state, either way, ends the streak.
+  v = S.addVerification(v, fix(vrun("V3", [{ ref: "AC-2", status: "observed", evidence: ev("V3") }])));
+  assert.deepEqual(S.unobservingRuns(v), []);
+  assert.equal(S.nextAction(v, withVerifier).action, "integrate");
+});

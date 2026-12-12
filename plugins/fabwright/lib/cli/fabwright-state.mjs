@@ -439,6 +439,8 @@ function runCommand(argv, { stdout = process.stdout, stderr = process.stderr } =
         if (missing.length) throw new S.StateError("verifier run rejected", missing.map((p) => ({ path: "$", message: `${p}: no such file` })));
         const m = save(S.addVerification(m0, run));
         const rec = m.verification.at(-1);
+        const early = S.outputKindsSinceIntegrating(m0);
+        if (early.length) stderr.write(`warning: ${early.join(" and ")} ran before ${rec.id} in integrating; if the app at verification.baseUrl is served from this checkout, that replaced the dev server's output (404 for scripts, a page that never hydrates). Run them after the verifier.\n`);
         const counts = ["observed", "not_observed", "not_verifiable"].map((s) => `${rec.outcomes.filter((o) => o.status === s).length} ${s}`).join(", ");
         const issues = rec.outcomes.filter((o) => o.issue).map((o) => o.issue);
         const next = S.nextAction(m, config);
