@@ -256,11 +256,23 @@
         }
       }
     },
+    "reportBasis": {
+      "description": "What the recorded final report was written from: issue statuses and the number of validation results and verifier runs at the time. Set by fabwright-state when the finalReport artifact is recorded; completion is refused once it no longer matches.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["issues", "validations", "verifications"],
+      "properties": {
+        "issues": { "type": "array", "items": { "type": "string" } },
+        "validations": { "type": "integer", "minimum": 0 },
+        "verifications": { "type": "integer", "minimum": 0 }
+      }
+    },
     "artifacts": {
       "description": "Artifact kind -> repository-relative path. Paths may point outside .fabwright/ (e.g. specs/, GLOSSARY.md, docs/adr/).",
       "type": "object",
       "propertyNames": {
         "enum": [
+          "request",
           "classification",
           "discoveryBrief",
           "discoverySummary",

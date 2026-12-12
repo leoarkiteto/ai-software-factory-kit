@@ -81,6 +81,8 @@ export function createWorkflow({ title, request, config, now = nowIso(), existin
     artifacts: {},
     history: [{ at: now, to: "classifying", reason: "workflow created" }],
   };
+  // The request, verbatim, also lives in a file that briefs can point to (fabwright-state new writes it).
+  m.artifacts.request = `.fabwright/workflows/${m.id}/request.md`;
   if (baseRef) m.baseRef = baseRef;
   if (branch) m.branch = branch;
   return assertValid(m);
@@ -204,7 +206,7 @@ function latestRound(m) {
 const specGatePassed = (m) => m.history.some((h) => h.from === "specifying" && h.to === "planning");
 
 /** Guards beyond the transition table. Returns a list of reasons it is not allowed. */
-function guardFailures(m, to, config, { userApproved = false } = {}) {
+function guardFailures(m, to, config, { userApproved = false, reportText } = {}) {
   const failures = [];
   const tasks = m.tasks;
   const allDone = tasks.length > 0 && tasks.every((t) => t.status === "completed");
@@ -251,6 +253,7 @@ function guardFailures(m, to, config, { userApproved = false } = {}) {
   }
   if (to === "completed") {
     if (!m.artifacts.finalReport) failures.push("no final report recorded");
+    else failures.push(...finalReportFailures(m, reportText));
     failures.push(...verificationFailures(m, config, { userApproved }));
     const failed = latestValidation(m).filter((v) => v.status === "failed");
     // A failure that predates the workflow may be accepted by the user, but
@@ -266,7 +269,8 @@ function guardFailures(m, to, config, { userApproved = false } = {}) {
 
 /**
  * Move the workflow to `to`.
- * opts: { reason (required), now, mode (mode change), userApproved, blockedOn }
+ * opts: { reason (required), now, mode (mode change), userApproved, blockedOn,
+ *         reportText (the final report's content, checked on completion) }
  */
 export function transition(m, to, opts = {}, config) {
   const { reason, now = nowIso(), mode, userApproved = false } = opts;
@@ -288,7 +292,7 @@ export function transition(m, to, opts = {}, config) {
 
   const next = clone(m);
   next.mode = targetMode;
-  const failures = guardFailures(next, to, config, { userApproved });
+  const failures = guardFailures(next, to, config, { userApproved, reportText: opts.reportText });
   if (failures.length) throw new StateError(`cannot move ${from} -> ${to}: ${failures.join("; ")}`, failures.map((message) => ({ path: "$", message })));
 
   // An approved round sent back to fix non-required findings: allowed once (ADR-0024).
@@ -702,6 +706,7 @@ export function setArtifact(m, kind, path, now = nowIso()) {
   const next = clone(m);
   if (LIST_ARTIFACTS.has(kind)) next.artifacts[kind] = [...new Set([...(next.artifacts[kind] ?? []), ...[].concat(path)])];
   else next.artifacts[kind] = path;
+  if (kind === "finalReport") next.reportBasis = reportBasis(m);
   next.updatedAt = now;
   return assertValid(next);
 }
@@ -740,6 +745,52 @@ export function addIssue(m, issue, now = nowIso()) {
   next.issues.push({ id: `I${n}`, status: "open", ...issue });
   next.updatedAt = now;
   return assertValid(next);
+}
+
+// --------------------------------------------------------- final report
+
+// Issues the final report must name: anything not resolved.
+const UNRESOLVED = new Set(["open", "accepted_risk", "escalated"]);
+
+/** What a final report is written from; recorded with the finalReport artifact. */
+export function reportBasis(m) {
+  return {
+    issues: m.issues.map((i) => `${i.id}:${i.status}`),
+    validations: m.validation.length,
+    verifications: (m.verification ?? []).length,
+  };
+}
+
+/** How the workflow changed since the final report was recorded, or [] when it did not. */
+export function reportStaleness(m) {
+  const basis = m.reportBasis;
+  if (!m.artifacts.finalReport || !basis) return [];
+  const now = reportBasis(m);
+  const changes = [];
+  const before = new Map(basis.issues.map((s) => s.split(":")));
+  const issues = now.issues.map((s) => s.split(":")).filter(([id, status]) => before.get(id) !== status).map(([id, status]) => `${id} ${before.has(id) ? `now ${status}` : "added"}`);
+  if (issues.length) changes.push(`issues changed (${issues.join(", ")})`);
+  if (now.validations !== basis.validations) changes.push(`${now.validations - basis.validations} new validation result(s)`);
+  if (now.verifications !== basis.verifications) changes.push(`${now.verifications - basis.verifications} new verifier run(s)`);
+  return changes;
+}
+
+/**
+ * Why the recorded final report cannot close the workflow: it predates later
+ * issues, validation results or verifier runs, or it leaves out an unresolved
+ * issue. `reportText` is the file's content (undefined: not checked here;
+ * null: the file is missing).
+ */
+export function finalReportFailures(m, reportText) {
+  const failures = [];
+  const stale = reportStaleness(m);
+  if (stale.length) failures.push(`the final report predates later changes: ${stale.join("; ")}. Rewrite it from fabwright-state show and record it again (fabwright-state artifact ${m.id} finalReport <path>)`);
+  if (reportText === null) failures.push(`final report ${m.artifacts.finalReport} not found`);
+  else if (typeof reportText === "string") {
+    const missing = m.issues.filter((i) => UNRESOLVED.has(i.status) && !new RegExp(`\\b${i.id}\\b`).test(reportText)).map((i) => i.id);
+    if (missing.length) failures.push(`the final report does not mention unresolved issue(s) ${missing.join(", ")}; list them under Open issues and record the report again`);
+  }
+  return failures;
 }
 
 // ------------------------------------------------------------- summaries
@@ -781,6 +832,8 @@ export function nextAction(m, config) {
       if (v.current?.status === "blocked") return { action: "verify", detail: `verifier ${v.current.id} was blocked (${v.current.blockedReason}): ask the user to fix it (a new run) or to go on without verification (complete with --user-approved)` };
       const open = v.notObserved.filter((o) => m.issues.find((i) => i.id === o.issue)?.status === "open");
       if (open.length) return { action: "verify", detail: `verifier ${v.current.id} did not observe ${open.map((o) => o.issue).join(", ")}: ask the user to fix them (rework, then a new run) or accept the risk` };
+      const stale = reportStaleness(m);
+      if (stale.length) return { action: "integrate", detail: `final report is out of date (${stale.join("; ")}): rewrite it and record it again before completing` };
       return { action: "integrate", detail: m.artifacts.finalReport ? "final report written; complete" : "run final validation and write the final report" };
     }
     case "completed": return { action: "none", detail: "workflow completed" };

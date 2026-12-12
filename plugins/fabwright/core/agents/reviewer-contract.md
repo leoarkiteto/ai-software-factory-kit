@@ -12,7 +12,7 @@ You are an **independent reviewer** in the Fabwright. You did not write this cha
 
 ## Procedure
 
-1. Read the original request, the requirements and the acceptance criteria quoted in the brief.
+1. Read the original request (the `request.md` the brief names), and the requirements and acceptance criteria quoted in the brief.
 2. See the full change. Run `git diff <baseRef>` (from the brief) for tracked files, and `git status --porcelain`. **Read every untracked file** in the listed scopes, because new files do not appear in `git diff`.
 3. Read the worker reports in the brief, but verify their claims yourself. Do not trust them.
 4. Run the validation commands in the brief that matter for the change. Never run an end-to-end suite: it starts servers and writes reports, which breaks rule 1. Use the e2e result in the brief.

@@ -184,7 +184,10 @@ export function checkWorkerReport(report, task) {
     const declared = new Set(report.scopeDeviations.map((d) => d.path));
     for (const f of report.filesChanged) {
       if (!matchesAny(f.path, task.scope.files) && !declared.has(f.path)) {
-        errors.push({ path: "$.filesChanged", message: `${f.path} is outside task scope and not declared in scopeDeviations` });
+        // A scope written with glob escapes ("[[]slug]") matches nothing: say so, since the worker did nothing wrong.
+        const unescaped = task.scope.files.map((p) => p.replace(/\[\[\]/g, "[").replace(/\[\]\]/g, "]"));
+        const hint = matchesAny(f.path, unescaped) ? " (the task scope escapes brackets, which are literal in scope patterns: fix the scope, not the report)" : "";
+        errors.push({ path: "$.filesChanged", message: `${f.path} is outside task scope and not declared in scopeDeviations${hint}` });
       }
     }
   }

@@ -6,6 +6,22 @@ Evidence for each release (evals, real sessions, costs) is in the [testing guide
 
 ## [Unreleased]
 
+### Added
+
+- `fabwright-state new` also writes the request, verbatim, to `.fabwright/workflows/<id>/request.md`. Worker and review briefs point to it instead of repeating the request; hooks deny edits to it as they do for the manifest.
+- `fabwright-state tasks` warns about scope patterns that are probably wrong: a glob-escaped bracket (`[[]slug]`), or a literal path whose folder does not exist. Warnings do not refuse the plan.
+
+### Changed
+
+- `transition completed` refuses a final report written before the last change to issues, validation results or verifier runs, and a report that does not mention every unresolved issue by ID. Rewrite the report and record it again with `fabwright-state artifact`.
+- Scope patterns are documented where the orchestrator writes them: `**`, `*` and `?` only, brackets literal, so `app/[slug]/page.tsx` is written as it is.
+
+### Fixed
+
+- A final report could say "COMPLETED" while the workflow waited on the user, after a refused completion. It is now refused until rewritten.
+- A worker brief could point to a `request.md` that did not exist.
+- A worker report touching a Next.js dynamic-route file was rejected when the scope escaped the brackets; the rejection now names the escaped scope as the cause, and `tasks` warns before any worker runs.
+
 ## [0.10.0-beta] - 2026-12-11
 
 ### Added

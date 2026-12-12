@@ -14,6 +14,7 @@ import { checkLocalSpec, checkSpecKitSpec, checkDiscoverySummary } from "../spec
 import { formatErrors } from "../schema.mjs";
 import { checkDesignId, nodeSlug, fetchDesignImage, readSavedDesignImage, writeBytesAtomic } from "../design.mjs";
 import { isProtected } from "../hooks.mjs";
+import { scopeWarnings } from "../glob.mjs";
 
 const USAGE = `fabwright-state <command> [args] [--root DIR] [--json]
 
@@ -172,6 +173,8 @@ function runCommand(argv, { stdout = process.stdout, stderr = process.stderr } =
         const m = S.createWorkflow({ title, request, config, existingIds: store.listWorkflowIds(root), baseRef, branch: gitBranch(root) });
         const uncommitted = gitUncommitted(root);
         save(m);
+        // Briefs point to this file instead of repeating the request (written once, never edited: hooks guard it like the manifest).
+        store.writeTextAtomic(join(root, m.artifacts.request), `${request}\n`);
         // On stderr: stdout stays the workflow ID alone.
         if (uncommitted.length) {
           const shown = uncommitted.slice(0, 5).join(", ");
@@ -329,7 +332,10 @@ function runCommand(argv, { stdout = process.stdout, stderr = process.stderr } =
           const r = specCheck(root, m0);
           if (!r.ok) throw new S.StateError("spec completeness check failed", r.errors.map((message) => ({ path: "spec", message })));
         }
-        const m = S.transition(m0, to, { reason: need(flags, "reason"), mode: flags.mode, userApproved: flags["user-approved"] === true }, config);
+        // The report's content is checked on completion (it must name every unresolved issue).
+        const reportPath = to === "completed" && m0.artifacts.finalReport ? join(root, m0.artifacts.finalReport) : null;
+        const reportText = reportPath ? (existsSync(reportPath) ? readFileSync(reportPath, "utf8") : null) : undefined;
+        const m = S.transition(m0, to, { reason: need(flags, "reason"), mode: flags.mode, userApproved: flags["user-approved"] === true, reportText }, config);
         save(m);
         const branch = to === "completed" ? gitBranch(root) : undefined;
         const moved = m.branch && branch && branch !== m.branch;
@@ -363,7 +369,11 @@ function runCommand(argv, { stdout = process.stdout, stderr = process.stderr } =
         const planErrors = S.validatePlan(m, config, { requirementIds });
         if (planErrors.length) throw new S.StateError("plan invalid", planErrors);
         save(m);
-        out(`${m.tasks.length} task(s) recorded`, { tasks: m.tasks });
+        const dirExists = (dir) => existsSync(join(root, dir)) || gitHasTree(root, m.baseRef, dir);
+        const warnings = m.tasks.flatMap((t) => scopeWarnings(t.scope.files, dirExists).map((w) => ({ task: t.id, ...w })));
+        // On stderr, so stdout stays the plain confirmation.
+        for (const w of warnings) stderr.write(`warning: ${w.task} scope "${w.pattern}": ${w.message}\n`);
+        out(`${m.tasks.length} task(s) recorded`, { tasks: m.tasks, warnings });
         return 0;
       }
       case "task": {
@@ -593,6 +603,17 @@ function gitHead(root) {
     return execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   } catch {
     return undefined; // not a git repo, or no commits yet
+  }
+}
+
+/** Whether `dir` is a folder in commit `ref` (false outside git or without a ref). */
+function gitHasTree(root, ref, dir) {
+  if (!ref) return false;
+  try {
+    execFileSync("git", ["cat-file", "-e", `${ref}:${dir}`], { cwd: root, stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
   }
 }
 

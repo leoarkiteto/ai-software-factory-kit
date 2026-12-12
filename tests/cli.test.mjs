@@ -50,6 +50,9 @@ test("STANDARD workflow through the CLI, with validation at every write", () => 
   const id = created.id;
   assert.match(id, /^wf-\d{8}-order-filters$/);
   assert.ok(existsSync(join(repo, ".fabwright", "workflows", id, "manifest.json")));
+  // The request is also a file, verbatim, so briefs can point to it.
+  assert.equal(readFileSync(join(repo, ".fabwright", "workflows", id, "request.md"), "utf8"), "Add a status filter to the orders list\n");
+  assert.equal(json(["show", id]).data.manifest.artifacts.request, `.fabwright/workflows/${id}/request.md`);
 
   const c = json(["classify", id, "--file", file("c.json", { scores: scores({ scope: 1, components: 1, risk: 1, testing: 1, complexity: 1 }), confidence: "high", rationale: "API + UI" })]);
   assert.equal(c.data.classification.mode, "standard");
@@ -73,7 +76,13 @@ test("STANDARD workflow through the CLI, with validation at every write", () => 
     { id: "T1", title: "api", role: "backend-worker", dependsOn: [], status: "pending", scope: { files: ["src/**"] }, acceptanceCriteria: ["filter param"] },
     { id: "T2", title: "ui", role: "frontend-worker", dependsOn: [], status: "pending", scope: { files: ["web/**"] }, acceptanceCriteria: ["dropdown"] },
   ];
-  assert.equal(fs(["tasks", id, "--file", file("t.json", tasks)]).code, 0);
+  // Scope warnings go to stderr and do not refuse the plan.
+  const escaped = fs(["tasks", id, "--file", file("t.json", [{ ...tasks[0], scope: { files: ["src/app/[[]slug]/page.tsx"] } }, tasks[1]])]);
+  assert.equal(escaped.code, 0);
+  assert.match(escaped.err, /T1 scope "src\/app\/\[\[\]slug\]\/page\.tsx": brackets are literal/);
+  const quiet = fs(["tasks", id, "--file", file("t.json", tasks)]);
+  assert.equal(quiet.code, 0);
+  assert.equal(quiet.err, "");
   assert.equal(fs(["transition", id, "executing", "--reason", "plan approved by user"]).code, 0);
 
   const next = json(["next", id]);
@@ -115,8 +124,17 @@ test("STANDARD workflow through the CLI, with validation at every write", () => 
   assert.equal(fs(["transition", id, "integrating", "--reason", "code review approved"]).code, 0);
   assert.equal(fs(["validation", id, "--kind", "test", "--command", "npm test", "--status", "passed", "--exit", "0"]).code, 0);
   mkdirSync(join(repo, ".fabwright", "workflows", id), { recursive: true });
+  const reportFile = join(repo, ".fabwright", "workflows", id, "final-report.md");
   assert.equal(fs(["artifact", id, "finalReport", `.fabwright/workflows/${id}/final-report.md`]).code, 0);
   assert.equal(fs(["artifact", id, "finalReport", "../outside.md"]).code, 1, "paths outside the repo are rejected");
+  assert.match(fs(["transition", id, "completed", "--reason", "final validation passed"]).err, /final-report\.md not found/);
+  // An issue recorded after the report makes it stale; the rewritten report must name it.
+  writeFileSync(reportFile, "# Final Report\n\nStatus: COMPLETED\n");
+  assert.equal(fs(["issue", id, "--severity", "low", "--source", "orchestrator", "--description", "follow-up"]).code, 0);
+  assert.match(fs(["transition", id, "completed", "--reason", "done"]).err, /predates later changes: issues changed \(I1 added\)/);
+  assert.equal(fs(["artifact", id, "finalReport", `.fabwright/workflows/${id}/final-report.md`]).code, 0);
+  assert.match(fs(["transition", id, "completed", "--reason", "done"]).err, /does not mention unresolved issue\(s\) I1/);
+  writeFileSync(reportFile, "# Final Report\n\nStatus: COMPLETED\n\n## Open issues\n- `I1` (low): follow-up\n");
   assert.equal(fs(["transition", id, "completed", "--reason", "final validation passed"]).code, 0);
 
   const shown = json(["show", id]);
@@ -268,6 +286,7 @@ test("new records the branch and warns about uncommitted changes; completed note
     const m = JSON.parse(readFileSync(path, "utf8"));
     assert.equal(m.branch, "trunk");
     writeFileSync(path, JSON.stringify({ ...m, status: "integrating", artifacts: { finalReport: "r.md" } }));
+    writeFileSync(join(dir, "r.md"), "# Final Report\n");
     git("checkout", "-q", "-b", "other");
     assert.match(run("transition", id, "completed", "--reason", "done").stdout, /checkout is on other; the workflow started on trunk/);
   } finally {
