@@ -18,11 +18,16 @@ export function snapshotCommands(config) {
   return out;
 }
 
-/** Kinds whose command changed in the config since the workflow recorded them. */
-export function commandDrift(recorded, config) {
+/**
+ * Kinds whose command or placeholder variables changed in the config since the
+ * workflow recorded them. `recordedEnv` is the workflow's validationEnv.
+ */
+export function commandDrift(recorded, config, recordedEnv = {}) {
   const now = snapshotCommands(config);
-  const kinds = new Set([...Object.keys(recorded ?? {}), ...Object.keys(now)]);
-  return [...kinds].filter((k) => (recorded ?? {})[k] !== now[k]).sort();
+  const env = config?.validation?.env ?? {};
+  const same = (a, b) => JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b ?? {}).sort());
+  const kinds = new Set([...Object.keys(recorded ?? {}), ...Object.keys(now), ...Object.keys(recordedEnv ?? {}), ...Object.keys(env)]);
+  return [...kinds].filter((k) => (recorded ?? {})[k] !== now[k] || !same((recordedEnv ?? {})[k], env[k])).sort();
 }
 
 /**
@@ -30,7 +35,8 @@ export function commandDrift(recorded, config) {
  * - kinds: the kinds asked for, in order;
  * - commands: kind -> command (the workflow's recorded commands);
  * - latest: kind -> the latest recorded result for that kind;
- * - treeHash: the current working tree's hash.
+ * - treeHash: the current working tree's hash, or a function of the kind
+ *   (the hash then also covers the kind's placeholder variables).
  * A kind is skipped when its latest result passed with the same command on
  * the same tree, or recorded as not configured when it has no command.
  */
@@ -39,7 +45,8 @@ export function planValidationRun({ kinds, commands, latest, treeHash }) {
     const command = commands[kind];
     if (!command) return { kind, action: "not_configured" };
     const last = latest[kind];
-    if (treeHash && last && last.status === "passed" && last.command === command && last.treeHash === treeHash) {
+    const hash = typeof treeHash === "function" ? treeHash(kind) : treeHash;
+    if (hash && last && last.status === "passed" && last.command === command && last.treeHash === hash) {
       return { kind, command, action: "reuse", at: last.at };
     }
     return { kind, command, action: "run" };
@@ -95,6 +102,12 @@ export function freshEvidence(root, since, candidates = E2E_EVIDENCE) {
     }
   };
   return candidates.filter((rel) => changed(join(root, rel)));
+}
+
+/** The tree hash for a kind: the tree, plus the kind's placeholder variables when it has any. */
+export function kindHash(treeHash, env) {
+  if (!treeHash || !env || !Object.keys(env).length) return treeHash;
+  return `${treeHash}-${createHash("sha256").update(JSON.stringify(Object.entries(env).sort())).digest("hex").slice(0, 8)}`;
 }
 
 /** The last `lines` lines of `text`, at most `chars` characters. */

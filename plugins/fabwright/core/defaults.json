@@ -47,7 +47,8 @@
     "commands": { "format": null, "lint": null, "typecheck": null, "test": null, "build": null, "e2e": null, "security": null },
     "preReview": ["lint", "typecheck", "test"],
     "final": ["lint", "typecheck", "test", "build", "e2e", "security"],
-    "timeoutSeconds": 600
+    "timeoutSeconds": 600,
+    "env": {}
   },
   "verification": { "baseUrl": null, "allowedOrigins": ["http://localhost:*", "http://127.0.0.1:*"], "callBudget": 30 },
   "hooks": { "sessionResume": true, "commandGuard": true, "manifestValidation": true, "postEditFormat": false, "reportValidation": true, "contractInjection": true },

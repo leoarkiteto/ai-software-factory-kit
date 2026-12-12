@@ -478,13 +478,13 @@ function runCommand(argv, { stdout = process.stdout, stderr = process.stderr } =
         const userApproved = flags["user-approved"] === true;
         // A workflow created before ADR-0026 has no recorded commands: record the current ones now, as the orchestrator used them before.
         if (!m.validationCommands) {
-          m = save(S.setValidationCommands(m, V.snapshotCommands(config)));
+          m = save(S.setValidationCommands(m, V.snapshotCommands(config), config.validation.env ?? {}));
           stderr.write("note: this workflow started before run-validation; it now records the current validation.commands and runs only those\n");
         }
-        const drift = V.commandDrift(m.validationCommands, config);
+        const drift = V.commandDrift(m.validationCommands, config, m.validationEnv);
         if (drift.length) {
-          if (!userApproved) throw new S.StateError(`validation.commands changed since the workflow started (${drift.join(", ")}); run-validation runs only the commands recorded then. If the user made this change, repeat with --user-approved to adopt the current commands`);
-          m = save(S.setValidationCommands(m, V.snapshotCommands(config)));
+          if (!userApproved) throw new S.StateError(`validation.commands or validation.env changed since the workflow started (${drift.join(", ")}); run-validation runs only what was recorded then. If the user made this change, repeat with --user-approved to adopt the current configuration`);
+          m = save(S.setValidationCommands(m, V.snapshotCommands(config), config.validation.env ?? {}));
         }
         const commands = m.validationCommands;
         // Which kinds: an explicit list, or a set from the config, in the verifier's order (ADR-0023 amendment).
@@ -507,7 +507,9 @@ function runCommand(argv, { stdout = process.stdout, stderr = process.stderr } =
           if (verdict) throw new S.StateError(`validation.commands.${k} is denied by the Fabwright andon (${verdict.reason}); run-validation will not run it`);
         }
         if (flags.artifact && !kinds.includes("e2e")) throw new UsageError("--artifact records e2e evidence; this run has no e2e kind");
-        const plan = V.planValidationRun({ kinds, commands, latest: V.latestByKind(m.validation), treeHash: V.treeFingerprint(root) });
+        const envOf = (kind) => m.validationEnv?.[kind] ?? {};
+        const tree0 = V.treeFingerprint(root);
+        const plan = V.planValidationRun({ kinds, commands, latest: V.latestByKind(m.validation), treeHash: (kind) => V.kindHash(tree0, envOf(kind)) });
         const lines = [];
         const results = [];
         for (const step of plan) {
@@ -527,16 +529,19 @@ function runCommand(argv, { stdout = process.stdout, stderr = process.stderr } =
           }
           const before = V.treeFingerprint(root);
           const startedAt = Date.now() - 1000;
-          const r = V.runShell(step.command, { root, timeoutSeconds: config.validation.timeoutSeconds ?? 600, env: {} });
+          // Placeholder variables the user declared for this kind (validation.env), never read from .env files.
+          const env = envOf(step.kind);
+          const r = V.runShell(step.command, { root, timeoutSeconds: config.validation.timeoutSeconds ?? 600, env });
           const after = V.treeFingerprint(root);
           const status = r.exitCode === 0 && !r.timedOut ? "passed" : "failed";
           const log = `${store.FABWRIGHT_DIR}/workflows/${m.id}/validation/${step.kind}-${m.validation.length + 1}.log`;
           store.writeTextAtomic(join(root, log), `$ ${step.command}\n${r.output}\n`);
           const secs = Math.round(r.durationMs / 1000);
-          const summary = r.timedOut ? `timed out after ${config.validation.timeoutSeconds ?? 600}s` : `exit ${r.exitCode} in ${secs}s`;
+          const withEnv = Object.keys(env).length ? ` with validation.env (${Object.keys(env).join(", ")})` : "";
+          const summary = `${r.timedOut ? `timed out after ${config.validation.timeoutSeconds ?? 600}s` : `exit ${r.exitCode} in ${secs}s`}${withEnv}`;
           const result = { kind: step.kind, command: step.command, status, exitCode: r.exitCode, summary, durationMs: r.durationMs, log };
           // A command that changed the working tree did not run on the tree that is there now: never reuse it.
-          if (before && before === after) result.treeHash = after;
+          if (before && before === after) result.treeHash = V.kindHash(after, env);
           // Evidence exists only once the suite ran: the paths given, and the usual report folders it wrote.
           if (step.kind === "e2e") {
             const found = V.freshEvidence(root, startedAt).filter((p) => !isProtected(p, config));

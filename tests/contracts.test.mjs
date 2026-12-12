@@ -69,6 +69,15 @@ test("invalid repo config falls back to defaults and reports errors", () => {
   assert.ok(errors.length > 0);
 });
 
+test("validation.env takes string values per known kind and valid variable names", () => {
+  const ok = resolveConfig({ schemaVersion: 1, validation: { env: { build: { NEXT_PUBLIC_API: "https://placeholder.example", _X1: "" } } } });
+  assert.deepEqual(ok.errors, []);
+  assert.equal(ok.config.validation.env.build.NEXT_PUBLIC_API, "https://placeholder.example");
+  for (const env of [{ deploy: { A: "1" } }, { build: { "BAD-NAME": "1" } }, { build: { A: 1 } }]) {
+    assert.ok(resolveConfig({ schemaVersion: 1, validation: { env } }).errors.length > 0, JSON.stringify(env));
+  }
+});
+
 test("semantic config errors are reported", () => {
   const cases = [
     [{ schemaVersion: 1, classification: { thresholds: { standard: 8, fullSpec: 6 } } }, "fullSpec must be greater"],

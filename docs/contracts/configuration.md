@@ -27,7 +27,7 @@ A repo config needs only `{ "schemaVersion": 1 }` plus the keys it changes.
 | `execution` | parallelism, concurrency, worktree policy, task retries, effort on retry | parallel on, 3 concurrent, worktrees opt-in, 2 attempts, raise effort on retry |
 | `discovery` | provider, behaviour when unavailable | `grill-with-docs`, `ask` |
 | `specification` | provider | `auto` |
-| `validation` | repo commands and when they run | all commands `null` (unconfigured) |
+| `validation` | repo commands and when they run; `env`: placeholder variables per kind that `run-validation` sets (never secrets) | all commands `null` (unconfigured), `env: {}`. Commands and `env` are copied into the manifest when a workflow starts; `run-validation` refuses a later change unless the user approves (ADR-0026) |
 | `verification` | the verifier's app URL, allowed origins and browser call budget (ADR-0023) | `baseUrl: null` (asked with the plan approval, or when needed in QUICK), `allowedOrigins` loopback on any port, `callBudget: 30`. With `roles.verifier` enabled, `baseUrl` must match an allowed origin |
 | `hooks` | per-hook toggles (see [hooks.md](hooks.md)) | resume, command guard and manifest validation on; post-edit format off. The format hook runs `validation.commands.format`, with `{file}` replaced by the edited path when present |
 | `security` | protected paths, extra blocked commands, push policy | `.env*`, keys, secrets; `allowGitPush: false` |

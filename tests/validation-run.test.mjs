@@ -137,7 +137,7 @@ test("run-validation runs only the commands recorded when the workflow started",
     setCommands(dir, { lint: node("console.log('other')") });
     const refused = run(["run-validation", id, "--kinds", "lint"]);
     assert.equal(refused.code, 1);
-    assert.match(refused.err, /validation.commands changed since the workflow started \(lint\).*--user-approved/);
+    assert.match(refused.err, /validation.commands or validation.env changed since the workflow started \(lint\).*--user-approved/);
     assert.equal(run(["run-validation", id, "--kinds", "lint", "--user-approved"]).code, 0);
     assert.deepEqual(json(["show", id]).data.manifest.validationCommands, { lint: node("console.log('other')") });
 
@@ -250,6 +250,31 @@ test("a workflow created before run-validation records the current commands on f
     assert.match(r.err, /started before run-validation; it now records the current validation.commands/);
     assert.match(r.out, /lint: passed[\s\S]*e2e: failed/);
     assert.deepEqual(Object.keys(json(["show", id]).data.manifest.validationCommands).sort(), ["e2e", "lint"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("validation.env sets placeholder variables for a kind, recorded when the workflow starts", () => {
+  const dir = repoWith({ build: node("if (!process.env.NEXT_PUBLIC_API) { console.error('NEXT_PUBLIC_API is not set'); process.exit(1) } console.log('built with', process.env.NEXT_PUBLIC_API)") });
+  try {
+    const { run, json } = fsIn(dir);
+    const withEnv = (env) => writeFileSync(join(dir, ".fabwright", "config.json"), JSON.stringify({ schemaVersion: 1, validation: { commands: { build: node("if (!process.env.NEXT_PUBLIC_API) { console.error('NEXT_PUBLIC_API is not set'); process.exit(1) } console.log('built with', process.env.NEXT_PUBLIC_API)") }, env } }));
+    withEnv({ build: { NEXT_PUBLIC_API: "https://placeholder.example" } });
+    const id = quickWorkflow(dir);
+    assert.deepEqual(json(["show", id]).data.manifest.validationEnv, { build: { NEXT_PUBLIC_API: "https://placeholder.example" } });
+    const r = run(["run-validation", id, "--kinds", "build"]);
+    assert.match(r.out, /build: passed \(exit 0 in \d+s with validation.env \(NEXT_PUBLIC_API\)\)/);
+    const v = json(["show", id]).data.manifest.validation.at(-1);
+    assert.match(readFileSync(join(dir, v.log), "utf8"), /built with https:\/\/placeholder\.example/);
+    // Another value is a change to what runs: refused, then adopted with approval and run again (not reused).
+    withEnv({ build: { NEXT_PUBLIC_API: "https://other.example" } });
+    assert.match(run(["run-validation", id, "--kinds", "build"]).err, /changed since the workflow started \(build\)/);
+    assert.match(run(["run-validation", id, "--kinds", "build", "--user-approved"]).out, /build: passed \(exit 0/);
+    withEnv({});
+    const plain = run(["run-validation", id, "--kinds", "build", "--user-approved"]);
+    assert.match(plain.out, /build: failed .*\n  last lines:\n    NEXT_PUBLIC_API is not set/);
+    assert.equal(json(["show", id]).data.manifest.validationEnv, undefined);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

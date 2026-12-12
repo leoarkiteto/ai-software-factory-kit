@@ -261,6 +261,11 @@
       "type": "object",
       "additionalProperties": { "type": "string", "minLength": 1 }
     },
+    "validationEnv": {
+      "description": "validation.env as configured when the workflow started: placeholder variables per kind that run-validation sets (ADR-0026). Optional.",
+      "type": "object",
+      "additionalProperties": { "type": "object", "additionalProperties": { "type": "string" } }
+    },
     "reportBasis": {
       "description": "What the recorded final report was written from: issue statuses and the number of validation results and verifier runs at the time. Set by fabwright-state when the finalReport artifact is recorded; completion is refused once it no longer matches.",
       "type": "object",

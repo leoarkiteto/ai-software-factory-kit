@@ -68,6 +68,10 @@ fabwright-state transition <id> integrating --reason "..."
 - **A failure that predates this workflow** (the failing test and the code it exercises are outside `git diff <baseRef>`) blocks completion until the user decides. Record it with `fabwright-state issue`, show the evidence, and offer two options:
   - **fix it here**: a scope extension the user approves. Add a task, re-validate, then `fabwright-state issue-status <id> I<n> --status resolved --resolution 'fixed in T<k>'`;
   - **accept it**: `fabwright-state issue-status <id> I<n> --status accepted_risk --resolution 'user accepted: <their words>'`, then complete with `--user-approved`. The CLI refuses completion with failing validation unless both are done.
+- **A failure that comes only from the local environment** (a variable the command needs is set in an untracked env file this checkout lacks, or in CI only): say so plainly, with the evidence, for example "the build fails here because `NEXT_PUBLIC_API` is not set; CI sets a placeholder in `.github/workflows/ci.yml`". Never read `.env` files to find out. Offer, as options that cannot be misread:
+  - **CI parity**: the user adds the CI's placeholder values to `validation.env.<kind>` in `.fabwright/config.json` (they edit it; you cannot during a workflow), then `run-validation … --user-approved` adopts and runs it;
+  - **I added the env file**: run the kind again;
+  - **accept it** as above. The final report then says "fails locally on the environment; passes with the CI's variables" when that was observed.
 - Mark every issue this workflow fixed as `resolved` (`issue-status … --resolution '<task or file>'`), so the manifest matches the final report.
 - Write `.fabwright/workflows/<id>/final-report.md` from `fabwright-state guide templates/final-report` only once every decision above is made: no failing validation waiting for the user, no open verifier question. Keep it short for QUICK.
 - `fabwright-state artifact <id> finalReport .fabwright/workflows/<id>/final-report.md`
